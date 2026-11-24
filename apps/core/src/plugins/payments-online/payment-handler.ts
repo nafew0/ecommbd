@@ -95,7 +95,7 @@ export const onlinePaymentHandler = new PaymentMethodHandler({
             ? { success: true }
             : { success: false, errorMessage: 'Online payments are settled when the gateway confirms them' },
     cancelPayment: () => ({ success: true }),
-    // Refunds are recorded (staff refunded in the gateway's panel); refunds through the API come in phase 45.
+    // Refunds are recorded (staff refunded in the gateway's panel); refunds through the API come in phase 34.
     // A price drop from an order edit on money received stays Pending: a refund due (phase 05).
     createRefund: (_ctx, input) =>
         input.reason === EDIT_REFUND_REASON

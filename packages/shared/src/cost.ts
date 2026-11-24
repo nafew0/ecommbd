@@ -183,7 +183,7 @@ function scale(amount: number, delivered: number, quantity: number): number {
 /**
  * How many of the line were kept.
  * A partly delivered order with no returned quantity on any line is unknown: we don't invent a split.
- * A returned order with no returned quantity came back whole (phase 37 has not filled the field yet).
+ * A returned order with no returned quantity came back whole (phase 25 has not filled the field yet).
  */
 export function deliveredQuantity(
     state: ProfitCountState,

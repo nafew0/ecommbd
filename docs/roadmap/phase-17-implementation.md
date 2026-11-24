@@ -35,7 +35,7 @@ The first version worked in the happy path but had gaps. Each is fixed and teste
 
 ## Not in this phase
 
-Production install, Nginx, trusted proxy addresses, TLS and Brotli, per-store backends and the store-state switches (maintenance, suspension) are phases 23–24. Bangladesh ISP latency and real-user p75 need production traffic; the reports are phase 41.
+Production install, Nginx, trusted proxy addresses, TLS and Brotli, per-store backends and the store-state switches (maintenance, suspension) are phases 36–37. Bangladesh ISP latency and real-user p75 need production traffic; the reports are phase 30.
 
 ## References
 

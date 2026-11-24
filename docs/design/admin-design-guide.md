@@ -1,6 +1,6 @@
 # Merchant admin design guide
 
-> Written 2026-11-14 for [phase 63](../roadmap/m12-services-redesign.md#phase-63--admin-redesign).
+> Written 2026-11-14 for [phase 63](../roadmap/m12-admin-redesign.md#phase-63--admin-redesign).
 > Background: [Boneek competitor check, section 7](../research/competitor-boneek.md#7-admin-redesign-suggestions-from-what-works-in-boneek).
 
 **Who reads this**
@@ -135,10 +135,10 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 |---|---|---|
 | Home | (one link) | |
 | Orders | All orders · Confirm orders · Incomplete orders · Verify payments | Payment reviews · Orders by campaign · Unmapped addresses · WooCommerce orders |
-| Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 35 ships) |
+| Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 26 ships) |
 | Customers | Customer list · Block list | |
 | Sales pages | (one link) | |
-| Marketing | Tracking | (Coupons, when phase 35 ships) |
+| Marketing | Tracking | (Coupons, when phase 26 ships) |
 | *divider* | | |
 | Online store | opens the store area (3.3) | |
 | Settings | opens the settings area (3.3) | |
@@ -153,7 +153,7 @@ These two have many screens. Each becomes its own **area**: the sidebar is repla
 
 | Heading | Screens (label → existing route) |
 |---|---|
-| Store | Store details → `/settings/store` · Staff → `/settings/staff` (phase 32) |
+| Store | Store details → `/settings/store` · Staff → `/settings/staff` (phase 24) |
 | Orders | Order settings → `/settings/orders` · Fake-order protection → `/settings/fraud` · Invoices and stickers → `/settings/invoice` |
 | Delivery | Delivery charges → `/settings/delivery` · Couriers → `/settings/couriers` |
 | Payments | Payment methods → `/settings/payments` · Online payments → `/settings/online-payments` |

@@ -1,17 +1,21 @@
-# M6 · Platform operations
+# M8 · Platform and pilot
 
-> Phases 23–29 · [Roadmap overview](README.md)
-> **Exit criteria:** on a real CloudPanel server, one command creates a store and one command updates every store; backups restore within target; alerts fire within 2 minutes; and capacity, load and edge decisions are made with real numbers.
+> Phases 36–44 · [Roadmap overview](README.md)
+> **Exit criteria:**
+> - On a real CloudPanel server, one command creates a store and one command updates every store; backups restore within target; alerts fire within 2 minutes; and capacity, load and edge decisions are made with real numbers.
+> - One migrated WooCommerce merchant has run on Ecomm BD for 30 days and the MVP success criteria in [mvp-spec.md](../mvp-spec.md) section 2 are met, or every gap has a scheduled fix.
 
-This milestone is what turns the product into a **service**: the thing that lets us promise "you never touch a server". It can run in parallel with M2–M5 after phase 01, because it touches different files (`infra/`, `apps/agent/`, `apps/central/`).
+This milestone is what turns the product into a **service**: the thing that lets us promise "you never touch a server". It touches different files from the product phases (`infra/`, `apps/agent/`, `apps/central/`), so it can run in a separate session.
+
+**Renumbered 2026-11-25:** this was M6 (platform, phases 23–29) and M7 (pilot, 30–31).
 
 ---
 
-## Phase 23 — Server baseline
+## Phase 36 — Server baseline
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | Platform security and reliability for every server (P0) |
 | Depends on | 01 |
 | Size | L |
@@ -40,8 +44,8 @@ This milestone is what turns the product into a **service**: the thing that lets
    - official repository, pinned major version
    - listening on localhost only, SCRAM authentication
    - tuning computed from server RAM (architecture Decision 4)
-   - `pg_hba.conf` managed so each store's role reaches only its own database (entries written by phase 24)
-4. **pgBackRest:** installed and configured; the schedule and off-site repository arrive in phase 27.
+   - `pg_hba.conf` managed so each store's role reaches only its own database (entries written by phase 37)
+4. **pgBackRest:** installed and configured; the schedule and off-site repository arrive in phase 40.
 5. **Redis:**
    - **`redis-queue`:** `noeviction`, append-only file on.
    - **`redis-cache`:** `allkeys-lru`, no persistence, memory cap.
@@ -55,7 +59,7 @@ This milestone is what turns the product into a **service**: the thing that lets
 8. **Layout and limits:**
    - `/opt/ecommbd/releases/` and the agent's directories, with correct ownership and permissions
    - **Memory protection:** PostgreSQL and Redis get protective OOM priorities, so under memory pressure a store's Node process is killed (and restarted) before the database is.
-9. **Monitoring exporters** installed now (node, PostgreSQL, Redis, Varnish), listening locally; phase 28 collects them.
+9. **Monitoring exporters** installed now (node, PostgreSQL, Redis, Varnish), listening locally; phase 41 collects them.
 10. **Secrets** in Ansible Vault; no secret ever lands in the repo.
 11. **Staging setup:** the wildcard domain `*.staging.ecomm.bd` with a **wildcard certificate via DNS-01** (needs the DNS host's API).
 12. **CI:** `ansible-lint` and a syntax check on every pull request touching `infra/`.
@@ -91,17 +95,17 @@ This milestone is what turns the product into a **service**: the thing that lets
 
 ### Not in this phase
 
-Creating stores (24), backups schedule and off-site storage (27), log and metric collection (28).
+Creating stores (37), backups schedule and off-site storage (40), log and metric collection (41).
 
 ---
 
-## Phase 24 — Store provisioning and lifecycle
+## Phase 37 — Store provisioning and lifecycle
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | Create store, free subdomain, custom domain with SSL (P0, done by us for the pilot) |
-| Depends on | 02, 23 |
+| Depends on | 02, 36 |
 | Size | L |
 
 **Goal.** Create, suspend, resume, rename and delete stores safely with one command each, with clean rollback on any failure.
@@ -112,7 +116,7 @@ Creating stores (24), backups schedule and off-site storage (27), log and metric
 - **Retention before final deletion:** recommended 30 days, with a final export.
 - **Reserved slugs list:** `www`, `api`, `admin`, `mail`, `staging`, `status`, `help`, `ecomm`, brand and payment names (`bkash`, `nagad`…), offensive words in Bangla and English.
 
-### Build (`apps/agent` CLI, run on the server; phase 25 automates it)
+### Build (`apps/agent` CLI, run on the server; phase 38 automates it)
 
 1. **`ecommbd-store create --slug <slug> [--domain <domain>]`:**
    1. Validate the slug (letters, digits, hyphens; length; reserved and offensive lists; homoglyphs) and the domain format, including international domain names converted to punycode.
@@ -127,7 +131,7 @@ Creating stores (24), backups schedule and off-site storage (27), log and metric
    10. **Migrations**, then the BD defaults initializer (phase 02).
    11. **Owner account:** an invite link with a single-use token (24-hour expiry); the owner sets their own password.
    12. **SSL:** platform subdomains use the wildcard certificate; custom domains get a Let's Encrypt certificate once DNS points (HTTP-01), retried automatically.
-   13. **Health check**, then record the store in the server's state file (and in central once phase 25 exists).
+   13. **Health check**, then record the store in the server's state file (and in central once phase 38 exists).
 2. **Transactional:** every step records how to undo itself. On failure, completed steps roll back in reverse order and the log says exactly what happened. Re-running after a fix resumes.
 3. **Locking:** one operation per store at a time.
 4. **Lifecycle commands:**
@@ -153,11 +157,11 @@ Creating stores (24), backups schedule and off-site storage (27), log and metric
 
 ### Security
 
-- Secrets are generated with a cryptographic random source, stored only in the env file (0600) and in central's encrypted store (phase 25).
+- Secrets are generated with a cryptographic random source, stored only in the env file (0600) and in central's encrypted store (phase 38).
 - Store database roles can't create databases or roles; Redis users are limited to their key prefix.
 - Each store runs as its own Linux user and can't read other stores' files.
 - **Owner invites:** single-use and time-limited; tokens are stored hashed.
-- **Deletion** requires typing the slug, and in production a second operator's approval (enforced in phase 25).
+- **Deletion** requires typing the slug, and in production a second operator's approval (enforced in phase 38).
 - Every lifecycle action is recorded.
 
 ### Tests
@@ -176,17 +180,17 @@ Creating stores (24), backups schedule and off-site storage (27), log and metric
 
 ### Not in this phase
 
-Automation from central (25), self-serve signup (40), moving a store between servers (50).
+Automation from central (38), self-serve signup (48), moving a store between servers (69).
 
 ---
 
-## Phase 25 — Central system foundation
+## Phase 38 — Central system foundation
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | The registry of servers and stores, secure staff access, and store ↔ central communication |
-| Depends on | 24 |
+| Depends on | 37 |
 | Size | L |
 
 **Goal.** One secure place that knows every server and store and their health, lets our team act on them through audited actions, and gives stores what they need from the platform, without ever becoming a single point of failure for shoppers.
@@ -210,15 +214,15 @@ Automation from central (25), self-serve signup (40), moving a store between ser
 4. **Store API** (stores call central, with signed requests):
    - **heartbeat:** version, health, queue depth, error rate
    - **entitlements:** licence and feature flags, which stores cache and keep using for 7 days if central is unreachable
-   - **usage reports** (for billing in phase 39)
-   - later: SMS sending and fraud scores (phase 38)
-5. **No inbound calls to stores.** Central acts on servers only through agents (phase 26), and stores pull from central.
+   - **usage reports** (for billing in phase 47)
+   - later: SMS sending and fraud scores (phase 46)
+5. **No inbound calls to stores.** Central acts on servers only through agents (phase 39), and stores pull from central.
 6. **Two-person rule** for destructive production actions (store deletion, data restore over live data): one staff member requests, another approves.
-7. **Admin UI:** server and store lists with health, store detail, the audit log, and (after phase 26) lifecycle and release actions.
+7. **Admin UI:** server and store lists with health, store detail, the audit log, and (after phase 39) lifecycle and release actions.
 
 ### Edge cases
 
-- **Central is down:** stores keep selling. Entitlements are cached, usage reports queue in the store's outbox, and SMS and fraud scores degrade as phase 38 designs.
+- **Central is down:** stores keep selling. Entitlements are cached, usage reports queue in the store's outbox, and SMS and fraud scores degrade as phase 46 designs.
 - **Clock skew** between servers: signed requests allow ±5 minutes; larger skew is alerted.
 - **Credential rotation** with no downtime: two valid keys during the overlap.
 - **API versions:** stores on different releases call the same central API, which is versioned, and old versions stay supported for at least two releases.
@@ -248,17 +252,17 @@ This is the most sensitive system we run:
 
 ### Not in this phase
 
-Releases (26), backup control (27), dashboards and alerts (28), billing (39), SMS and fraud network (38).
+Releases (39), backup control (40), dashboards and alerts (41), billing (47), SMS and fraud network (46).
 
 ---
 
-## Phase 26 — Deploy agent and release pipeline
+## Phase 39 — Deploy agent and release pipeline
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | "One command rolls a release to every store; a store that fails its health check rolls back automatically" (success criterion) |
-| Depends on | 24, 25 |
+| Depends on | 37, 38 |
 | Size | L |
 
 **Goal.** Shipping a release to every store is one button in central: in waves, with zero downtime and automatic rollback.
@@ -337,17 +341,17 @@ On staging with 5 test stores:
 
 ### Not in this phase
 
-Moving stores between servers (50), canary-by-plan targeting (later).
+Moving stores between servers (69), canary-by-plan targeting (later).
 
 ---
 
-## Phase 27 — Backups, restore drills and merchant data export
+## Phase 40 — Backups, restore drills and merchant data export
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | Backups (P0); merchant data export (P1, built now because it shares the tooling) |
-| Depends on | 23, 24, 25 |
+| Depends on | 36, 37, 38 |
 | Size | L |
 | Needs | Off-site S3-compatible storage at another provider, with object lock (lead-time item) |
 
@@ -373,15 +377,15 @@ Moving stores between servers (50), canary-by-plan targeting (later).
      1. Restore the server backup to that minute into a temporary PostgreSQL instance.
      2. Dump just that store's database from it.
      3. Restore it into a new database, side by side.
-     4. Verify, then switch (with phase 25's two-person approval) or keep it for inspection.
+     4. Verify, then switch (with phase 38's two-person approval) or keep it for inspection.
    - **`restore-server`** for disaster recovery onto a new server.
    - **Files restore** for a single store or a single path.
 5. **Monthly automated restore drill:** a random store is restored to a temporary location; checks confirm the counts and the latest order and its timestamp; the result goes to central and alerts on failure.
-6. **Monitoring:** backup success, WAL archive lag, repository size, and drill results feed phase 28's alerts.
+6. **Monitoring:** backup success, WAL archive lag, repository size, and drill results feed phase 41's alerts.
 7. **Merchant data export** (Dashboard "Export my data", owner only):
    - **Contents:** a zip with CSV files (products, variants, customers, orders, order lines, payments, shipments), a full JSON export, original images, and a **WooCommerce-compatible product CSV**.
    - **Generation:** built by a background job.
-   - **Download:** through a **signed link that expires in 24 hours** and needs re-authentication (password + 2FA from phase 32), at most once per day.
+   - **Download:** through a **signed link that expires in 24 hours** and needs re-authentication (password + 2FA from phase 24), at most once per day.
    - **Recorded** in the activity log.
 
 ### Edge cases
@@ -421,17 +425,17 @@ Moving stores between servers (50), canary-by-plan targeting (later).
 
 ### Not in this phase
 
-Multi-region disaster recovery (50), customer-level data deletion tools (34).
+Multi-region disaster recovery (69), customer-level data deletion tools (32).
 
 ---
 
-## Phase 28 — Observability, alerting and uptime
+## Phase 41 — Observability, alerting and uptime
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | Uptime (P0); "we see problems before merchants do" |
-| Depends on | 23, 25 |
+| Depends on | 36, 38 |
 | Size | M |
 | Needs | A small VPS inside Bangladesh for probes (lead-time item) |
 
@@ -449,7 +453,7 @@ Multi-region disaster recovery (50), customer-level data deletion tools (34).
    - personal data redacted at the source
    - shipped to Loki (or chosen tool), retained 30 days
 2. **Metrics:**
-   - **Server exporters** from phase 23: node, PostgreSQL, Redis, Varnish.
+   - **Server exporters** from phase 36: node, PostgreSQL, Redis, Varnish.
    - **App metrics** per store on a local-only endpoint:
      - HTTP latency histograms by route type, Shop API errors
      - **checkout funnel counts**
@@ -467,7 +471,7 @@ Multi-region disaster recovery (50), customer-level data deletion tools (34).
    - **WAL archive lag**, backup failure, restore drill failure
    - **certificate expiring in under 14 days**
    - gateway, courier, Meta or SMS error spikes per store
-   - SMS credits low (from phase 38)
+   - SMS credits low (from phase 46)
    - central unreachable
    - **Dead man's switch:** the monitoring system's own heartbeat goes to an external service, so a monitoring outage is noticed.
 6. **Grouping and silencing:** related alerts are grouped and a server-down alert suppresses its stores' alerts, so one incident means one notification.
@@ -514,17 +518,17 @@ A test also checks that no full phone number appears in logs.
 
 ### Not in this phase
 
-Merchant-facing reports (41), long-term analytics storage (later).
+Merchant-facing reports (30), long-term analytics storage (later).
 
 ---
 
-## Phase 29 — Real-server validation: capacity, load, chaos and the BD edge test
+## Phase 42 — Real-server validation: capacity, load, chaos and the BD edge test
 
 | | |
 |---|---|
-| Milestone | M6 |
+| Milestone | M8 |
 | Delivers | The speed success criterion on real hardware; architecture decisions 6 and 7; the rest of the spike checklist |
-| Depends on | 17, 23, 24, 26, 28 |
+| Depends on | 17, 36, 37, 39, 41 |
 | Size | M |
 
 **Goal.** Prove the numbers on real servers and real Bangladeshi networks, and settle the open infrastructure decisions with data instead of guesses.
@@ -578,4 +582,172 @@ Merchant-facing reports (41), long-term analytics storage (later).
 
 ### Not in this phase
 
-Scale-out automation across many servers (50).
+Scale-out automation across many servers (69).
+
+---
+
+## Phase 43 — Security hardening I (pre-pilot)
+
+| | |
+|---|---|
+| Milestone | M8 |
+| Delivers | Safety before real shoppers and real money touch the system |
+| Depends on | Everything built before it: 03–42 and 51–63 |
+| Size | M |
+
+**Goal.** Close the obvious holes before a real merchant's customers trust us with their phone numbers, addresses and payments.
+
+### Build
+
+1. **Threat model** (`docs/security/threat-model.md`):
+   - a data-flow diagram (shopper → Varnish → storefront → core → PostgreSQL/Redis; staff → Dashboard; core → gateways, couriers, Meta, SMS; agent ↔ central)
+   - an asset inventory (personal data, payment references, secrets, backups)
+   - STRIDE threats per component, each with its mitigation or accepted risk
+2. **ASVS Level 2 review** of everything built so far, with findings tracked as issues:
+   - **Staff:** Dashboard authentication and sessions.
+   - **Access control:** the permission audit test from phase 01 lists every resolver and route. Also test for IDOR: one store's data from another session, a shopper's order from another session.
+   - **Input and output:** validation and encoding, rich text sanitizing, file uploads.
+   - **Integrations:** payment flows and webhooks.
+   - **Abuse controls:** rate limits, error handling (no stack traces to users).
+3. **GraphQL hardening:**
+   - `@vendure/harden-plugin`: query complexity and depth limits, introspection and GraphiQL off in production, field suggestions off
+   - **Apollo `csrfPrevention` on.** First check that the Dashboard's uploads still work (they must send the preflight header).
+   - strict CORS (only the store's own origins)
+4. **Web hardening:**
+   - **CSP** moves from report-only to enforced, with reports collected and reviewed.
+   - **Headers:** HSTS (with `includeSubDomains` once all subdomains are HTTPS), `nosniff`, Referrer-Policy, Permissions-Policy, frame protection for the Dashboard.
+   - **Cookie flags** checked everywhere.
+5. **Admin hygiene:**
+   - **Superadmin:** the provisioning superadmin is disabled for daily use and kept as break-glass only. Staff use personal accounts.
+   - **Sessions:** idle and absolute timeouts for staff sessions.
+6. **Secrets:**
+   - a rotation procedure for every secret type (store encryption keys, gateway credentials, central keys), rehearsed once on staging
+   - a secret scan of the full repo history repeated
+7. **Automated scanning:**
+   - **SAST:** Semgrep with community TypeScript rules plus our own. Our rules flag:
+     - `set:html` without the sanitizer
+     - outbound `fetch` not using the SSRF-guarded client
+     - SQL built with string concatenation
+     - logging calls that include phone or email fields
+   - **DAST:** OWASP ZAP baseline against the staging storefront, Shop API and Dashboard login.
+   - **Dependencies:** audit across all workspaces.
+8. **Incident response v1** (`docs/runbooks/incident-response.md`):
+   - severity levels and who is called
+   - first-hour checklist: contain, preserve logs, rotate secrets
+   - merchant communication templates in Bangla and English
+   - the post-incident review format
+9. **`security.txt`** and a vulnerability disclosure page (contact address, what's in scope).
+10. **Fix all high and critical findings.** Medium findings are fixed or scheduled with an owner and date.
+
+### Edge cases
+
+- False positives from scanners: each is triaged and written up, never silently ignored.
+- Hardening that breaks a feature (CSP blocking a needed script, CSRF blocking uploads): caught by the full end-to-end suite, which must stay green.
+
+### Security
+
+This whole phase is security. Its output also includes a **residual risk register**: known risks we're accepting for the pilot, each with a reason and a revisit date.
+
+### Tests
+
+- Every finding fixed has a regression test.
+- The permission audit test, CSRF test, CSP test and header test run in CI from now on.
+- ZAP baseline added to a scheduled CI job against staging.
+
+### Done when
+
+- [ ] Zero open high or critical findings.
+- [ ] The ZAP baseline is clean, or every remaining warning is justified in writing.
+- [ ] The threat model, residual risk register and incident runbook are reviewed by you.
+- [ ] A secret rotation was rehearsed on staging.
+
+### Not in this phase
+
+External penetration test and legal documents (49), staff 2FA (24).
+
+---
+
+## Phase 44 — Pilot: migrate and run the first store for 30 days
+
+| | |
+|---|---|
+| Milestone | M8 |
+| Delivers | The MVP success criteria (spec section 2) |
+| Depends on | 43, and all P0 phases |
+| Size | L (mostly calendar time and support) |
+| Needs | A signed pilot agreement and access to the merchant's WooCommerce, gateway, courier and Meta accounts |
+
+**Goal.** One real WooCommerce merchant moves to Ecomm BD, runs their business on it for 30 days, and wants to stay.
+
+### Decide at start
+
+- **Pilot merchant:** pick from the 3–5 candidates (spec section 8). Ideal: a COD-heavy Facebook-ads store with 1–500 products, using at least one of Steadfast or Pathao, and willing to give feedback.
+- **Timing:** avoid cutting over within two weeks before Eid or a big sale.
+- **Support channel and hours** for the pilot: for example a WhatsApp group with your team and the merchant's staff.
+
+### Build
+
+1. **Pilot agreement:** data consent and access, what's included, support terms, and a rollback promise: the old WooCommerce store is kept read-only for 30 days.
+2. **Pre-migration audit:**
+   - their plugins (like the montahafood screenshot), data quirks, custom checkout fields
+   - their gateway and courier accounts, their Pixel and ad setup, traffic patterns
+   - a **gap list**: anything their business needs that we don't do yet, each either fixed before cutover or given a workaround the merchant agrees to
+3. **Staging rehearsal:**
+   - full migration of their data to a staging store, with the dry-run and verification reports reviewed together
+   - **merchant acceptance testing** with their own staff:
+     - place, confirm, print and book orders (courier in test mode where possible)
+     - check the landing pages rebuilt from their CartFlows pages
+     - review SMS templates and check Meta test events
+4. **Training:**
+   - a short Bangla guide and screen recordings for their staff: confirmation queue, printing, booking, incomplete orders
+   - a one-hour live session
+5. **Production:**
+   - provision the store (phase 37) and migrate
+   - **cutover** per the runbook (phase 22): lowered TTL, final sync, freeze, DNS switch
+   - gateway, courier and Meta settings updated, and the redirect crawler green
+6. **Hypercare:**
+   - daily check-ins in week one, then twice a week
+   - a dedicated dashboard for the store
+   - **issue tracking with targets:** critical (orders or payments broken) fixed within 4 hours, high within 1 day
+   - every incident gets a short written review
+7. **At least two releases** shipped to the pilot store during the 30 days through the normal pipeline, to prove updates are invisible to the merchant.
+8. **Measure the success criteria:**
+   - LCP p75 from real-user data
+   - migration duration
+   - Event Match Quality for Purchase
+   - releases rolled out with automatic health checks
+   - zero times the merchant touched a server
+9. **Retrospective:**
+   - what broke, what was slow, what staff loved and hated
+   - backlog changes, including re-prioritizing P1 items
+   - with permission, a **case study** with before/after speed and conversion numbers for the public launch
+
+### Edge cases
+
+- **The merchant wants to roll back:** DNS points back to WooCommerce, and orders taken on Ecomm BD meanwhile are exported for them. We learn why before trying again.
+- **A peak arrives during the pilot** (an unexpected sale or viral ad): the load limits from phase 42 apply; watch capacity live.
+- **Gateway or courier accounts not ready on cutover day:** COD and manual bKash still work, so the cutover can proceed with online gateways turned on later.
+- **Staff turnover at the merchant:** the training materials let new staff learn without us.
+- **A data problem found after cutover** (a missing product field): fixed with a targeted re-import from the old store, which stays available read-only.
+
+### Security
+
+- Production access for our team goes through central with audited, time-limited support access. Phase 50 builds the full tool; for the pilot it's documented manual access with every session logged.
+- The merchant's credentials (WooCommerce keys, gateway, courier) are handled only through the product's encrypted settings, never in chat messages or documents.
+
+### Tests
+
+- The staging rehearsal is the main test: every merchant workflow, run by their staff.
+- After cutover, the redirect crawler and a daily synthetic checkout (dry run) on the live store.
+
+### Done when
+
+- [ ] The store has been live for 30 days.
+- [ ] Each MVP success criterion is met, or has a scheduled fix with a date.
+- [ ] Two or more releases rolled out without the merchant noticing.
+- [ ] The merchant agrees to continue, ideally as a paying customer and a reference.
+- [ ] The retrospective is written and the backlog updated.
+
+### Not in this phase
+
+Onboarding more merchants (after 43), self-serve signup (48).

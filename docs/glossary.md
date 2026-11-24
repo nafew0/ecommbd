@@ -2,7 +2,7 @@
 
 One word per idea everywhere: storefront, Dashboard, SMS, help articles. Bangladeshi merchants often use English words written in Bangla (অর্ডার, ডেলিভারি), so prefer what they actually say over formal Bangla.
 
-**This is a starting list.** Have it reviewed by a native-speaker merchant before the Bangla Dashboard (roadmap phase 33).
+**This is a starting list.** Have it reviewed by a native-speaker merchant before the Bangla Dashboard (roadmap phase 45).
 
 | English | Bangla |
 |---|---|

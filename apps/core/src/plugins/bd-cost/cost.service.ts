@@ -173,7 +173,7 @@ export class CostService {
 
     /**
      * On a partial delivery, items Vendure marked delivered are what was kept. `returnedQuantity`
-     * still counts when phase 37 recorded a return. Anything not delivered and not recorded is
+     * still counts when phase 25 recorded a return. Anything not delivered and not recorded is
      * left for the profit function to treat as unknown.
      */
     private keptBack(

@@ -2,7 +2,7 @@ import { asciiToBanglaDigits } from '@ecommbd/shared/text';
 import type { Messages } from './en';
 import { migrationBn } from './migration';
 
-/** Bangla strings. Terms follow docs/glossary.md; to be reviewed by merchants in phase 33. */
+/** Bangla strings. Terms follow docs/glossary.md; to be reviewed by merchants in phase 45. */
 const n = (value: number) => asciiToBanglaDigits(String(value));
 /** Order numbers like MF-1001, with Bangla digits. */
 const n2 = (value: string) => asciiToBanglaDigits(value);

@@ -1,7 +1,7 @@
 vcl 4.1;
 #
 # The storefront cache (roadmap phase 17), the same file locally (docker compose, profile
-# "speed") and in production (phase 23). Runbook: docs/runbooks/storefront-cache.md.
+# "speed") and in production (phase 36). Runbook: docs/runbooks/storefront-cache.md.
 #
 # Anonymous public pages are kept for 7 days and refreshed by purges from the core (soft purges:
 # the old copy is served while the new one renders). Personal routes, sessions and previews always
@@ -18,7 +18,7 @@ import xkey;
 include "backend.vcl";
 include "purge.vcl";
 
-# Nginx in front (phase 23) runs on the same machine; only it may say who the shopper is.
+# Nginx in front (phase 36) runs on the same machine; only it may say who the shopper is.
 acl trusted_proxy { "127.0.0.1"; "::1"; }
 
 sub vcl_recv {
@@ -52,7 +52,7 @@ sub vcl_recv {
     set req.http.X-Forwarded-For = req.http.X-Real-IP;
 
     # The Host is part of the cache key (stores share a Varnish), so it must be a plain host name.
-    # Production Nginx forwards only the store's own hosts (phase 23).
+    # Production Nginx forwards only the store's own hosts (phase 36).
     if (req.http.host !~ "^[a-zA-Z0-9.-]+(:[0-9]+)?$") {
         return (synth(400));
     }

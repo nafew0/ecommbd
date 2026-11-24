@@ -5,7 +5,7 @@
 
 **Why this milestone exists.** It came from the [Boneek competitor check](../research/competitor-boneek.md) (2026-11-14). Boneek, our main competitor, offers all of this, and owners use it to answer "did I make money this month?". Dropshipping is **out of scope** and is not part of this milestone.
 
-These phases are planned at a higher level. **Before starting any of them, refine it** with what we've learned from real merchants (pilot, phase 41 reports, interviews), and update this file first. The product standards in the [README](README.md) apply exactly as before.
+These phases are planned at a higher level. **Before starting any of them, refine it** with what we've learned from real merchants (pilot, phase 30 reports, interviews), and update this file first. The product standards in the [README](README.md) apply exactly as before.
 
 **Keep it simple.** This is a shop owner's notebook, not accounting software:
 - no double-entry ledger
@@ -109,7 +109,7 @@ Purchase orders emailed to suppliers; supplier portals.
 |---|---|
 | Milestone | M10 |
 | Delivers | Cash and bank accounts, transactions, expenses with expense heads, the profit and loss report |
-| Depends on | 51, 52, 41 |
+| Depends on | 51, 52 |
 | Size | L |
 
 **Goal.** An owner sees where money is, and whether the month made a profit.
@@ -119,7 +119,7 @@ Purchase orders emailed to suppliers; supplier portals.
 1. **Accounts:**
    - kinds: cash, bank, bKash/Nagad/Rocket wallet, courier balance
    - opening balance and current balance
-   - which account receives what: COD settlements (phase 37's reconciliation), gateway payouts, manual MFS payments (phase 08)
+   - which account receives what: COD settlements (phase 25's reconciliation), gateway payouts, manual MFS payments (phase 08)
 2. **Transactions history:** every movement in or out, with its source (order, purchase, expense, transfer between accounts, manual entry). It can be filtered and exported.
 3. **Expenses:**
    - date, expense head, amount, account, note, receipt photo
@@ -133,7 +133,7 @@ Purchase orders emailed to suppliers; supplier portals.
    - − expenses by head
    - = profit
 
-   It compares with the previous period, can be printed, and joins phase 41's reports.
+   It compares with the previous period, can be printed, and joins phase 30's reports.
 5. Permission `ManageAccounts`, owner only by default.
 
 ### Edge cases
@@ -179,7 +179,7 @@ Payroll, tax and VAT returns, bank feeds.
    - statuses: Sent, then Received (partly or fully)
    - stock stays "in transit" until received
 4. **Pickup branch per courier account** (phase 19). Orders show which branch ships them.
-5. **Limits:** branches count toward plan limits (phase 39).
+5. **Limits:** branches count toward plan limits (phase 47).
 
 ### Edge cases
 
@@ -250,6 +250,6 @@ Built at the owner's request without items 1 and 5, which stay open for their ow
 - **Units (2):** piece, kg, gram, litre, dozen, set, plus the shop's own (Settings → Products). Shown as "৳500 / কেজি" on product pages and cards, and on invoices, receipts and stickers. A product with no unit shows none, as before.
 - **Brands (3):** values of a public `brand` facet with a logo and a description. The storefront search already turns public facets into filters, so category and search pages get a brand filter with counts. Brand pages at `/brand/<code>/`, the brand above the product's name, the brand in the product's structured data (the store name before), and a brand sitemap. Imported from WooCommerce Brands (core since 9.6), Perfect Brands and YITH Brands. Deleting a brand leaves its products on sale with no brand.
 - **Shipping classes (4):** a name and an extra charge each (Settings → Products). Each class in an order adds its charge once; a free-delivery product's class adds nothing, and the free-delivery threshold still makes delivery free. Length, width and height (whole cm) sit next to the weight. Not imported from WooCommerce yet.
-- **Number prefixes (7):** the SKU prefix for products (default `P`, so nothing changes). Purchases and purchase returns already had theirs (phase 52). Stock transfers are phase 54's; order returns and replacements wait for phase 37 (and phase 64 lists them too).
+- **Number prefixes (7):** the SKU prefix for products (default `P`, so nothing changes). Purchases and purchase returns already had theirs (phase 52). Stock transfers are phase 54's; order returns and replacements wait for phase 25 (and phase 27 lists them too).
 
 Checked: `product-depth.e2e-spec.ts` (18 cases, including a product saved before phase 55 loading and saving unchanged), the shared unit tests, and `tests/browser/product-depth.spec.ts` on desktop and phone in Bangla.

@@ -1,0 +1,520 @@
+# M6 · Merchant-ready admin
+
+> Phases 23–31 · [Roadmap overview](README.md)
+> **Exit criteria:** a merchant we set up by hand runs the whole store from our admin. Real SMS, staff with roles, the courier score and returns, coupons and the rest of the store controls a Boneek merchant expects are all there.
+
+**Why this milestone comes first (2026-11-25).** Merchants are signed up by hand, through cold calls, with no marketing or self-serve signup yet. What they need first is a complete admin, not platform automation, so the server work moved to M8. Most of these phases were in the old M8 (public launch) or M12; the [renumbering table](README.md#renumbering-2026-11-25) gives their old numbers.
+
+**If a merchant's store is already live** on a server we set up by hand (for example store1.ecomm.bd on host2), add the small part of phases 40 and 41 it needs now: nightly off-site backups with one restore drill, and an uptime check that alerts us.
+
+---
+
+## Phase 23 — SMS and email providers
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | Order SMS and the COD code sent to real phones (P0); real emails for staff invites and password resets |
+| Depends on | 10 |
+| Size | S |
+
+**Goal.** The messages phase 10 already prepares reach real people. Today the only SMS senders are "write to the log" and "send nothing".
+
+**Added 2026-11-25** from what phase 10 left open (the user's call then: the provider is chosen later).
+
+### Decide at start
+
+- **SMS provider:** compare 2–3 Bangladeshi providers on API quality, delivery reports, masking (sender ID), price and uptime. Record the choice in `docs/decisions.md`.
+- **Email provider (SMTP):** chosen for deliverability. The transport already reads the `SMTP_*` settings.
+
+### Build
+
+1. **One SMS driver** implementing `SmsDriver` (`send`, `getStatus`, `parseDeliveryReport`), chosen with `SMS_DRIVER`. Nothing that sends SMS changes.
+2. **Provider keys per store**, encrypted, entered in Settings → SMS. Never logged.
+3. **Delivery reports:** a webhook if the provider has one, otherwise a status check. Each message shows sent, delivered or failed.
+4. **Balance:** shown on the SMS settings screen, and in the notification bell when it runs low (phase 63c left this out).
+5. **Test buttons:** "Send a test SMS" and "Send a test email".
+
+### Edge cases
+
+- The provider is down: retry and mark failed, as phase 10 already does. Orders are never held up.
+- The sender ID is not approved yet: send without masking, and say so on the settings screen.
+- Bangla SMS use Unicode, so a part holds about 70 characters: the cost estimate counts parts.
+
+### Security
+
+- Keys are encrypted; OTP codes and full phone numbers are never logged.
+- The delivery-report webhook checks a shared secret, and the provider's addresses if it publishes them.
+
+### Tests
+
+- The driver against a mock server: success, errors, timeouts and delivery reports (the contract test phase 10 left for this choice).
+
+### Done when
+
+- [ ] A real order on a test store sends the Bangla "order placed" SMS to a real phone, once.
+- [ ] The COD code arrives within 30 seconds.
+- [ ] A staff invite email lands in the inbox, not in spam.
+
+### Not in this phase
+
+The central SMS gateway with credits and a second provider to fall back on (46).
+
+---
+
+## Phase 24 — Staff roles, two-factor, sessions and activity log
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | Staff accounts with roles (P1), activity log (P1), staff two-factor (architecture) |
+| Depends on | 02, 04, 23 (SMS and email for invites and alerts) |
+| Size | L |
+
+**Goal.** Owners give each staff member exactly the access they need. Every account is protected by a second factor, and every action is recorded.
+
+### Build
+
+1. **Roles** (defined in phase 02, now assignable), each a set of our permissions plus Vendure's:
+   - **Owner:** everything, including billing, staff management, exports and dangerous settings.
+   - **Manager:** all operations except billing, staff and exports.
+   - **Order staff:**
+     - orders, confirmation, printing, courier booking, incomplete orders
+     - customer contact details (needed to call)
+     - no sales totals, no settings, no exports
+   - **Packer:** packed state, packing slips and stickers only; phone numbers partly masked.
+   - **Marketing:** storefront editor, pages, landing pages, coupons, tracking settings and campaign reports. No customer contact details.
+   - A **custom role** option for advanced owners.
+2. **Staff management:**
+   - invite by email or phone (single-use, 48-hour link), deactivate
+   - **ownership transfer:** current owner re-authenticates, the new owner accepts, and there's an SMS confirmation and a 24-hour cancellation window
+3. **Two-factor (TOTP):**
+   - mandatory for owners and optional per store for other roles (a store setting can make it mandatory)
+   - recovery codes (shown once, stored hashed)
+   - "remember this device for 30 days" using a signed cookie
+   - built into our admin's sign-in page (phase 02b) plus a custom authentication strategy step on the server
+4. **Sessions:**
+   - list of active sessions per user with device and approximate location; revoke one or all
+   - idle timeout 12 hours, absolute 7 days
+   - **new-device login alert** by SMS to the owner
+5. **Brute-force protection:** limits per account and per IP, increasing delays, a temporary lock with notification. Error messages never reveal whether an account exists.
+6. **Activity log** (Dashboard page):
+   - **What's recorded:**
+     - order transitions, price and stock changes, product edits
+     - settings changes, staff changes
+     - exports, logins, two-factor changes
+   - who, what, before and after, when, from which IP and device
+   - filters and export; retention 1 year
+   - **Append-only**, even for the owner. Optionally, each entry stores a hash of the previous one, so tampering is detectable.
+
+**Added after the Boneek check (2026-11-14):**
+
+- **Call-staff queues:** a staff member "picks" new orders to call, with a pick limit per person (a store setting), an optional "unpick", and "My tasks" showing picked and new orders.
+- **Staff report:** follow-ups done and pending per staff member.
+
+### Edge cases
+
+- **An owner loses their 2FA device without recovery codes:** support-assisted recovery (through the central system once phase 38 exists, by hand in Vendure's Dashboard before that) with identity checks (registered phone OTP plus business documents). It's a slow, logged process, because this is the classic social-engineering target.
+- **A staff member leaves:** deactivation revokes all their sessions immediately.
+- **Permissions changed while someone is logged in:** applied on their next request.
+- **The last owner can't be removed or demoted** without a completed transfer.
+- **Shared accounts:** discouraged in the UI, and new-device alerts make them visible.
+
+### Security
+
+- TOTP secrets are encrypted; recovery codes hashed; comparisons in constant time.
+- Hidden UI never stands in for permissions: every API call checks permissions server-side, tested for each role.
+- Activity log entries can't be edited or deleted through any API.
+
+### Tests
+
+- **Permission matrix:** an end-to-end test for every role × key action (about 60 combinations), allowed or denied.
+- **Two-factor:** enrol, login, wrong code, recovery code use, remember-device expiry.
+- Lockout and unlock; session revoke takes effect immediately.
+- Activity log completeness for every recorded action type.
+
+### Done when
+
+- [ ] An owner invites order staff who can confirm and print orders, but can't see sales totals or export customers.
+- [ ] Owners can't log in without two-factor.
+- [ ] Every recorded action appears in the activity log, and nobody can delete it.
+
+### Not in this phase
+
+Single sign-on (not planned); our own staff's support access (50).
+
+---
+
+## Phase 25 — Couriers II: RedX, courier fraud check, returns and COD reconciliation
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | RedX (P1); COD fraud check from courier data (P1); returns workflow and COD reconciliation (not in the spec, but every COD merchant needs them) |
+| Depends on | 19 |
+| Size | L |
+
+**Goal.** Cover the third major courier, catch fake orders with courier history, handle returns properly, and show merchants whether couriers paid them everything they collected.
+
+### Decide at start
+
+- Which couriers offer a "customer success rate" (fraud check) API today, and its terms of use.
+- Courier payout statement formats (API or CSV) for Steadfast, Pathao and RedX.
+
+### Build
+
+1. **RedX driver:** location IDs mapped like Pathao's (sync, automatic match, manual mapping queue), booking, status sync, bulk.
+2. **Courier fraud check:**
+   - query courier success-rate APIs where available, cached per phone for 24 hours
+   - combined with phase 11's own-store score (and phase 46's network score) in **one risk panel** in the confirmation queue
+3. **Returns workflow:**
+   - **Receiving:** a "returned parcels" screen; scan the barcode to receive.
+   - **Per item:** restock or mark damaged, with a return reason and the courier's return charge recorded.
+   - **Partial deliveries:** the customer kept some items; the amount collected is recorded.
+   - **Exchanges:** a new order linked to the original, with delivery charge rules.
+4. **COD reconciliation:**
+   - Courier payout statements imported by API or CSV upload, and matched to orders by consignment ID.
+   - **For each order:** expected COD vs collected vs paid out, minus courier charges (delivery fee, COD fee, return fee).
+   - **A discrepancies queue:** missing payouts, short payments, unknown consignments.
+   - **COD payments are settled when the payout is received** (or on delivery, per store setting).
+   - Net revenue per order goes to reports (30).
+5. **Default courier per zone** using simple rules (cheapest, or best delivery rate for that district from history). Full smart assignment is phase 64.
+
+**Added after the Boneek check (2026-11-14):**
+
+- **Courier score card on every order page:** the phone's total orders and delivery success rate. **Consider pulling it ahead of the pilot.**
+- **Returns and replacements:** an order return screen with a return window (phase 27's setting), and replacements.
+- **More couriers:** Forces Courier, and a "your own courier" option with its own charges per area (inside Dhaka, outside, suburbs; regular and express) and a pickup branch.
+
+### Edge cases
+
+- Statements with IDs that don't match any order (unknown consignment, listed for review).
+- Partial payouts, several payouts for one order, and rounding differences of a taka.
+- Disputes with the courier: an order is marked disputed, with notes.
+- A parcel returned after it was marked delivered (rare): the order is reversed with staff confirmation.
+- **Lost parcels:** a claim workflow with status.
+
+### Security
+
+- Payout files are validated strictly (types, sizes, formats), and uploads go through the same checks as other imports.
+- Financial screens need `ReadFinance` (owner and manager by default). Every reconciliation action is recorded.
+- Courier fraud data is shown only to staff and never to shoppers.
+
+### Tests
+
+- Reconciliation matching unit tests with real (anonymized) statement samples from each courier.
+- Returns end to end: scan, restock and damaged, partial delivery, exchange.
+- RedX contract tests and mapping coverage, as in phase 19.
+
+### Done when
+
+- [ ] A month of courier payouts reconciles automatically, with discrepancies listed.
+- [ ] Returned parcels are received by barcode and restocked correctly.
+- [ ] RedX bookings work; the risk panel shows courier history.
+
+### Not in this phase
+
+More couriers and smart assignment (64).
+
+---
+
+## Phase 26 — Merchandising extras: coupons, reviews, bulk edit, alerts and custom scripts
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | Coupons (P1), product reviews (P1), bulk edit and CSV import/export (P1), low-stock alerts (P1), custom head/footer scripts (P1) |
+| Depends on | 10, 14, 22 |
+| Size | L |
+
+**Goal.** The everyday tools merchants expect, without breaking the speed budget or opening security holes.
+
+### Build
+
+1. **Coupons and automatic promotions:** a simplified UI on top of Vendure promotions.
+   - **Types:** fixed amount or percentage off the order, free delivery, and buy X get ৳Y off.
+   - **Conditions:** minimum order, specific products or collections, first order only.
+   - **Usage limits:** total and **per customer, by phone**.
+   - **Dates** in Dhaka time.
+   - **Stacking rule:** at most one coupon, plus automatic promotions.
+   - **Rounding** to whole taka per the money rules.
+   - A coupon field at checkout and in manual orders. Imported WooCommerce coupons appear here.
+2. **Reviews:**
+   - **What a review holds:** rating, text, optional photos (through the image pipeline), display name, and the phone (never shown).
+   - **"Verified purchase" badge** only when linked to a delivered order.
+   - **Collection:** an SMS link after delivery (phase 10 template) opens a short review form; no login needed, using a single-use token.
+   - **Moderation queue:** approve, reject, spam; and auto-hold for links or profanity (Bangla and English lists).
+   - **Display** on product pages, plus **AggregateRating** in JSON-LD (only from approved real reviews).
+   - Imported WooCommerce reviews shown with their original date.
+3. **Bulk edit:** a spreadsheet-like grid for price, compare-at price, stock and status across many variants, with an undo of the last bulk change.
+4. **CSV import and export** for products, using Vendure's importer:
+   - Imports run as background jobs with a dry-run preview.
+   - Exports are UTF-8 with BOM and protected against CSV injection.
+5. **Low-stock alerts:**
+   - a threshold per variant or a store default
+   - a daily digest to the owner by SMS or email
+   - a home widget
+6. **Custom head/footer scripts:**
+   - **What's allowed:** `<script>`, `<noscript>` and `<meta>` tags only.
+   - **Speed:** loaded **after the page is interactive**, and the Dashboard shows an estimated speed cost.
+   - **CSP:** the merchant lists the domains their scripts need, and the storefront's CSP allows exactly those.
+   - **Safe mode:** one switch disables all custom scripts instantly.
+   - **Where scripts run:** never in the Dashboard. On checkout only if the merchant explicitly allows it, with a warning.
+
+**Added after the Boneek check (2026-11-14):**
+
+- **Customer tags:** Fraud, New, Regular, VIP and custom tags, shown on orders and usable as a filter.
+- **Orders:** draft orders, duplicating an order, and order tags (left from phase 63c).
+- **Volume offers on the product page (quantity breaks):**
+  - options like "1 piece / 2 pieces / 4 pieces" with a price, a badge and a default choice
+  - a variation choice per piece
+  - applies to one product, some categories or all products, with active dates
+  - reuses the sales-page packs (phase 16)
+- **Stock alert quantity** per product, and "continue selling when out of stock".
+
+### Edge cases
+
+- **Coupons:**
+  - **Brute-force guessing of codes:** rate limit `applyCouponCode` per session and per phone; responses don't reveal near-misses.
+  - **Percentage discounts producing paisa:** rounded to whole taka.
+  - **Overlapping promotions:** priority rules, written down and tested.
+- **Reviews:** spam and abuse in Bangla (moderation lists); a merchant writing fake reviews (allowed but never marked verified); photos with personal data (EXIF stripped by phase 09).
+- **CSV:** Bangla text with commas, quotes and line breaks; very large imports run as background jobs with progress.
+- **Custom scripts:** a broken script (the storefront still renders, and the Dashboard shows a console-error count from real-user reporting); a script trying to read checkout fields (warned about, and checkout is excluded by default).
+
+### Security
+
+- **XSS:** reviews are plain text only, with photos through the image pipeline.
+- **CSP:** custom scripts get nonce- or hash-based CSP entries and are never injected into the Dashboard.
+- **CSV import:** validated per field; imports need `ImportProducts` permission.
+- **Coupons:** codes are never listed publicly or enumerable.
+
+### Tests
+
+- Promotion calculation matrix, covering rounding and stacking.
+- Review flow from SMS link to moderation to display, plus JSON-LD.
+- CSV round trip with Bangla, opened in Excel; CSV injection test.
+- CSP behaviour with and without custom scripts; safe mode.
+- Budgets: custom scripts are excluded from the first-party JS budget but measured and shown.
+
+### Done when
+
+- [ ] Every P1 merchandising feature above works end to end.
+- [ ] Performance budgets still pass with custom scripts off; with them on, the Dashboard shows the speed cost.
+
+### Not in this phase
+
+Loyalty points, gift cards (later).
+
+---
+
+## Phase 27 — Store controls
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | Maintenance mode, hide from search engines, VAT %, more number prefixes, invoice logo, storefront switches |
+| Depends on | 12, 06, 17 |
+| Size | M |
+
+**Goal.** The small store settings competitors have, done properly.
+
+### Build
+
+1. **Maintenance mode:** a "we'll be back soon" page that is cached correctly (phase 17 purges it) and returns 503 with Retry-After. Staff with a preview link still see the store.
+2. **Hide from search engines:** `noindex` plus a `robots.txt` change, with a warning, for the whole store.
+3. **VAT %:** prices include VAT by default, as is usual in Bangladesh. It is shown on invoices.
+4. **Number prefixes:** order, order return and replacement (the other prefixes are in phase 55).
+5. **Invoice logo,** separate from the store logo.
+6. **Storefront switches:** cart drawer or cart page, breadcrumbs, back-to-top button. These become simple theme settings.
+7. **Return window in days:** used by returns (phase 25).
+
+### Done when
+
+- [ ] Maintenance mode can be switched on and off without stale pages anywhere.
+- [ ] Turning on "hide from search engines" is visible in `robots.txt` and on every page within a minute.
+
+---
+
+## Phase 28 — Order confirmation services I
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | An order limit per device; address clean-up for free-text addresses |
+| Depends on | 11, 21 |
+| Size | M |
+
+**Goal.** Fewer fake and undeliverable orders before anyone picks up a phone.
+
+### Build
+
+1. **Order limit per device:** a first-party device ID (a cookie plus a localStorage value). Up to N orders per device in X hours, with the same message as phase 11's limits. Disclosed in the privacy policy.
+2. **Address clean-up:**
+   - for addresses typed as free text: imported orders (21), phone orders, and the courier's own address strings
+   - suggests the district, thana and a tidy street line
+   - staff must confirm the suggestion; nothing is changed silently
+   - rule-based matching on bd-geo first; an AI model only as a fallback, sending no personal data beyond the address text
+   - every change is recorded in the order timeline
+
+### Done when
+
+- [ ] The device limit stops repeat test orders from one browser.
+- [ ] Address suggestions are right for at least 90% of a sample of 200 real imported addresses.
+
+---
+
+## Phase 29 — Product depth II: variation matrix and media library
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | More than one kind of variation per product, with a matrix editor; a media library |
+| Depends on | 09, 55 |
+| Size | M |
+
+**Goal.** A size × colour product is set up on one screen, and every uploaded picture can be found and reused. Boneek has both.
+
+**Added 2026-11-25** from what phase 55 left out (items 1 and 5 there).
+
+### Build
+
+1. **Variation kinds:**
+   - more than one kind per product (for example size × colour), from shared variation kinds kept at store level (Vendure option groups)
+   - a matrix editor with bulk price and stock
+   - today's single-kind products keep working without changes
+   - WooCommerce products with several attributes import into the same shape
+2. **Media library:**
+   - every uploaded picture in one place, with search
+   - reuse across products, pages and sales pages
+   - the alt text kept with the picture
+   - it reuses phase 09's pipeline; deleting a picture that is in use asks first
+
+### Edge cases
+
+- A combination that doesn't exist (for example XL in red) can be switched off.
+- Adding a second kind to a product that already sold: existing variants keep their stock, price and order history.
+- Long Bangla option names in the matrix on a phone.
+
+### Done when
+
+- [ ] A size × colour product is created, sold and imported from WooCommerce correctly (phase 55's open item).
+- [ ] A picture uploaded once is used on a product and a sales page without uploading it again.
+
+### Not in this phase
+
+Product bundles and kits; digital products.
+
+---
+
+## Phase 30 — Reports and analytics
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | Reports: sales by day/product, delivery success rate, returns (P1) |
+| Depends on | 16, 19, 25 |
+| Size | M |
+
+**Goal.** Owners see the numbers that matter for a COD business, instantly, including the one that changes ad spending: **revenue from delivered orders by campaign**.
+
+### Build
+
+1. **Pre-aggregated daily tables**, updated by jobs (and backfilled), so reports stay instant on large stores.
+2. **Reports** (Dashboard, Dhaka time, CSV export):
+   - **Sales:** by day, week and month; by product, variant and collection; average order value; COD vs prepaid.
+   - **Orders:** by status; cancellations by reason (the fake-order rate).
+   - **Delivery:** success rate overall, by **district** and by **courier**; return rate and reasons.
+   - **Campaigns:** UTM and landing page → orders, delivered orders and **delivered revenue** (true return on ad spend for COD).
+   - **Customers:** repeat-customer rate; incomplete-order recovery rate.
+   - **Staff:** confirmations per person and time to confirm (owners and managers only).
+   - **Usage:** SMS by day and type.
+   - **Speed:** the real-user speed data from phase 17 (p75 LCP, INP, CLS) per page type.
+   - **Finance:** net COD after courier charges (from phase 25).
+3. **Light charts,** loaded only on report pages.
+4. **Toggle** to include or exclude imported legacy orders.
+
+**Added after the Boneek check (2026-11-14):** the profit and loss report comes from phase 53, so it needs cost per item (51). If 41 ships first, it shows sales only and adds profit later.
+
+### Edge cases
+
+- **Timezone boundaries:** all aggregation in Dhaka time.
+- **Late status changes** altering past days (an order delivered a week later): affected days are recomputed in a rolling window.
+- **Adjustments:** refunds, partial deliveries and returns change revenue figures correctly.
+- **Scale:** stores with 100,000+ orders still load reports in under a second.
+
+### Security
+
+- Reports need `ReadReports`; the staff report is owner and manager only; exports are recorded.
+
+### Tests
+
+- Aggregation correctness against fixture stores with known answers.
+- Backfill after a deploy produces identical numbers.
+- Performance on a 100,000-order fixture.
+
+### Done when
+
+- [ ] An owner sees "delivered revenue by campaign, last 30 days" and "delivery success by district" in under a second on a store with 20,000 orders.
+- [ ] Every report matches the fixture answers.
+
+### Not in this phase
+
+Custom report builder and data warehouse (later).
+
+---
+
+## Phase 31 — Marketing integrations and product feeds
+
+| | |
+|---|---|
+| Milestone | M6 |
+| Delivers | GA4, TikTok Pixel + Events API, Google Tag Manager (P1); Meta catalog feed (P1) |
+| Depends on | 20 |
+| Size | M |
+
+**Goal.** The other ad and analytics platforms merchants use, with the same deduplicated server-side approach as Meta, plus product feeds for dynamic ads.
+
+### Decide at start
+
+- Whether Meta's catalog accepts WebP images today. If not, generate a JPEG size for feeds only.
+- Feed refresh method: regenerated on change and cached, or on a schedule.
+
+### Build
+
+1. **GA4:** the gtag script loaded after the page is interactive (optional), plus **Measurement Protocol** server events for purchases, deduplicated, using the same Purchase trigger as Meta.
+2. **TikTok Pixel + Events API:** server-side events with `event_id` deduplication and normalization like Meta's; the same trigger setting.
+3. **Google Tag Manager:** container ID field, loaded after interaction, with a clear speed warning (GTM often loads many scripts).
+4. **Product feeds:**
+   - **Meta catalog** (XML or CSV):
+     - **Identity:** `id` matching `content_ids` from phase 20, `item_group_id` for variants.
+     - **Listing:** title, plain-text description, link, image link, brand.
+     - **Stock and price:** availability, condition, price in BDT, sale price.
+   - **Google Merchant Center** feed with the required fields.
+   - **Feed URLs** contain a secret token (or are public, per merchant choice); regenerated on product changes and cached.
+5. **Campaign data** is ready for phase 30's reports.
+
+### Edge cases
+
+- Products without images (excluded, and listed in the Dashboard); Bangla titles (allowed); very large catalogues (streamed generation).
+- Out-of-stock items, discounted items, and disabled products (excluded).
+- Feed fetches by platforms during a release: always served from the last good copy.
+
+### Security
+
+- Tokens for GA4 and TikTok are encrypted per store.
+- Feeds contain no personal data; private feed URLs are unguessable.
+
+### Tests
+
+- Feed validation against each platform's spec (XML schema and required fields).
+- Deduplication tests for TikTok and GA4, matching phase 20's.
+
+### Done when
+
+- [ ] Meta's catalog ingests the feed without errors.
+- [ ] TikTok and GA4 purchases are deduplicated and respect the Purchase trigger.
+
+### Not in this phase
+
+More ad networks (later, on demand).

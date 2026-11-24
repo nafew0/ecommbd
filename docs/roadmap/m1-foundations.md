@@ -46,7 +46,7 @@
    - `idempotency`: key format and storage helpers.
    - `env`: zod helpers to validate environment variables at boot.
 4. **Environment validation** in `apps/core`: a zod schema for every variable in `.env.example`. The server exits at boot with a clear list of what's missing or invalid.
-5. **Structured logging.** A Vendure logger that writes JSON in production (pretty in dev), with log level from the environment, request IDs and a PII redaction helper. Shipping logs to a central system comes in phase 28.
+5. **Structured logging.** A Vendure logger that writes JSON in production (pretty in dev), with log level from the environment, request IDs and a PII redaction helper. Shipping logs to a central system comes in phase 41.
 6. **Test harness:**
    - unit tests in `apps/core/test/unit/`
    - end-to-end tests in `apps/core/test/e2e/`, using `@vendure/testing` against PostgreSQL with our plugins and middleware (`test/support/test-config.ts`)
@@ -98,7 +98,7 @@
 
 ### Not in this phase
 
-Log shipping and metrics (28), the storefront app (12), release builds (26).
+Log shipping and metrics (41), the storefront app (12), release builds (39).
 
 ---
 
@@ -142,7 +142,7 @@ Log shipping and metrics (28), the storefront app (12), release builds (26).
    - Zones: `Bangladesh` (default tax and shipping zone).
    - Tax: category "Standard" with a **0%** rate by default. VAT-registered merchants set their own rate; the help text tells them to confirm with their accountant.
    - Global settings: `trackInventory: true`, `outOfStockThreshold: 0`.
-   - **Roles defined now** (assigning staff comes in phase 32): Owner, Manager, Order staff, Packer, Marketing, as our own permission sets. Only the owner account exists at first.
+   - **Roles defined now** (assigning staff comes in phase 24): Owner, Manager, Order staff, Packer, Marketing, as our own permission sets. Only the owner account exists at first.
 4. **Store settings** in Vendure's settings store (or a small plugin entity if the settings store doesn't fit; decide during the phase):
    - **Profile:** store name (bn/en), logo, favicon, phones, WhatsApp number, Messenger page, email, address, trade licence number (optional), social links, business hours, short description.
    - **Policies:** return, refund, privacy, terms. Bangla templates are pre-filled and must be reviewed by the merchant.
@@ -162,7 +162,7 @@ Log shipping and metrics (28), the storefront app (12), release builds (26).
 **Why our own admin.** Our partner wants a simple admin with only the fields BD merchants use. Vendure's Dashboard is built for complex stores and has no Bangla. The model is the admin in [reference-bd-admin.md](../research/reference-bd-admin.md): about 12 menus, one-page forms, Bangla first. Vendure stays the engine: the admin only talks to Vendure's Admin API, and all permission checks stay on the server.
 
 1. **`apps/admin`:** a React app built to static files and served by the core at `/admin`.
-2. **Sign-in** with Vendure's Admin API (the `login` mutation and a cookie session). Bangla and English errors, sign-out, and "session expired, please sign in again". Two-factor comes in phase 32.
+2. **Sign-in** with Vendure's Admin API (the `login` mutation and a cookie session). Bangla and English errors, sign-out, and "session expired, please sign in again". Two-factor comes in phase 24.
 3. **Layout:**
    - a left sidebar with icons that collapses, and becomes a drawer on phones
    - page header, toasts, confirm dialogs and friendly empty states
@@ -206,7 +206,7 @@ Log shipping and metrics (28), the storefront app (12), release builds (26).
 
 ### Security
 
-- Settings changes need a dedicated permission (`UpdateStoreSettings`) and are recorded in history (the full activity log arrives in phase 32).
+- Settings changes need a dedicated permission (`UpdateStoreSettings`) and are recorded in history (the full activity log arrives in phase 24).
 - Public/private split enforced on the server, with a test that private fields never appear in Shop API responses.
 - The logo goes through the normal asset upload; phase 09 later adds validation and re-encoding.
 - Geo queries are read-only and need no authentication; they're rate-limited like any public endpoint.
@@ -241,4 +241,4 @@ Log shipping and metrics (28), the storefront app (12), release builds (26).
 
 ### Not in this phase
 
-Shipping rates (07), the checkout form (14), courier area mapping (19), assigning staff to roles (32), the screens behind each menu item (built in the phase listed).
+Shipping rates (07), the checkout form (14), courier area mapping (19), assigning staff to roles (24), the screens behind each menu item (built in the phase listed).

@@ -71,7 +71,7 @@ const QUERY = `query ($dateFrom: String!, $dateTo: String!) {
     }
 }`;
 
-/** Profit and loss for a Dhaka date range (phase 53). Phase 41's report list is not built, so this is its own screen. */
+/** Profit and loss for a Dhaka date range (phase 53). Phase 30's report list is not built, so this is its own screen. */
 export function ProfitLossPage() {
     const { messages: m } = useI18n();
     const a = m.accounts;

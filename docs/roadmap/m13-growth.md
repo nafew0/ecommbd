@@ -1,110 +1,21 @@
-# M9 · Growth
+# M13 · Growth
 
-> Phases 44–50 · [Roadmap overview](README.md)
-> **Exit criteria:** P2 features shipped; merchants can integrate through a public API; owners run their store from a phone; the platform scales past 200 stores.
+> Phases 64–69 · [Roadmap overview](README.md)
+> **Exit criteria:** merchants can pay us to confirm COD orders by AI call or a call centre; they integrate through a public API; owners run their store from a phone; the platform scales past 200 stores.
 
-These phases are further away, so they're planned at a slightly higher level. **Before starting any of them, refine it** with what we've learned from real merchants (support tickets, the reports in phase 41, interviews), and update this file first. The product standards in the [README](README.md) apply exactly as before.
+These phases are further away, so they're planned at a slightly higher level. **Before starting any of them, refine it** with what we've learned from real merchants (support tickets, the reports in phase 30, interviews), and update this file first. The product standards in the [README](README.md) apply exactly as before.
 
----
-
-## Phase 44 — Conversion boosters: upsell, abandoned checkout SMS and blog
-
-| | |
-|---|---|
-| Milestone | M9 |
-| Delivers | One-click post-purchase upsell (P2), abandoned checkout SMS (P2), blog (P2) |
-| Depends on | 43 |
-| Size | M |
-
-**Goal.** More revenue from the traffic merchants already pay for.
-
-### Build
-
-1. **One-click post-purchase upsell:**
-   - After a COD order is placed, the thank-you page offers one discounted add-on product ("Add for ৳250").
-   - Accepting adds it **to the same order** before confirmation: same delivery, no new checkout. COD makes this simple, because nothing is charged yet.
-   - **Merchant setup:** offer rules by product or collection, discount, and a time limit (for example 10 minutes).
-   - Prepaid orders get the same offer with an additional payment through phase 18's gateways.
-2. **Abandoned checkout SMS automation** (builds on phase 11):
-   - an automatic SMS 30–60 minutes after abandonment with a cart link, optionally with a coupon
-   - **frequency caps:** at most 1 per phone per 7 days
-   - quiet hours respected, **consent text** at capture, and opt-out
-   - recovery tracking in reports
-3. **Blog:**
-   - posts built with sections (phase 15), with categories and tags
-   - SEO (Article JSON-LD), RSS feed, sitemap entries, and Bangla typography
-   - product embeds inside posts
-
-### Edge cases
-
-- **Upsell:**
-  - The upsell product goes out of stock or its price changes: the offer is hidden or updated.
-  - The order is already confirmed: no upsell.
-  - The shopper accepts twice: idempotent.
-- **Abandoned SMS:**
-  - The shopper ordered through another channel meanwhile: cancelled through the recovered check.
-  - Sent at night: queued until the morning.
-- **Blog:** slugs that clash with pages or products are rejected; long Bangla posts still meet the performance budget.
-
-### Security and privacy
-
-- Abandoned SMS go only to phones captured with the consent notice, with caps against harassment and SMS cost abuse.
-- Blog content is sanitized like pages.
-
-### Done when
-
-- [ ] Upsell acceptance adds to the same order with correct COD.
-- [ ] Abandoned SMS recover carts within caps.
-- [ ] Blog posts rank-ready (valid structured data) and within budget.
+**Renumbered 2026-11-25:** this was M9 (phases 44–50) plus phase 66 of M12. Numbers 51–63 belong to phases already built, so this milestone continues at 64.
 
 ---
 
-## Phase 45 — More payment gateways and refunds
+## Phase 64 — More couriers and smart courier assignment
 
 | | |
 |---|---|
-| Milestone | M9 |
-| Delivers | Nagad direct, aamarPay, ShurjoPay (P2); refunds through gateway APIs (P2) |
-| Depends on | 18 |
-| Size | M |
-
-**Goal.** Every common Bangladeshi payment method, plus refunds without leaving the Dashboard.
-
-### Build
-
-1. **Gateway drivers** following phase 18's pattern:
-   - **Nagad direct:** its signed and encrypted request scheme with public/private keys, the callback, then verify.
-   - **aamarPay** and **ShurjoPay:** session, redirect, IPN, verification API.
-   - Each with "Test connection", reconciliation, expiry, circuit breakers, contract tests and nightly sandbox runs.
-2. **Refunds from the Dashboard:**
-   - full and partial refunds through each gateway's refund API, with status tracking
-   - manual-refund fallback records, plus refund SMS to the customer
-   - refund permission and limits per role
-3. **Refund reasons and reporting** feed phase 41.
-
-### Edge cases
-
-- **Refund API limits:** partial refunds not supported by a gateway (manual fallback); refund windows expired (manual).
-- **Refund lifecycle:** a refund pending for days (status polling); double refund attempts (idempotent).
-
-### Security
-
-- Each gateway's keys are encrypted (including Nagad's private key); never logged.
-- Refunds need `RefundPayment`, follow role limits, and are recorded.
-
-### Done when
-
-- [ ] Sandbox payments and refunds work for each new gateway, with all phase 18 edge cases covered.
-
----
-
-## Phase 46 — More couriers and smart courier assignment
-
-| | |
-|---|---|
-| Milestone | M9 |
+| Milestone | M13 |
 | Delivers | Paperfly, eCourier and other couriers (P2); automatic courier choice |
-| Depends on | 37 |
+| Depends on | 25 |
 | Size | M |
 
 **Goal.** Support every courier merchants use, and pick the best one per parcel automatically.
@@ -114,7 +25,7 @@ These phases are further away, so they're planned at a slightly higher level. **
 1. **More drivers:** Paperfly, eCourier, and others that merchants ask for (Sundarban, SA Paribahan for heavy goods, and others), with location mapping, contract tests and nightly runs where sandboxes exist.
 2. **Smart assignment rules** per store:
    - choose by district, weight, COD amount, price quote
-   - or by **historical delivery success** for that district and courier (from phase 37 data)
+   - or by **historical delivery success** for that district and courier (from phase 25 data)
    - with a fallback order when a courier's API is down
 3. **Rate quotes** shown at booking time where couriers offer them.
 4. **Multi-courier sticker printing** in one batch.
@@ -130,13 +41,66 @@ These phases are further away, so they're planned at a slightly higher level. **
 
 ---
 
-## Phase 47 — Public API, webhooks and integrations
+## Phase 65 — Order confirmation services II (paid)
 
 | | |
 |---|---|
-| Milestone | M9 |
+| Milestone | M13 |
+| Delivers | AI voice confirmation calls in Bangla; a call-centre service (ours or a partner's), both paid |
+| Depends on | 04, 28, 46, 47 |
+| Size | L |
+
+**Goal.** A merchant can switch on "we call your COD customers for you" and pay per call.
+
+### Decide at start
+
+- Build our own voice agent, or resell a provider through an integration?
+- Which call-centre partner, if any?
+- Pricing: per call, or credits (phase 47)?
+- Recording and consent rules in Bangladesh (phase 49's legal review).
+
+### Build
+
+1. **Settings, not an add-on store:**
+   - Settings → Order confirmation offers: off, AI call, or call centre
+   - which orders get a call: all COD, first-time customers, or risky
+   - retry rules and calling hours
+2. **AI voice call:**
+   - calls the customer and confirms the order in Bangla: items, total, address
+   - records the answer (confirmed, cancelled, wrong number, call back) on the order in the confirmation queue (phase 04)
+   - writes a timeline entry
+   - transcripts are kept for 30 days
+3. **Call centre:**
+   - orders are passed to agents (ours or a partner's) through a limited agent view
+   - the agent sees only the fields needed: name, phone, items, total, address
+   - same outcomes and timeline entries as the AI call
+4. **Billing:** usage is metered and charged through phase 47's credits. A daily cap per store.
+5. **Reports:** confirmation rate, cancellations and cost per confirmed order, inside phase 30's reports.
+
+### Security and privacy
+
+- Agents get no other access to the store, and every action is logged (phase 24's activity log).
+- Customer phone numbers are never exported to partners in bulk: calls go through our system.
+
+### Done when
+
+- [ ] In a 2-week pilot, AI calls confirm orders with the outcome recorded correctly.
+- [ ] The cost per confirmed order is known.
+- [ ] A merchant can switch the service on or off without help.
+
+### Not in this phase
+
+A shared inbox for Messenger, Instagram and WhatsApp (later candidate).
+
+---
+
+## Phase 66 — Public API, webhooks and integrations
+
+| | |
+|---|---|
+| Milestone | M13 |
 | Delivers | Public API (Growth, spec phase 3) |
-| Depends on | 43 |
+| Depends on | 50 |
 | Size | L |
 
 **Goal.** Merchants and their developers integrate with their store safely: accounting, ERPs, custom apps, automation tools. And still no plugin marketplace.
@@ -172,13 +136,13 @@ These phases are further away, so they're planned at a slightly higher level. **
 
 ---
 
-## Phase 48 — Mobile admin app and push notifications
+## Phase 67 — Mobile admin app and push notifications
 
 | | |
 |---|---|
-| Milestone | M9 |
+| Milestone | M13 |
 | Delivers | Mobile admin (Growth, spec phase 3) |
-| Depends on | 43 |
+| Depends on | 50 |
 | Size | L |
 
 **Goal.** Owners and order staff run the daily work from their phones, with instant alerts for new orders.
@@ -206,7 +170,7 @@ These phases are further away, so they're planned at a slightly higher level. **
 
 ### Security
 
-- Same authentication as the Dashboard, including two-factor. Device sessions are listed and revocable (phase 32).
+- Same authentication as the Dashboard, including two-factor. Device sessions are listed and revocable (phase 24).
 - Cached data is minimal and cleared on logout.
 
 ### Done when
@@ -215,13 +179,13 @@ These phases are further away, so they're planned at a slightly higher level. **
 
 ---
 
-## Phase 49 — Platform payments
+## Phase 68 — Platform payments
 
 | | |
 |---|---|
-| Milestone | M9 |
+| Milestone | M13 |
 | Delivers | Platform-level payments: online payments on day one, no gateway paperwork (Later) |
-| Depends on | 39, 42 |
+| Depends on | 47, 49 |
 | Size | XL (gated by legal approval) |
 
 **Goal.** New merchants accept online payments from day one through the platform's own payment arrangement, like Shopify Payments, without applying for gateway accounts themselves.
@@ -252,13 +216,13 @@ These phases are further away, so they're planned at a slightly higher level. **
 
 ---
 
-## Phase 50 — Scale and performance II
+## Phase 69 — Scale and performance II
 
 | | |
 |---|---|
-| Milestone | M9 |
+| Milestone | M13 |
 | Delivers | Growth past 200 stores; AVIF; Banglish search |
-| Depends on | 29 |
+| Depends on | 42 |
 | Size | L |
 
 **Goal.** Keep "fastest in BD" true as the platform grows, and make operations at hundreds of stores routine.
@@ -266,12 +230,12 @@ These phases are further away, so they're planned at a slightly higher level. **
 ### Build
 
 1. **AVIF images** through `<picture>` with WebP fallback: about 20–30% smaller. Encoding time is measured and run in background jobs.
-2. **PgBouncer** (transaction mode) per server, if phase 29's measurements or growth call for it.
+2. **PgBouncer** (transaction mode) per server, if phase 42's measurements or growth call for it.
 3. **Moving stores between servers** with near-zero downtime: replicate, sync files, switch, verify, and roll back if needed. Central automates rebalancing for full servers.
-4. **Capacity planning automation:** central forecasts per server and alerts before a server fills; new servers are added with the phase 23 playbook.
+4. **Capacity planning automation:** central forecasts per server and alerts before a server fills; new servers are added with the phase 36 playbook.
 5. **Multi-region disaster recovery:** standby restore capability in a second region or provider, rehearsed.
 6. **Banglish search:** transliteration between Bangla and Latin script ("panjabi" ⇄ "পাঞ্জাবি") without manual synonyms, plus typo tolerance improvements.
-7. **CDN and edge improvements** as Bangladeshi network conditions change (repeat phase 29's edge test yearly).
+7. **CDN and edge improvements** as Bangladeshi network conditions change (repeat phase 42's edge test yearly).
 8. **More themes**, based on what merchants actually build with the editor.
 
 ### Edge cases

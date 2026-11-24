@@ -46,7 +46,7 @@ const oldPrice = cheapest?.customFields?.oldPrice ?? null;
 // The variation shown first: the one marked "shown first" (phase 05), else the first in stock.
 const inStock = product?.variants.filter(variant => variant.stockLevel !== 'OUT_OF_STOCK') ?? [];
 const chosenId = (inStock.find(variant => variant.customFields?.isDefault) ?? inStock[0])?.id;
-// Meta (phase 20): content IDs are variant IDs (the catalog feed of phase 36 uses the same). AddToCart is
+// Meta (phase 20): content IDs are variant IDs (the catalog feed of phase 31 uses the same). AddToCart is
 // sent by the next page, once the server has really added the item (lib/meta.ts `metaAddedValue`).
 const metaChosen = (product?.variants ?? []).find(variant => variant.id === chosenId) ?? product?.variants[0];
 const metaEvents = metaChosen ? [viewContentEvent(metaChosen.id, metaChosen.priceWithTax)] : [];

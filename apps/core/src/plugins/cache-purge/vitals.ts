@@ -18,7 +18,7 @@ import { CACHE_OPTIONS, type CachePurgeOptions } from './options';
 /**
  * Real-user speed measurement (roadmap phase 17): the storefront's sampled web-vitals beacon posts
  * LCP, INP and CLS to `/cache-metrics`; staff read the daily p75 per kind of page
- * (`cacheDailyVitals`, phase 41's reports). Anonymous: no address, query, referrer, cookie, IP or
+ * (`cacheDailyVitals`, phase 30's reports). Anonymous: no address, query, referrer, cookie, IP or
  * device is stored, only the metric, its value, the kind of page and the Dhaka day.
  *
  * Anyone can post to a public endpoint, so it is kept cheap and hard to skew: a strict payload,

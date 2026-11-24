@@ -25,7 +25,7 @@ export const DEFAULT_EXPENSE_HEADS = [
 ] as const;
 
 export interface AccountSettings {
-    /** Settled cash-on-delivery payments (phase 37 reconciliation is not built; this is the settled payment). */
+    /** Settled cash-on-delivery payments (phase 25 reconciliation is not built; this is the settled payment). */
     codAccountId: string | null;
     /** Settled online gateway payouts. */
     gatewayAccountId: string | null;

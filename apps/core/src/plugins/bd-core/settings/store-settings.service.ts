@@ -39,7 +39,7 @@ export type StoreSettingsWarning = 'currencyNotBdt' | 'pricesExcludeTax';
 export type UpdateStoreSettingsResult =
     { settings: StoreSettings; errors: [] } | { settings: null; errors: SettingsFieldError[] };
 
-/** How many changes the history keeps. The full activity log arrives in phase 32. */
+/** How many changes the history keeps. The full activity log arrives in phase 24. */
 const HISTORY_LIMIT = 50;
 
 /**

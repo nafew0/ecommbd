@@ -8,14 +8,14 @@ Looked at on 2026-10-21. Use this as a checklist of the **fields and options BD 
 
 | Menu | What it does | Our phase |
 |---|---|---|
-| Dashboard | Order and revenue counts, low stock, last 5 orders | 33 (home widgets) |
-| Products → All products, Categories, Reviews | One-page product form; categories with image and icon; reviews | 05, 13, 35 |
-| Orders | List, details, edit, send to courier, fraud check | 04, 11, 19, 37 |
+| Dashboard | Order and revenue counts, low stock, last 5 orders | 63 (dashboard) |
+| Products → All products, Categories, Reviews | One-page product form; categories with image and icon; reviews | 05, 13, 26 |
+| Orders | List, details, edit, send to courier, fraud check | 04, 11, 19, 25 |
 | Abandoned orders | Incomplete orders; turn one into an order | 11 |
 | Inventory | Stock list | 05 |
 | Sales pages | Landing page builder (below) | 16 |
 | Pages | About, policies: title, slug, meta description, content | 12, 15 |
-| Blogs | Blog posts | 44 |
+| Blogs | Blog posts | 33 |
 | Phone order | Staff enter an order taken by phone | 11 |
 | Settings | 16 tabs (below) | many |
 | Spin wheel | Spin-to-win offer | **Skipped** (our decision) |
@@ -105,5 +105,5 @@ The page is a narrow, phone-width column even on desktop. All text is Bangla.
 ## What we take, skip and do better
 
 - **Take:** the field lists above, one-page product form, per-product delivery charges, duplicate-order block with a time window, fraud ratio in the orders list, phone orders, orders from incomplete orders, template + product + sections flow for sales pages, the 18 section types (minus HTML), comparison and pricing sections.
-- **Skip:** spin wheel; the raw HTML section (unsafe; custom scripts stay a separate, controlled feature in phase 35); editing staff roles by typing a user ID.
+- **Skip:** spin wheel; the raw HTML section (unsafe; custom scripts stay a separate, controlled feature in phase 26); editing staff roles by typing a user ID.
 - **Do better:** live preview while editing, WebP images, pages that show before JavaScript loads, campaign tracking (UTM, fbclid) on every order, real payment gateways besides "copy our bKash number", backups and WooCommerce import.

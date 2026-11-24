@@ -79,7 +79,7 @@ export const orderLineWorkflowCustomFields: CustomFieldConfig[] = [
         readonly: true,
         label: text('Returned quantity', 'ফেরত আসা পরিমাণ'),
         description: text(
-            'For partial deliveries: how many came back (returns workflow in phase 37)',
+            'For partial deliveries: how many came back (returns workflow in phase 25)',
             'আংশিক ডেলিভারিতে কতগুলো ফেরত এসেছে',
         ),
     },

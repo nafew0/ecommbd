@@ -2,7 +2,7 @@ import { Permission } from '@vendure/core';
 import { updateStoreSettingsPermission } from '../constants';
 
 /**
- * The staff roles every store starts with. Assigning staff to them comes in phase 32; until then
+ * The staff roles every store starts with. Assigning staff to them comes in phase 24; until then
  * only the owner account exists. The merchant admin hides what a role can't do, but the server is
  * what enforces it.
  *

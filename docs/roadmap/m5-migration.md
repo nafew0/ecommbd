@@ -93,7 +93,7 @@ Migration is the product's front door: it's what convinces a WooCommerce merchan
    - order revenue per month matches WooCommerce's totals exactly
    - 20 random sample records compared field by field
    - image coverage
-10. **Migration screen** (Dashboard, for our team during the pilot; the self-serve version is phase 40): connect, dry run, review open orders, import with a progress bar and live log, then verify.
+10. **Migration screen** (Dashboard, for our team during the pilot; the self-serve version is phase 48): connect, dry run, review open orders, import with a progress bar and live log, then verify.
 11. **Key cleanup:** consumer keys are deleted once the migration is marked complete, and the merchant is reminded to revoke them in WooCommerce.
 
 ### Edge cases
@@ -153,7 +153,7 @@ Migration is the product's front door: it's what convinces a WooCommerce merchan
 
 ### Not in this phase
 
-The helper plugin, password hashes, SEO fields, redirects and cutover (22); the self-serve wizard (40).
+The helper plugin, password hashes, SEO fields, redirects and cutover (22); the self-serve wizard (48).
 
 ---
 
@@ -196,7 +196,7 @@ The helper plugin, password hashes, SEO fields, redirects and cutover (22); the 
    - The plugin exchanges it for an **upload token** scoped to the import endpoints of that one store, which expires after the migration window and can be revoked.
 3. **Helper plugin connector** implementing phase 21's interface, with the extra data mapped:
    - Coupons → Vendure promotions with the same codes, limits and dates (rounding per the money rules).
-   - Reviews → stored for phase 35, which displays them.
+   - Reviews → stored for phase 26, which displays them.
    - SEO fields → product and category SEO custom fields (phase 12).
    - The Pixel ID → pre-filled in phase 20's settings.
 4. **Legacy passwords:**
@@ -207,7 +207,7 @@ The helper plugin, password hashes, SEO fields, redirects and cutover (22); the 
      - plain **bcrypt** (`$2y$`)
      - very old **MD5** hashes (32 hex characters)
    - The password is then **re-hashed with Vendure's strategy** and the legacy hash deleted.
-   - The login screens come in phase 34; this phase proves it through the API.
+   - The login screens come in phase 32; this phase proves it through the API.
 5. **URL compatibility:**
    - **Product and category URLs:** product and category bases come from the permalink settings (custom bases such as `/shop/` or `/item/` are supported), and nested category paths are kept.
    - **Redirects table** with hit counts, holding:
@@ -248,7 +248,7 @@ The helper plugin, password hashes, SEO fields, redirects and cutover (22); the 
   - Currency-switcher plugins: only the base currency is imported.
 - **Customer identity:**
   - One email with several phones, or several emails on one phone: merged by phase 21's rules, with conflicts listed.
-  - **Legacy accounts with an email but no phone:** keep email + password login (phase 34), and prompt to add a phone.
+  - **Legacy accounts with an email but no phone:** keep email + password login (phase 32), and prompt to add a phone.
 - **URL edge cases:**
   - redirect loops (detected by the crawler)
   - trailing-slash and uppercase differences
@@ -280,4 +280,4 @@ The helper plugin, password hashes, SEO fields, redirects and cutover (22); the 
 
 ### Not in this phase
 
-The login screens (34), the self-serve migration wizard (40), migrating from other platforms (later, if ever).
+The login screens (32), the self-serve migration wizard (48), migrating from other platforms (later, if ever).

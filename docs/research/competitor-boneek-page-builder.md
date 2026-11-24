@@ -343,7 +343,7 @@ This is a proposal. It suggests a new **"M11 · Page builder v2"** milestone. B1
 | **B7 · Publish quality** | Pre-publish checklist (missing content, link formats, phone layout problems, accessibility, contrast, Bangla font coverage); guided tour; saved styles | Builds on the publish checks we already have |
 
 **Deliberately not copied:**
-- **HTML embed element.** Our decision is no raw HTML or JS in sections. Merchant scripts stay in phase 35's "custom scripts", and a map uses a safe embed element.
+- **HTML embed element.** Our decision is no raw HTML or JS in sections. Merchant scripts stay in phase 26's "custom scripts", and a map uses a safe embed element.
 - **The "Builder off" double system.** We keep one editor.
 
 **Order of work:** B1 → B2 → B3 is the core, and each step can ship on its own. B4 can start straight away because it is content. B5 needs B1. B6 grows over time. B7 comes last.

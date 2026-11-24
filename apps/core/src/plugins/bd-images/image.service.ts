@@ -210,7 +210,7 @@ export class BdImageService implements OnModuleInit {
         return { marked, deleted: rows.length };
     }
 
-    /** Pictures stored and bytes used (Vendure's source files plus our sizes), for plan limits (phase 39). */
+    /** Pictures stored and bytes used (Vendure's source files plus our sizes), for plan limits (phase 47). */
     async usage(ctx: RequestContext): Promise<{ images: number; bytes: number }> {
         const db = this.connection.getRepository(ctx, BdImage);
         const [ours] = (await db.query(

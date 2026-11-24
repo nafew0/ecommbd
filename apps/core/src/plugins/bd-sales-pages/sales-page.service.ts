@@ -612,7 +612,7 @@ export class SalesPageService {
 
     /**
      * Placed orders per campaign (source, medium, campaign) and sales page, for Dhaka days, most
-     * orders first; values only with ReadSalesFigures. Full reports are phase 41.
+     * orders first; values only with ReadSalesFigures. Full reports are phase 30.
      */
     async campaigns(
         ctx: RequestContext,

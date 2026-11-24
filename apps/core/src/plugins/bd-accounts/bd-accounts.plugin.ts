@@ -20,7 +20,7 @@ registerStoreDefaults(accountsPermissionsStep);
  * - cash, bank, wallet and courier-balance accounts, with a calculated balance;
  * - expenses under editable heads, and a receipt photo;
  * - a ledger of orders, purchases, expenses, transfers and manual entries;
- * - a profit and loss report for any Dhaka date range. Phase 41's report list is not built,
+ * - a profit and loss report for any Dhaka date range. Phase 30's report list is not built,
  *   so the report is its own screen.
  */
 @VendurePlugin({

@@ -343,7 +343,7 @@ A checkout made of several steps, and fields on the checkout form that merchants
 | Group | Elements |
 |---|---|
 | Promotion | hero, features, bento grid, cost comparison, how it works, stats and counter, testimonials, FAQ, CTA banner, countdown, contact info, social links, logo strip, accordion and toggle, **tabs**, notice box, announcement bar, ticker (marquee) |
-| Products | pricing package, product card, image product card, product carousel, category grid, brand strip, **floating cart**, add-to-cart button, landing checkout, **volume offer** (quantity breaks, from phase 35) |
+| Products | pricing package, product card, image product card, product carousel, category grid, brand strip, **floating cart**, add-to-cart button, landing checkout, **volume offer** (quantity breaks, from phase 26) |
 | Media | video (click to load), gallery, image carousel, map (a safe embed, no raw HTML) |
 | Trust | star rating, testimonial card, social icons |
 | Buttons | call, email, WhatsApp |
@@ -365,13 +365,13 @@ A checkout made of several steps, and fields on the checkout form that merchants
 - **The map** is Google Maps in a frame, by address (`frame-src` allows `https://www.google.com`). No API key, no script of ours.
 - **The picker** has search (Bangla or English) and groups.
 - **Not built, and why:**
-  - **Volume offer** (quantity breaks): it needs phase 35.
+  - **Volume offer** (quantity breaks): it needs phase 26.
   - **Language switch element:** it needs the page's other-language address, which elements do not have yet.
   - **Bento grid:** the grid container with uneven columns does this; no separate element.
 
 ### Not in this phase
 
-An HTML embed element (our decision: no raw HTML; merchant scripts live in phase 35).
+An HTML embed element (our decision: no raw HTML; merchant scripts live in phase 26).
 
 ---
 
@@ -400,12 +400,12 @@ An HTML embed element (our decision: no raw HTML; merchant scripts live in phase
    - the budget would be exceeded (**blocker**)
 2. **Guided tour** of the editor, in Bangla and English, at first use.
 3. **Saved styles:** named text and button styles that can be reused and updated store-wide.
-4. **Help:** a keyboard shortcut sheet and short help videos inside the editor (videos shared with phase 33).
+4. **Help:** a keyboard shortcut sheet and short help videos inside the editor (videos shared with phase 45).
 
 ### Done when
 
 - [x] The checklist catches each listed problem on a test page (`packages/sections/src/checklist.spec.ts` for what the data shows; `tests/browser/builder.spec.ts` for sideways scrolling and tap targets, measured at phone width).
-- [ ] A new merchant finishes the tour and publishes a page without help. The tour is built and tested; this needs a real merchant (phase 33's review).
+- [ ] A new merchant finishes the tour and publishes a page without help. The tour is built and tested; this needs a real merchant (phase 45's review).
 
 ### As built so far (2026-11-19)
 
@@ -413,7 +413,7 @@ An HTML embed element (our decision: no raw HTML; merchant scripts live in phase
 - **Guided tour:** six steps, shown once on a first visit on a computer, skippable, restartable from More.
 - **Shortcut sheet:** under "?" and More (built with phase 58).
 - **Saved styles (built 2026-11-20):** a named text or button look, kept in the theme settings (`styles`, at most 24). An element points to one (`styleRef`) and can still set things of its own on top. The page's stylesheet folds the saved style in when the page is drawn (`withSavedStyles`), so a change to the style reaches every page. On the Design tab: pick one, "Save as a new style", "Update everywhere", delete.
-- **Still to build:** help videos (with phase 33).
+- **Still to build:** help videos (with phase 45).
 
 ### Not in this phase
 

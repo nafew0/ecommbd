@@ -3,6 +3,7 @@
 **Checked:** 14 November 2026, in a merchant's live Boneek account (Growth plan, signed in by the merchant). This is the merchant who is moving to us.
 **Scope:** only what a store owner sees and uses. Boneek's super-admin and internal tools are out of scope.
 **Our side:** what is built on `main` today (M1–M5, phases 01–22) and what is planned in [the roadmap](../roadmap/README.md).
+**Phase numbers** of planned work were updated to the [2026-11-25 renumbering](../roadmap/README.md#renumbering-2026-11-25). Milestone names in sections 6 and 7 are the ones of 2026-11-14.
 
 **How the check was done.** We opened every menu, submenu and settings page, and opened the forms for new records.
 - We saved nothing, installed no add-on and placed no order.
@@ -51,17 +52,17 @@ Boneek is an **all-in-one back office** for Facebook-driven COD sellers. Alongsi
 | Fake-order protection | **Us** (they have phone, IP and device limits; we have OTP, a risk score and advance payment) |
 | Order confirmation workflow | **Even**: our call queue against their staff pick queues and Follow-up status |
 | Courier booking | **Even**: both have Steadfast and Pathao; they add Forces Courier and "your own courier" |
-| Courier success score on an order | **Them** (we plan it in phase 37) |
+| Courier success score on an order | **Them** (we plan it in phase 25) |
 | Store design tools | **Even**: we have a deeper editor; they have a simpler page builder and a live preview on every settings form |
 | Sales and landing pages | **Us** (templates, packs, order bump, campaign tracking) |
 | Volume offers on the product page | **Them** |
 | Dropshipping catalogue and payouts | Them; **out of our scope** |
 | Page builder | **Them** on granular control; **us** on speed, history and safety (see the [page builder report](competitor-boneek-page-builder.md)) |
 | Purchases, suppliers, expenses, accounts, profit and loss | **Them** (we have nothing) |
-| Staff, roles, activity log | **Them** (we plan it in phase 32) |
+| Staff, roles, activity log | **Them** (we plan it in phase 24) |
 | Branches, stock transfers, units, brands | **Them** |
 | Add-ons (AI calling, call centre, SMS, PWA, GTM, Google Ads) | **Them** |
-| Self-serve signup, plans, domains | **Them** (we plan it in phases 39–40) |
+| Self-serve signup, plans, domains | **Them** (we plan it in phases 47–48) |
 | WooCommerce migration | **Us** (passwords, 301 redirects, helper plugin, verification report against their three "Sync now" buttons) |
 | Admin usability (search, notifications, dashboard, help videos) | **Them** |
 
@@ -187,9 +188,9 @@ Key: **Yes** = built. **Partly** = some of it. **Planned (NN)** = in our roadmap
 | Staff-only comments on the order timeline | Yes | Partly (internal notes on the customer, history on the order) |
 | Previous/next order arrows on detail | Yes | No |
 | Incomplete (abandoned) orders | Yes | **Yes**, plus reminder SMS and convert to order |
-| Order returns screen, return window | Yes | Planned (37) |
+| Order returns screen, return window | Yes | Planned (25) |
 | Replacements | Yes (dropshipping) | No |
-| Courier success score on each order | **Yes** | Planned (37) |
+| Courier success score on each order | **Yes** | Planned (25) |
 | AI fixes a messy address | Yes | Not needed for most orders: we use a district → thana picker. Pathao address matching exists |
 | Block a phone from the order | Yes | Yes (block list, phone or IP) |
 | Order attribution (ad source) | Yes | **Yes**, plus orders by campaign and sales page |
@@ -220,7 +221,7 @@ Key: **Yes** = built. **Partly** = some of it. **Planned (NN)** = in our roadmap
 | Variations | Shared attributes, several per product | One kind of variation per product |
 | Cost per item, profit | Yes | No (no cost field anywhere in the code) |
 | Discount (old) price | Yes | Yes |
-| Stock alert quantity | Yes | Partly (low-stock filter); alerts planned (35) |
+| Stock alert quantity | Yes | Partly (low-stock filter); alerts planned (26) |
 | Continue selling when out of stock | Yes | Partly (pre-order per variant) |
 | Brands | Yes | Candidate (roadmap "Candidate features") |
 | Units (piece, kg…) | Yes | No |
@@ -228,8 +229,8 @@ Key: **Yes** = built. **Partly** = some of it. **Planned (NN)** = in our roadmap
 | Media library | Yes | No |
 | Branches and stock transfers | Yes | No |
 | Product draft, archive, trash | Yes | Partly (hidden flag, delete) |
-| Product reviews | Not seen | Planned (35) |
-| Bulk edit and CSV import/export | Not seen | Planned (35) |
+| Product reviews | Not seen | Planned (26) |
+| Bulk edit and CSV import/export | Not seen | Planned (26) |
 
 ### Money (back office)
 
@@ -238,9 +239,9 @@ Key: **Yes** = built. **Partly** = some of it. **Planned (NN)** = in our roadmap
 | Purchases from suppliers, purchase returns, suppliers | **Yes** | No |
 | Cash and bank accounts with balances and transactions | **Yes** | No |
 | Expenses and expense heads | **Yes** | No |
-| Profit and loss report | **Yes** | Planned, reports (41) |
+| Profit and loss report | **Yes** | Planned, reports (30) |
 | Verify manual bKash/Nagad/Rocket payments | No | **Yes** |
-| COD reconciliation with couriers | Not seen | Planned (37) |
+| COD reconciliation with couriers | Not seen | Planned (25) |
 
 ### Dropshipping (out of scope)
 
@@ -257,17 +258,17 @@ Boneek has a supplier catalogue with buying and suggested prices, "send to suppl
 | Buy now, WhatsApp and Call buttons on the product page | Yes | Yes (floating WhatsApp, Messenger and call button) |
 | Cart sidebar, breadcrumbs, back to top | Yes (switches) | Yes (slide-out cart, breadcrumbs) |
 | Maintenance mode, hide from Google | **Yes** | No |
-| Custom head and body code | Yes | Planned (35) |
+| Custom head and body code | Yes | Planned (26) |
 | Checkout address | Free text | **District → thana** |
 | Checkout in Bangla | No (English labels) | **Yes** |
 | Online payments (bKash, SSLCommerz) | Not seen | **Yes** |
 | Manual MFS with transaction ID | Not seen | **Yes** |
 | Partial advance (delivery charge or %) | No | **Yes** |
-| Coupon field | No | Planned (35) |
+| Coupon field | No | Planned (26) |
 | Order tracking page for shoppers | Not seen | **Yes** (`/track`, tracking link) |
-| Customer login | Not seen | Planned (34) |
+| Customer login | Not seen | Planned (32) |
 | SEO: JSON-LD, hreflang, sitemaps, slug history, 301s | Basic (title, description, preview) | **Yes** |
-| Install as a phone app (PWA) | Add-on | Planned, mobile admin (48); no storefront PWA |
+| Install as a phone app (PWA) | Add-on | Planned, mobile admin (67); no storefront PWA |
 | JavaScript weight | ~307 KB own JS on a product page | ≤30 KB budget |
 
 ### Marketing and integrations
@@ -275,23 +276,23 @@ Boneek has a supplier catalogue with buying and suggested prices, "send to suppl
 | Feature | Boneek | Ecomm BD |
 |---|---|---|
 | Meta Pixel | Add-on | **Pixel and Conversions API**: you choose whether Purchase is sent at placed, confirmed or delivered; event log |
-| Google Tag Manager, Google Ads | Add-on | Planned (36) |
-| SMS to customers | Add-on (Boneek SMS) | Yes, but no provider connected yet; a central gateway is planned (38) |
+| Google Tag Manager, Google Ads | Add-on | Planned (31) |
+| SMS to customers | Add-on (Boneek SMS) | Yes, but no provider connected yet; a central gateway is planned (46) |
 | Shared inbox (Messenger, Instagram, WhatsApp) | "Coming soon" | No |
-| Couriers | Steadfast, Pathao, Forces, Custom | Steadfast, Pathao, "booked by hand"; RedX planned (37) |
+| Couriers | Steadfast, Pathao, Forces, Custom | Steadfast, Pathao, "booked by hand"; RedX planned (25) |
 
 ### Account, staff, help
 
 | Feature | Boneek | Ecomm BD |
 |---|---|---|
-| Staff, roles (179 separate permissions), activity log | **Yes** | Planned (32); roles already defined |
+| Staff, roles (179 separate permissions), activity log | **Yes** | Planned (24); roles already defined |
 | Several stores under one login | **Yes** | No (one isolated site per store) |
-| Self-serve plans, renewals, receipts | **Yes** | Planned (39) |
-| Free subdomain and custom domain, self-serve | **Yes** | Planned (24, 40) |
+| Self-serve plans, renewals, receipts | **Yes** | Planned (47) |
+| Free subdomain and custom domain, self-serve | **Yes** | Planned (37, 48) |
 | Global search (Ctrl+K) | **Yes** | No |
 | Notifications | **Yes** | No |
 | Dashboard with chart and date range | **Yes** | Partly (home widgets; dashboard planned) |
-| Video learning centre, "How to" next to empty screens | **Yes** | Planned, onboarding (33) |
+| Video learning centre, "How to" next to empty screens | **Yes** | Planned, onboarding (45) |
 | Support chat in the admin | **Yes** | No |
 | Admin in Bangla | **No** (English only as far as we saw) | **Yes**, with a switch |
 | WooCommerce import | Categories, products, orders | **Plus customers, passwords, old URLs with 301s, helper plugin, verification report** |
@@ -325,9 +326,9 @@ See [the page builder report](competitor-boneek-page-builder.md).
 - An activity log
 - Per-staff call queues ("pick" orders, pick limit) and a staff follow-up report
 
-Every store with call staff needs these. Planned in phase 32; the pick queue and staff report are extra.
+Every store with call staff needs these. Planned in phase 24; the pick queue and staff report are extra.
 
-**4. Courier success score on every order.** Bangladesh sellers check this before confirming. Planned in phase 37; consider pulling it earlier.
+**4. Courier success score on every order.** Bangladesh sellers check this before confirming. Planned in phase 25; consider pulling it earlier.
 
 **5. Volume offers on the product page.** For example "1 piece / 2 pieces / 4 pieces", with badges, a default choice and a colour per piece. This is how BD Facebook stores lift order value. We have packs only on sales pages.
 
@@ -369,7 +370,7 @@ Every store with call staff needs these. Planned in phase 32; the pick queue and
 - plans and receipts
 - domains
 
-Planned in phases 24 and 39–40.
+Planned in phases 37 and 47–48.
 
 **11. Small things:**
 - VAT %
@@ -407,14 +408,14 @@ Planned in phases 24 and 39–40.
 10. **Speed.** About 10× less JavaScript on the product page, plus Varnish caching. On slow mobile data that means more completed orders.
 11. **SEO.** Structured data, hreflang, sitemaps and slug history. Old WooCommerce URLs keep working through 301 redirects.
 12. **WooCommerce migration.** Customers, passwords, old URLs and a verification report. Boneek copies categories, products and orders only.
-13. **No order caps.** Boneek's ৳29,900 a year plan stops at 5,000 orders a month, 5 staff and 1 branch. Our pricing isn't set yet (phase 39). Not capping orders is a strong message.
+13. **No order caps.** Boneek's ৳29,900 a year plan stops at 5,000 orders a month, 5 staff and 1 branch. Our pricing isn't set yet (phase 47). Not capping orders is a strong message.
 14. **Shopper order tracking page** and a deeper page editor (version history, share preview, undo/redo).
 
 ---
 
 ## 6. Proposal: where each gap goes
 
-**Added to the roadmap on 2026-11-14:** [M10](../roadmap/m10-back-office.md), [M11](../roadmap/m11-page-builder.md) and [M12](../roadmap/m12-services-redesign.md), plus the extra items in phases 32, 33, 35, 37, 41 and 48. Most gaps already fit an existing phase. The rest need new phases, grouped here as three new milestones after M9, with "pull earlier" suggestions.
+**Added to the roadmap on 2026-11-14:** [M10](../roadmap/m10-back-office.md), [M11](../roadmap/m11-page-builder.md) and [M12](../roadmap/m12-admin-redesign.md), plus the extra items in phases 24, 45, 26, 25, 30 and 67. Most gaps already fit an existing phase. The rest need new phases, grouped here as three new milestones after M9, with "pull earlier" suggestions.
 
 **Scope decisions applied:**
 - no dropshipping
@@ -426,21 +427,21 @@ Planned in phases 24 and 39–40.
 
 | Gap | Phase | Change |
 |---|---|---|
-| Staff, roles, activity log | 32 | Add staff "pick" queues with a pick limit and a per-staff follow-up report |
-| Learning centre videos, "How to" on empty screens | 33 | Add a video slot to empty states |
-| Customer tags, draft orders, duplicate order, stock alert quantity, custom code, product draft/archive | 35 | Add customer tags, draft orders and duplicate order to the list |
-| Volume offers on the product page | 35 (or 44) | Reuse sales-page packs as a product-page section with badges and a default option |
-| GTM, Google Ads | 36 | Already planned |
-| Courier score, returns, return window, replacements, "own courier", Forces Courier | 37 | **Pull the courier score earlier**: it's a selling point in demos |
-| Plans, receipts, several stores under one login | 39–40 | Add a store switcher if one owner has several stores |
-| Profit and loss | 41 | Needs cost per item (below) |
-| Storefront PWA | 48 | Add "install the store" alongside the mobile admin |
+| Staff, roles, activity log | 24 | Add staff "pick" queues with a pick limit and a per-staff follow-up report |
+| Learning centre videos, "How to" on empty screens | 45 | Add a video slot to empty states |
+| Customer tags, draft orders, duplicate order, stock alert quantity, custom code, product draft/archive | 26 | Add customer tags, draft orders and duplicate order to the list |
+| Volume offers on the product page | 26 (or 33) | Reuse sales-page packs as a product-page section with badges and a default option |
+| GTM, Google Ads | 31 | Already planned |
+| Courier score, returns, return window, replacements, "own courier", Forces Courier | 25 | **Pull the courier score earlier**: it's a selling point in demos |
+| Plans, receipts, several stores under one login | 47–48 | Add a store switcher if one owner has several stores |
+| Profit and loss | 30 | Needs cost per item (below) |
+| Storefront PWA | 67 | Add "install the store" alongside the mobile admin |
 
 ### New milestone M10 · Back office (after M8, or before it if pilot merchants need it)
 
 | New phase | What |
 |---|---|
-| 51 · Cost and profit | Cost per item on products and variants; profit on orders; feeds phase 41 |
+| 51 · Cost and profit | Cost per item on products and variants; profit on orders; feeds phase 30 |
 | 52 · Purchases and suppliers | Suppliers, purchases (adding stock), purchase returns |
 | 53 · Accounts and expenses | Cash and bank accounts, transactions, expenses with expense heads; the profit and loss report |
 | 54 · Branches and stock transfers | Several stock locations (Vendure has stock locations built in), transfers, a pickup branch per courier |
@@ -465,16 +466,16 @@ Phases 56–62. The full map is in [the page builder report, section 6](competit
 | New phase | What |
 |---|---|
 | 63 · Admin redesign | Section 7 below: new shell, global search, notifications, dashboard with chart, order list tabs, order detail layout |
-| 64 · Store controls | Maintenance mode, hide from Google, live preview beside settings forms, VAT %, more number prefixes, invoice logo |
-| 65 · Confirmation services, part 1 | Device-based order limit; AI address cleanup for free-text imports |
-| 66 · Confirmation services, part 2 (paid) | **Our own** AI voice confirmation in Bangla, and a call-centre service (ours or a partner's), sold as paid options inside normal settings. Result written back to the order; billed through phase 39 credits |
+| 27 · Store controls | Maintenance mode, hide from Google, live preview beside settings forms, VAT %, more number prefixes, invoice logo |
+| 28 · Confirmation services, part 1 | Device-based order limit; AI address cleanup for free-text imports |
+| 65 · Confirmation services, part 2 (paid) | **Our own** AI voice confirmation in Bangla, and a call-centre service (ours or a partner's), sold as paid options inside normal settings. Result written back to the order; billed through phase 47 credits |
 
 **Not planned:** dropshipping, and an add-on store or marketplace.
 
 **Suggested order:**
 - Pull **63 (admin redesign)** and the **courier score** forward to before the pilot. They are cheap and change how the product feels in a demo.
 - Start **59 (templates)** early: it's mostly content.
-- Then 32, 51–53, 56–58, and the rest in roadmap order.
+- Then 24, 51–53, 56–58, and the rest in roadmap order.
 
 ---
 
@@ -540,7 +541,7 @@ Boneek's admin feels calmer and more "Shopify". What to take:
 **Still open:**
 1. **This merchant.** Their Boneek orders are all dropshipping. What will they sell on our platform: their own stock, or a supplier they deal with directly?
 2. **Paid services.** For AI calling, do we build our own voice agent or resell a provider's? Which call-centre partner? How do we price it (per call, or credits)? Boneek's prices weren't visible without starting an install.
-3. **Pricing.** Boneek charges ৳29,900 a year with caps (5,000 orders a month, 5 staff, 1 branch). Feed this into the plans decision (phase 39).
+3. **Pricing.** Boneek charges ৳29,900 a year with caps (5,000 orders a month, 5 staff, 1 branch). Feed this into the plans decision (phase 47).
 4. **Pull earlier?** Should the admin redesign, the courier score and the template catalogue move ahead of the pilot?
 
 ---

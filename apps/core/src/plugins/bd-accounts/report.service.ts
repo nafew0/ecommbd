@@ -46,7 +46,7 @@ interface HistoryEvent {
 }
 
 /**
- * Profit and loss for a Dhaka date range (phase 53). Phase 41's report list is not built,
+ * Profit and loss for a Dhaka date range (phase 53). Phase 30's report list is not built,
  * so this report is its own screen. The numbers are phase 51's `orderProfit`, recognized on
  * the delivery day. A later return takes back the sale and the product cost on its own day; the
  * charges stay. An order that came back undelivered counts its charges on the return day.

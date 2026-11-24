@@ -22,9 +22,9 @@ export interface SmsSendResult {
 export type SmsDeliveryStatus = 'sent' | 'delivered' | 'failed';
 
 /**
- * An SMS provider (roadmap phase 10). The provider is chosen later; until then the `log` driver
+ * An SMS provider (roadmap phase 10). The provider is chosen in phase 23; until then the `log` driver
  * records messages instead of sending them. A real driver is added here, and later the central
- * SMS gateway (phase 38) is one more driver, so nothing that sends SMS changes.
+ * SMS gateway (phase 46) is one more driver, so nothing that sends SMS changes.
  */
 export interface SmsDriver {
     readonly code: string;

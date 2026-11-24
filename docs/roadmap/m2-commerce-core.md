@@ -18,7 +18,7 @@ All work in this milestone is Vendure plugins in `apps/core/src/plugins/` plus s
 
 **Goal.** A shopper checks out with name, phone and address only, and is recognised by phone number. No email is ever required or shown.
 
-> **Built on 2026-10-21** on the `nafew` branch (plugin `bd-checkout`). Decisions are in the [decisions log](../decisions.md) (rows starting "Phase 03"). Placeholder-email surfaces covered so far: our admin (browser test) and email (end-to-end test); exports and Meta don't exist yet, and use `isPlaceholderEmail()` when they arrive (phases 20, 27).
+> **Built on 2026-10-21** on the `nafew` branch (plugin `bd-checkout`). Decisions are in the [decisions log](../decisions.md) (rows starting "Phase 03"). Placeholder-email surfaces covered so far: our admin (browser test) and email (end-to-end test); exports and Meta don't exist yet, and use `isPlaceholderEmail()` when they arrive (phases 20, 40).
 
 ### Decide at start
 
@@ -68,7 +68,7 @@ All work in this milestone is Vendure plugins in `apps/core/src/plugins/` plus s
 ### Security
 
 - **Rate limits** on both mutations, per session and per phone (Redis): this blocks phone-number probing and spam carts.
-- **No information disclosure.** Responses never reveal whether a phone has an account or past orders. Don't prefill saved addresses for unauthenticated shoppers: it's tempting, but it would leak addresses to anyone who knows a phone number. Prefill only after OTP login (phase 34).
+- **No information disclosure.** Responses never reveal whether a phone has an account or past orders. Don't prefill saved addresses for unauthenticated shoppers: it's tempting, but it would leak addresses to anyone who knows a phone number. Prefill only after OTP login (phase 32).
 - Input limits and control-character stripping on all fields.
 - Phones in logs are masked (last 3 digits).
 
@@ -88,7 +88,7 @@ All work in this milestone is Vendure plugins in `apps/core/src/plugins/` plus s
 
 ### Not in this phase
 
-The checkout UI (14), OTP (11 and 34), incomplete-order capture (11).
+The checkout UI (14), OTP (11 and 32), incomplete-order capture (11).
 
 ---
 
@@ -154,7 +154,7 @@ The checkout UI (14), OTP (11 and 34), incomplete-order capture (11).
 
 - Confirming an order whose stock ran out in the meantime: warn and offer edit or cancel.
 - Cancelling an order with a paid advance or online payment: the cancel flow requires a refund record (phase 08).
-- **Partial delivery** (customer keeps 1 of 3 items): PartiallyDelivered, with a per-line returned quantity. The full returns workflow comes in phase 37, but the data model supports it now.
+- **Partial delivery** (customer keeps 1 of 3 items): PartiallyDelivered, with a per-line returned quantity. The full returns workflow comes in phase 25, but the data model supports it now.
 - Duplicate orders from the same phone with the same items within 30 minutes: flag "possible duplicate", with a one-click cancel as duplicate.
 - An invalid transition through the API returns a clear typed error, not a server error.
 - Eid volume (2,000+ New orders a day): queue pagination, indexes on (state, placedAt) and fast filters. Load test the queue query.
@@ -165,7 +165,7 @@ The checkout UI (14), OTP (11 and 34), incomplete-order capture (11).
 ### Security
 
 - **Custom permissions:** `ConfirmOrder`, `CancelOrder`, `PackOrder`, `ReadSalesFigures`. Order staff can confirm without seeing sales totals; the widgets check permissions.
-- Every transition is recorded with the staff member (Vendure history plus our events). The full activity log comes in phase 32.
+- Every transition is recorded with the staff member (Vendure history plus our events). The full activity log comes in phase 24.
 - Order numbers are guessable by design, so no shopper-facing lookup may work with the number alone (enforced in phase 14).
 
 ### Tests
@@ -188,7 +188,7 @@ The checkout UI (14), OTP (11 and 34), incomplete-order capture (11).
 
 ### Not in this phase
 
-Editing orders (11a), printing (06), courier booking and automatic Shipped/Delivered (19), the returns workflow (37).
+Editing orders (11a), printing (06), courier booking and automatic Shipped/Delivered (19), the returns workflow (25).
 
 ---
 
@@ -205,7 +205,7 @@ Editing orders (11a), printing (06), courier booking and automatic Shipped/Deliv
 
 **Split on 2026-10-21.** Manual orders and order editing moved to [phase 11a](#phase-11--manual-orders-order-editing-incomplete-orders-and-fake-order-protection). They need delivery charges (07), payments and refund records (08) and SMS (10), which come later in the same track.
 
-> **Built on 2026-10-21** on the branch `m2/products-and-images`, before the split, so it also built most of phase 11a: manual orders, order editing and the edit history (plugin `bd-manual-orders`, see phase 11). Plugins `bd-catalog` and `bd-manual-orders`; the screens are in our merchant admin, not Vendure's Dashboard). Decisions are in the [decisions log](../decisions.md) (rows starting "Phase 05"). Vendure 3.8 **did** oversell, so the stock guard was needed. Not built here, as planned elsewhere: returned items back to stock or "damaged" per item (phase 37's returns workflow; staff adjust stock with a reason until then), coupons re-checked on edits (coupons come in phase 35), the courier "cancel the booking first" rule (phase 19 registers it), the SMS itself (phase 10 reads the order's "send SMS" choice), and picking products for an advance (phase 08's "orders with certain products" scope).
+> **Built on 2026-10-21** on the branch `m2/products-and-images`, before the split, so it also built most of phase 11a: manual orders, order editing and the edit history (plugin `bd-manual-orders`, see phase 11). Plugins `bd-catalog` and `bd-manual-orders`; the screens are in our merchant admin, not Vendure's Dashboard). Decisions are in the [decisions log](../decisions.md) (rows starting "Phase 05"). Vendure 3.8 **did** oversell, so the stock guard was needed. Not built here, as planned elsewhere: returned items back to stock or "damaged" per item (phase 25's returns workflow; staff adjust stock with a reason until then), coupons re-checked on edits (coupons come in phase 26), the courier "cancel the booking first" rule (phase 19 registers it), the SMS itself (phase 10 reads the order's "send SMS" choice), and picking products for an advance (phase 08's "orders with certain products" scope).
 
 ### Build
 
@@ -262,7 +262,7 @@ Editing orders (11a), printing (06), courier booking and automatic Shipped/Deliv
 
 ### Not in this phase
 
-Manual orders and order editing (11a), image conversion to WebP (09), bulk product editing and CSV (35), reviews (35), the returns workflow (37).
+Manual orders and order editing (11a), image conversion to WebP (09), bulk product editing and CSV (26), reviews (26), the returns workflow (25).
 
 ---
 
@@ -409,7 +409,7 @@ Courier consignment barcodes (added when phase 19 lands), email invoices (later)
 
 ### Not in this phase
 
-Courier rate quotes (46), international shipping (not planned).
+Courier rate quotes (64), international shipping (not planned).
 
 ---
 
@@ -435,7 +435,7 @@ Courier rate quotes (46), international shipping (not planned).
 
 1. **`cod` payment handler:**
    - Authorized at checkout for the amount due on delivery.
-   - Settled when the order is Delivered, or when COD reconciliation (phase 37) marks it collected.
+   - Settled when the order is Delivered, or when COD reconciliation (phase 25) marks it collected.
    - Cancelled with the order.
    - **Eligibility:** maximum order value for COD, allowed zones, disabled for blocked phones (phase 11).
 2. **`manual-mfs` payment handler** (bKash, Nagad, Rocket "Send Money"):
@@ -491,7 +491,7 @@ Courier rate quotes (46), international shipping (not planned).
 
 ### Not in this phase
 
-Online gateways (18), COD reconciliation from courier payouts (37), gateway refunds (45).
+Online gateways (18), COD reconciliation from courier payouts (25), gateway refunds (34).
 
 ---
 
@@ -532,7 +532,7 @@ Online gateways (18), COD reconciliation from courier payouts (37), gateway refu
 5. **Regenerate command** (`npm run images:regenerate -- --all|--asset <id>`) for quality or size changes.
 6. **Deletion:** removing an asset deletes its variants after a 7-day grace period (accidental deletes can be undone).
 7. **Deduplication** by content hash: the same image uploaded twice is stored once.
-8. **Usage tracking** per store (total bytes), for plan limits later (phase 39).
+8. **Usage tracking** per store (total bytes), for plan limits later (phase 47).
 9. **Dashboard:** upload progress, plus clear Bangla/English errors ("Please upload JPG or PNG", "Image too large").
 
 ### Edge cases
@@ -552,7 +552,7 @@ Online gateways (18), COD reconciliation from courier payouts (37), gateway refu
 - File names are never used in paths, only hashes.
 - Responses carry correct `Content-Type` and `X-Content-Type-Options: nosniff`, with no directory listing.
 - SVG is rejected (or sanitized, per the ADR).
-- The files folder is owned by the store's Linux user (phase 24).
+- The files folder is owned by the store's Linux user (phase 37).
 
 ### Tests
 
@@ -576,11 +576,11 @@ Online gateways (18), COD reconciliation from courier payouts (37), gateway refu
 - [x] Every malicious or unsupported fixture is rejected with a clear message. (Bomb, truncated file, SVG with a script, SVG disguised as PNG, HEIC, HEIC renamed to .jpg, over 15 MB; Bangla and English; nothing is stored. Admin: Playwright `images.spec.ts`.)
 - [x] Imports can call the same pipeline (an API used by phase 21). (`BdImageService.createImageAsset`.)
 
-**Throughput (for capacity planning):** 100 different 5 MB phone photos cleaned and resized in 58.5 s (0.59 s each) with libvips limited to 2 threads on an Apple M4 (`npm run images:throughput -w @ecommbd/core`). A typical 2 vCPU server is slower per core than this Mac: re-run the script on the first server (phase 23) for the real figure. Until then, assume about twice as slow (roughly 1.2 s per photo, so a 500-photo WooCommerce import takes about 10 minutes on the worker).
+**Throughput (for capacity planning):** 100 different 5 MB phone photos cleaned and resized in 58.5 s (0.59 s each) with libvips limited to 2 threads on an Apple M4 (`npm run images:throughput -w @ecommbd/core`). A typical 2 vCPU server is slower per core than this Mac: re-run the script on the first server (phase 36) for the real figure. Until then, assume about twice as slow (roughly 1.2 s per photo, so a 500-photo WooCommerce import takes about 10 minutes on the worker).
 
 ### Not in this phase
 
-AVIF (50), image CDN decisions (29), storage quotas enforcement (39).
+AVIF (69), image CDN decisions (42), storage quotas enforcement (47).
 
 ---
 
@@ -599,7 +599,7 @@ AVIF (50), image CDN decisions (29), storage quotas enforcement (39).
 
 ### Decide at start
 
-- **SMS provider** for the direct driver: compare 2–3 Bangladeshi providers on API quality, delivery reports, masking (sender ID) support, price, and uptime history. The interface must allow switching to the central gateway (phase 38) without changing callers.
+- **SMS provider** for the direct driver: compare 2–3 Bangladeshi providers on API quality, delivery reports, masking (sender ID) support, price, and uptime history. The interface must allow switching to the central gateway (phase 46) without changing callers.
 - **Email transport** for real emails (staff invites, password resets, optional customer emails): an SMTP provider, chosen for deliverability.
 
 ### Build (plugin `notifications`)
@@ -611,7 +611,7 @@ AVIF (50), image CDN decisions (29), storage quotas enforcement (39).
 3. **Templates per event:**
    - order placed, confirmed, shipped (with tracking link), delivered, cancelled
    - manual payment verified or rejected
-   - OTP (used in phases 11 and 34)
+   - OTP (used in phases 11 and 32)
    - Each template exists in Bangla and English; the language comes from the order's `locale`.
    - Variables: `{name} {orderNumber} {total} {codDue} {trackingUrl} {storeName} {storePhone}`
    - Missing variables fall back to safe defaults.
@@ -623,7 +623,7 @@ AVIF (50), image CDN decisions (29), storage quotas enforcement (39).
 5. **Settings:**
    - enable/disable per event, and sender ID
    - **quiet hours** (default 22:00–08:00 Dhaka): non-urgent SMS wait until morning; OTPs are never delayed
-6. **Local usage counter** per store (segments sent per day and month). Real credit purchase and billing come in phases 38–39.
+6. **Local usage counter** per store (segments sent per day and month). Real credit purchase and billing come in phases 46–47.
 7. **Short tracking links** `https://<store>/t/<token>`: our own, with no third-party shortener. The token is random (128-bit) and scoped to one order; the page itself comes in phase 14.
 8. **Email hygiene:**
    - Vendure's email plugin handlers are filtered so placeholder emails (`*.invalid`) are always skipped.
@@ -667,7 +667,7 @@ AVIF (50), image CDN decisions (29), storage quotas enforcement (39).
 
 ### Not in this phase
 
-Central SMS gateway, credit purchase and failover provider (38), abandoned-checkout SMS automation (44).
+Central SMS gateway, credit purchase and failover provider (46), abandoned-checkout SMS automation (33).
 
 ---
 
@@ -809,4 +809,4 @@ Central SMS gateway, credit purchase and failover provider (38), abandoned-check
 
 ### Not in this phase
 
-The storefront call to `saveCheckoutProgress` (14), the returns workflow (37), courier-based fraud data (37), the cross-store network score (38), automated abandoned-checkout SMS (44).
+The storefront call to `saveCheckoutProgress` (14), the returns workflow (25), courier-based fraud data (25), the cross-store network score (46), automated abandoned-checkout SMS (33).

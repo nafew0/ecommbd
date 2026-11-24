@@ -15,7 +15,7 @@ import { assetUrl } from './asset-url';
 import { channelPrice } from './product-form.service';
 import { BdStockAdjustment } from './stock-adjustment.entity';
 
-/** Variants at or below this many units are highlighted in the stock list (alerts come in phase 35). */
+/** Variants at or below this many units are highlighted in the stock list (alerts come in phase 26). */
 export const LOW_STOCK_AT = 5;
 
 /** Stock adjustments with a reason (phase 05), and the stock list. */

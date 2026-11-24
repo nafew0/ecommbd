@@ -49,7 +49,7 @@ Every integration here talks to a company we don't control. So each one gets:
      - store ID matches
      - `verify_sign` hash checks out
      - `risk_level`: 1 means a risky transaction, held for staff review
-   - **Refund API client** (the refund UI comes in phase 45).
+   - **Refund API client** (the refund UI comes in phase 34).
 3. **bKash tokenized checkout:**
    - **Tokens:** grant and refresh, cached until expiry.
    - **Flow:** create payment, redirect, the callback calls **execute payment**, and a successful execute settles the payment.
@@ -104,7 +104,7 @@ Every integration here talks to a company we don't control. So each one gets:
 
 ### Not in this phase
 
-Refund UI and gateway refunds (45), Nagad direct, aamarPay, ShurjoPay (45), platform-level payments (49).
+Refund UI and gateway refunds (34), Nagad direct, aamarPay, ShurjoPay (34), platform-level payments (68).
 
 ---
 
@@ -207,7 +207,7 @@ Refund UI and gateway refunds (45), Nagad direct, aamarPay, ShurjoPay (45), plat
 
 ### Not in this phase
 
-RedX, courier fraud check, returns workflow, COD reconciliation (37), more couriers and smart courier selection (46).
+RedX, courier fraud check, returns workflow, COD reconciliation (25), more couriers and smart courier selection (64).
 
 ---
 
@@ -227,7 +227,7 @@ RedX, courier fraud check, returns workflow, COD reconciliation (37), more couri
 
 - **Graph API version** to pin, plus a calendar reminder to upgrade before it's deprecated.
 - **Purchase value:** order total with or without delivery charge (a store setting; default excludes delivery).
-- **`content_ids` format** (variant SKU or ID): it must match the catalog feed in phase 36. Decide once, here.
+- **`content_ids` format** (variant SKU or ID): it must match the catalog feed in phase 31. Decide once, here.
 
 ### Build (plugin `meta-capi` plus a storefront tracker)
 
@@ -305,4 +305,4 @@ RedX, courier fraud check, returns workflow, COD reconciliation (37), more couri
 
 ### Not in this phase
 
-GA4, TikTok and GTM, and the Meta catalog feed (36).
+GA4, TikTok and GTM, and the Meta catalog feed (31).

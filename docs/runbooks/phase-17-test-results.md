@@ -67,6 +67,6 @@ This run used a separate build of the core (`SPEED_CORE_DIR`), because the share
 
 - **Not measured:** Bangladesh ISP latency (the 150 ms TTFB target), real-user p75, hit ratios under real traffic, store capacity, and many shoppers at once.
 - **Not run:** the CI step on GitHub, and `SPEED_ALL_BROWSERS=1` (the whole browser suite through Varnish).
-- **Not built yet:** production Nginx routing, trusted proxies, TLS and Brotli (phases 23–29).
+- **Not built yet:** production Nginx routing, trusted proxies, TLS and Brotli (phases 36–42).
 - **Local only:** the crawl's 100% is one quiet machine with no other traffic. Real traffic has more pages, purges and evictions.
 - **Depends on production setup:** the beacon's per-address limit was tested from one address. In production it needs the shopper's real address from Nginx (Express's `trustProxy`); locally every beacon arrives through the storefront's proxy, from one address.

@@ -36,7 +36,7 @@ The storefront is `apps/storefront`: Astro server-side rendering with Preact isl
 3. **Routes:**
    - home, `/product/{slug}/`, `/product-category/{slug}/` (nested categories supported)
    - pages `/{slug}/`, search `/search/`, cart `/cart/`, checkout `/checkout/`, tracking `/track/` and `/t/{token}`
-   - account `/account/` (phase 34)
+   - account `/account/` (phase 32)
    - 404 and **410** (permanently removed products)
    - trailing-slash redirects (301) and lowercase normalization
 4. **Slug history** (core plugin): when a product, category or page slug changes, the old slug 301-redirects to the new one.
@@ -64,9 +64,9 @@ The storefront is `apps/storefront`: Astro server-side rendering with Preact isl
    - **Page:** title, slug, rich text body (sanitized), SEO fields, per language. Policy pages are prefilled from phase 02.
    - **Menu:** a tree of links to a page, category, product or URL; header and footer menus.
    - Simple Dashboard editors for both. Section-based pages come in phase 15.
-10. **Security headers:** CSP (self plus each store's allowed analytics domains), `nosniff`, Referrer-Policy, Permissions-Policy. HSTS is added at Nginx in phase 23.
+10. **Security headers:** CSP (self plus each store's allowed analytics domains), `nosniff`, Referrer-Policy, Permissions-Policy. HSTS is added at Nginx in phase 36.
 11. **Rich text sanitizing** (server-side allowlist) for product descriptions and pages, on save and on render. This matters even though staff write the content: an admin account can be compromised, and imported WooCommerce HTML can contain anything.
-12. **Maintenance and suspended pages** (used in phases 24 and 39), served when the store is suspended.
+12. **Maintenance and suspended pages** (used in phases 37 and 47), served when the store is suspended.
 
 ### Edge cases
 
@@ -133,7 +133,7 @@ Search and filters (13), cart and checkout (14), sections and themes (15), Varni
 ### Decide at start
 
 - **Search engine for Bangla.** Test Vendure's default search (PostgreSQL) against a Bangla/English test catalogue. If relevance or partial matching is poor, write a custom search strategy using PostgreSQL full-text search with the `simple` configuration (no stemming, which suits Bangla) plus `pg_trgm` for partial and typo matches. Record the measurements in the ADR.
-- **Synonyms** per store (`panjabi` ⇄ `পাঞ্জাবি`, `tshirt` ⇄ `t-shirt` ⇄ `টি-শার্ট`): maintained by the merchant. Automatic Banglish transliteration comes in phase 50.
+- **Synonyms** per store (`panjabi` ⇄ `পাঞ্জাবি`, `tshirt` ⇄ `t-shirt` ⇄ `টি-শার্ট`): maintained by the merchant. Automatic Banglish transliteration comes in phase 69.
 
 ### Build
 
@@ -200,7 +200,7 @@ Search and filters (13), cart and checkout (14), sections and themes (15), Varni
 
 ### Not in this phase
 
-Banglish transliteration (50), recommendations and "customers also bought" (later).
+Banglish transliteration (69), recommendations and "customers also bought" (later).
 
 ---
 
@@ -299,7 +299,7 @@ Banglish transliteration (50), recommendations and "customers also bought" (late
 
 ### Not in this phase
 
-Coupon field (35), customer login and saved addresses (34), online gateway redirects (18).
+Coupon field (26), customer login and saved addresses (32), online gateway redirects (18).
 
 ---
 
@@ -379,7 +379,7 @@ Coupon field (35), customer login and saved addresses (34), online gateway redir
 ### Security
 
 - **Rich text** in sections is sanitized on save and on render.
-- **No raw HTML or JavaScript section.** Custom scripts are a separate feature with CSP controls (phase 35).
+- **No raw HTML or JavaScript section.** Custom scripts are a separate feature with CSP controls (phase 26).
 - **Colour fields** accept validated hex values only, which prevents CSS injection.
 - The iframe preview uses `sandbox`, and editor ↔ preview `postMessage` calls check the origin.
 - The editor requires `EditStorefront` permission.
@@ -433,7 +433,7 @@ Sales-page sections and the embedded checkout (16), custom CSS (later, P2), free
    - header: a slim bar with logo and phone (default), the normal store header, or none; a small footer
    - main colour and sale colour; a Bangla font pair; page width (phone-width column by default, or full width)
    - SEO title, description and share image; **"hide from Google"** on by default, because ad pages shouldn't compete with product pages
-   - tracking comes from the store's settings (phases 20 and 36); nothing to set up per page
+   - tracking comes from the store's settings (phases 20 and 31); nothing to set up per page
 3. **Sales sections** (on top of phase 15's), each with phase 15's style options plus a **"show order button below"** switch that jumps to the order form, as BD sales pages repeat it after almost every section:
    - **hero** with headline, second line in the accent colour, badge ("১৫% ছাড়"), image or lite video, offer box, button
    - **benefits** checklist ("what you get"), with icons, as a list or grid
@@ -447,7 +447,7 @@ Sales-page sections and the embedded checkout (16), custom CSS (later, P2), free
    - **guarantee**, **FAQ** (with FAQPage JSON-LD), **call and WhatsApp** card (number and prefilled message), **CTA banner**
    - **sticky order bar** on phones: price and "অর্ডার করুন"
    - **lite video** everywhere: a thumbnail until tapped, so no YouTube script loads with the page
-   - **no custom HTML section** (unsafe); merchant scripts stay a separate, controlled feature (phase 35)
+   - **no custom HTML section** (unsafe); merchant scripts stay a separate, controlled feature (phase 26)
 4. **Embedded order form** (the key section):
    - one product, or a choice of several
    - **quantity packs** ("1 pack ৳550 / 2 packs ৳990 / 3 packs ৳1,400"), modelled as variants or as price rules (decide during the phase), and − / + quantity
@@ -463,7 +463,7 @@ Sales-page sections and the embedded checkout (16), custom CSS (later, P2), free
    - On the first visit, store `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `fbclid`, `gclid`, `ttclid`, the sales page ID and the referrer in a first-party cookie for 30 days (last non-direct touch wins).
    - Capture happens in a tiny client script or an edge beacon, because cached pages can't vary by query string.
    - Saved on the order as custom fields.
-   - Order list filter by campaign or sales page, plus a simple "orders by campaign" view. Full reports come in phase 41.
+   - Order list filter by campaign or sales page, plus a simple "orders by campaign" view. Full reports come in phase 30.
 8. **Twelve Bangla templates**, each a set of sections with sample text and a category tag:
 
    | Category | Templates |
@@ -515,7 +515,7 @@ Sales-page sections and the embedded checkout (16), custom CSS (later, P2), free
 
 ### Not in this phase
 
-A/B testing (later), one-click post-purchase upsell (44), full campaign reports (41), "someone just ordered" pop-ups, before/after slider, multi-step funnels and lead forms (later, if merchants ask).
+A/B testing (later), one-click post-purchase upsell (33), full campaign reports (30), "someone just ordered" pop-ups, before/after slider, multi-step funnels and lead forms (later, if merchants ask).
 
 ---
 
@@ -537,7 +537,7 @@ A/B testing (later), one-click post-purchase upsell (44), full campaign reports 
 
 ### Build
 
-1. **Varnish locally** (docker compose service) and **VCL in `infra/varnish/`**, the same file used in production (phase 23):
+1. **Varnish locally** (docker compose service) and **VCL in `infra/varnish/`**, the same file used in production (phase 36):
    - **Cache key normalization:** sort query parameters; remove `utm_*`, `fbclid`, `gclid`, `ttclid` and other tracking parameters from the key.
    - **Cookies:** strip all cookies on cacheable routes; bypass the cache for `/cart`, `/checkout`, `/account`, `/track`, `/t/`, `/shop-api`, preview mode, and any request with an admin or session marker.
    - **Tagging:** `xkey` tags from the response header.
@@ -560,7 +560,7 @@ A/B testing (later), one-click post-purchase upsell (44), full campaign reports 
    - `size-limit` for every island bundle
    - Lighthouse CI against a production build with a throttled mobile profile, using the budgets from architecture.md (JS, LCP, CLS, INP proxy)
    - **The pull request fails** if any budget is exceeded
-6. **Real-user speed measurement:** a tiny `web-vitals` beacon (no personal data, sampled) posts to the core; daily per-store p75 LCP, INP and CLS. This backs the "fastest in BD" claim with real numbers (shown in reports in phase 41).
+6. **Real-user speed measurement:** a tiny `web-vitals` beacon (no personal data, sampled) posts to the core; daily per-store p75 LCP, INP and CLS. This backs the "fastest in BD" claim with real numbers (shown in reports in phase 30).
 
 ### Edge cases
 
@@ -603,4 +603,4 @@ Built 2026-10-22, fixed after review 2026-10-23. [Implementation notes](phase-17
 
 ### Not in this phase
 
-Production Varnish install and per-store backends (23, 24), CDN/BDIX decisions (29).
+Production Varnish install and per-store backends (36, 37), CDN/BDIX decisions (42).

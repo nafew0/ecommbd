@@ -2,7 +2,7 @@
 
 Support adds a store from CloudPanel's web interface alone: a Node.js site with an App Port from **4301 to 4399**. Within a minute the server sets it up: its database, settings, services and a login file. An admin with root access installs this once per server and runs updates.
 
-It's a small, early version of roadmap phase 24 (create a store with one command), triggered by CloudPanel instead of a command. The code is in [`ops/cloudpanel/`](../../ops/cloudpanel/).
+It's a small, early version of roadmap phase 37 (create a store with one command), triggered by CloudPanel instead of a command. The code is in [`ops/cloudpanel/`](../../ops/cloudpanel/).
 
 > **host2.ecomm.bd** (103.28.121.67, Ubuntu 24.04, 8 cores, 8 GB, CloudPanel 2 with 9 WooCommerce sites): set up on 2026-10-23 and tested with **store1.ecomm.bd** (`setup`, a store created by the timer, `scan`, `status`, `retry`, `deploy`, `rollback`). Deleting a store hasn't been tried yet. store1 shows the Baijid Veshoj Vander demo store (copied from a developer's local `ecommbd_demo` on 2026-10-23, with a "Photo credits" page for the Wikimedia category photos); its empty database from before is in `/var/backups/ecommbd/ecommstore1/`. It deploys `main` from GitHub with a read-only deploy key titled "host2 ecommbd".
 
@@ -139,8 +139,8 @@ All as root (`sudo`):
 ## Limits, and what comes later
 
 - **Capacity:** about 460 MB per store, plus about 3.5 GB while `deploy` builds. On host2 (8 GB, shared with WooCommerce) that's a handful of stores. PostgreSQL's 200 connections allow about 9.
-- **Shared Redis passwords:** every store on a server uses the same two Redis passwords, with its own key prefix. Per-store Redis users come with phase 24.
-- **No Varnish yet**, and images go through the storefront and the core instead of Nginx serving them from disk. Fine for a few stores; Nginx routes per store come with phase 24.
-- **Backups:** database dumps only before updates. Nightly dumps, off-server copies and backups of `/home/<site user>/ecommbd/` (uploads) are still to do (phase 27).
-- **One domain per store**, the site's own. Custom domains for merchants come with phase 24.
+- **Shared Redis passwords:** every store on a server uses the same two Redis passwords, with its own key prefix. Per-store Redis users come with phase 37.
+- **No Varnish yet**, and images go through the storefront and the core instead of Nginx serving them from disk. Fine for a few stores; Nginx routes per store come with phase 37.
+- **Backups:** database dumps only before updates. Nightly dumps, off-server copies and backups of `/home/<site user>/ecommbd/` (uploads) are still to do (phase 40).
+- **One domain per store**, the site's own. Custom domains for merchants come with phase 37.
 - **No email** until a store's `core.env` gets `SMTP_*` settings.

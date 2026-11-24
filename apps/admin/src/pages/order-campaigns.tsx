@@ -14,7 +14,7 @@ import { useI18n } from '../lib/i18n';
 
 /**
  * Orders by campaign (roadmap phase 16): placed orders (not cancelled) per ad campaign and sales
- * page, from each order's attribution. A simple view; full reports are phase 41.
+ * page, from each order's attribution. A simple view; full reports are phase 30.
  */
 
 interface CampaignRow {

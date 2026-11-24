@@ -16,7 +16,7 @@ export const envSchema = z
         CORE_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(5000),
         /** The store's public address, for canonical URLs, sitemaps and Open Graph. */
         SITE_URL: z.url().optional(),
-        /** `maintenance` or `suspended` serve a 503 page instead of the store (phases 24 and 39). */
+        /** `maintenance` or `suspended` serve a 503 page instead of the store (phases 37 and 47). */
         STOREFRONT_STATE: z.enum(['live', 'maintenance', 'suspended']).default('live'),
         REDIS_CACHE_HOST: z.string().optional(),
         REDIS_CACHE_PORT: envPort.optional(),

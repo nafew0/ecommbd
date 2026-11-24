@@ -114,18 +114,18 @@ curl -X PURGE http://127.0.0.1:6082/ \
 
 For maintenance or suspension, add `-H 'X-Purge-Mode: hard'`: old copies are removed outright, so a down storefront then shows the 503 page instead of old pages. Ordinary outages use the normal (soft) purge and grace.
 
-**Production (phases 23 and 24) must:**
+**Production (phases 36 and 37) must:**
 
 - forward only the store's own host names to Varnish, unchanged (the Host is part of the key);
 - set `X-Real-IP` from Nginx on the same machine (the only trusted proxy);
 - route `/cache-metrics` to the core;
 - keep the purge port private, with a real secret.
 
-Per-store backends, TLS and Brotli are phase 23's.
+Per-store backends, TLS and Brotli are phase 36's.
 
 ## Speed measurement
 
-The speed beacon reports LCP, INP and CLS from a sample of visits (`VITALS_SAMPLE_RATE`, 10% by default; 0 turns it off). Staff with ReadSettings read the daily 75th percentile per kind of page (`cacheDailyVitals`); reports come in phase 41.
+The speed beacon reports LCP, INP and CLS from a sample of visits (`VITALS_SAMPLE_RATE`, 10% by default; 0 turns it off). Staff with ReadSettings read the daily 75th percentile per kind of page (`cacheDailyVitals`); reports come in phase 30.
 
 - **What a page ships.** With the beacon off, nothing. With it on, a 368-byte loader (gzipped). Only sampled visits then load web-vitals (3.06 KB).
 - **What is sent.** The metric, its value, web-vitals' random ID for the page view and the kind of page (product, category…).
