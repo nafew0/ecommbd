@@ -17,6 +17,13 @@ export interface SmsSendResult {
     providerMessageId: string;
     /** Accepted by the provider (`sent`), or delivered already (`delivered`). */
     status: 'sent' | 'delivered';
+    /** The provider refused the sender ID (not approved yet), so the SMS went from its own number. */
+    unmasked?: boolean;
+}
+
+/** The store's own account with the provider (phase 23): the key is kept encrypted, per store. */
+export interface SmsAccount {
+    apiKey: string | null;
 }
 
 export type SmsDeliveryStatus = 'sent' | 'delivered' | 'failed';
@@ -28,11 +35,26 @@ export type SmsDeliveryStatus = 'sent' | 'delivered' | 'failed';
  */
 export interface SmsDriver {
     readonly code: string;
-    send(request: SmsSendRequest): Promise<SmsSendResult>;
+    /** The store must enter the provider's API key before anything is sent. */
+    readonly needsKey?: boolean;
+    send(request: SmsSendRequest, account?: SmsAccount): Promise<SmsSendResult>;
     /** Asks the provider how a message is doing (optional). */
-    getStatus?(providerMessageId: string): Promise<SmsDeliveryStatus>;
+    getStatus?(providerMessageId: string, account?: SmsAccount): Promise<SmsDeliveryStatus>;
     /** Reads the provider's delivery report callback (optional). */
     parseDeliveryReport?(body: unknown): { providerMessageId: string; status: SmsDeliveryStatus } | null;
+    /** The account's balance in poisha (optional). */
+    getBalance?(account?: SmsAccount): Promise<number>;
+}
+
+/**
+ * The provider refused the SMS for good (wrong key, no balance, invalid number, blocked text):
+ * trying again can't help, so it is marked failed at once. Any other error is retried.
+ */
+export class SmsPermanentError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'SmsPermanentError';
+    }
 }
 
 export interface SentSms extends SmsSendRequest {
@@ -48,6 +70,10 @@ export class LogSmsDriver implements SmsDriver {
     readonly code = 'log';
     readonly sent: SentSms[] = [];
     failNext = 0;
+    /** What `getStatus` answers: development shows a test SMS going from sent to delivered. */
+    statusAnswer: SmsDeliveryStatus = 'delivered';
+    /** A pretend balance in poisha (the settings screen says it is a test value). */
+    balance = 50_000;
     private counter = 0;
 
     async send(request: SmsSendRequest): Promise<SmsSendResult> {
@@ -58,8 +84,19 @@ export class LogSmsDriver implements SmsDriver {
         this.counter += 1;
         const providerMessageId = `log-${Date.now()}-${this.counter}`;
         this.sent.push({ ...request, providerMessageId, at: new Date() });
-        Logger.info(`SMS (not sent: log driver) to ${maskPhone(request.to)}: ${request.text.length} characters`, loggerCtx);
+        Logger.info(
+            `SMS (not sent: log driver) to ${maskPhone(request.to)}: ${request.text.length} characters`,
+            loggerCtx,
+        );
         return { providerMessageId, status: 'sent' };
+    }
+
+    async getStatus(): Promise<SmsDeliveryStatus> {
+        return this.statusAnswer;
+    }
+
+    async getBalance(): Promise<number> {
+        return this.balance;
     }
 }
 
@@ -73,7 +110,7 @@ export class NoSmsDriver implements SmsDriver {
 }
 
 export class NoProviderError extends Error {
-    constructor() {
-        super('No SMS provider is set up (SMS_DRIVER=none)');
+    constructor(message = 'No SMS provider is set up (SMS_DRIVER=none)') {
+        super(message);
     }
 }

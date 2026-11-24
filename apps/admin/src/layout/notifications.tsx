@@ -15,6 +15,7 @@ const ITEMS: Array<{ key: AttentionKey; to: string }> = [
     { key: 'unmappedAddresses', to: '/orders/unmapped-addresses' },
     { key: 'incompleteOpen', to: '/orders/incomplete' },
     { key: 'lowStock', to: '/products/stock' },
+    { key: 'smsBalanceLow', to: '/settings/sms' },
 ];
 
 function readSeen(): Attention {

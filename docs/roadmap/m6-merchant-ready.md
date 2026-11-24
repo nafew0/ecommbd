@@ -22,6 +22,15 @@
 
 **Added 2026-11-25** from what phase 10 left open (the user's call then: the provider is chosen later).
 
+**Built 2026-11-25 (status: Review).** Provider: **Alpha SMS** (sms.net.bd), `SMS_DRIVER=alpha`; email: **ZeptoMail** recommended, Amazon SES as fallback, through the existing `SMTP_*` settings (see `docs/decisions.md`). Built: the `AlphaSmsDriver` (send, status, balance, delivery-report parsing) with the fallback to an unmasked send when the sender ID is refused; the store's API key encrypted in Settings → SMS; delivery status by a check every 5 minutes (each SMS is asked about up to 6 times over 24 hours) and by a webhook (`/bd-sms/delivery-report/<SMS_WEBHOOK_SECRET>`); the balance on the settings screen with a per-store warning level and a line in the bell; "Send a test SMS" and "Send a test email". Tested against a mock of Alpha's documented API (`apps/core/test/e2e/sms-provider.e2e-spec.ts`) and in the browser with the `log` driver.
+
+Not done, and why:
+
+- **The three "Done when" checks are open.** They need the real Alpha SMS account and key, a real phone and a real inbox: the user's check. Nothing here has been sent through the real provider.
+- **The delivery-report webhook is unconfirmed.** Alpha publishes no callback, so the route reads the shape of its report API; ask Alpha's support whether a callback exists, its format, and the exact status words (only "Sent" is documented). The status check works without it.
+- **The provider's addresses are not checked** on the webhook: Alpha publishes none. The secret in the address is the check.
+- **Uptime** could not be compared: none of the three providers publishes a figure.
+
 ### Decide at start
 
 - **SMS provider:** compare 2–3 Bangladeshi providers on API quality, delivery reports, masking (sender ID), price and uptime. Record the choice in `docs/decisions.md`.

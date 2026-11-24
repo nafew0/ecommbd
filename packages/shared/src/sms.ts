@@ -20,7 +20,15 @@ export const SMS_EVENTS = [
 ] as const;
 export type SmsEvent = (typeof SMS_EVENTS)[number];
 
-export const SMS_VARIABLES = ['name', 'orderNumber', 'total', 'codDue', 'trackingUrl', 'storeName', 'storePhone'] as const;
+export const SMS_VARIABLES = [
+    'name',
+    'orderNumber',
+    'total',
+    'codDue',
+    'trackingUrl',
+    'storeName',
+    'storePhone',
+] as const;
 export type SmsVariable = (typeof SMS_VARIABLES)[number] | 'code';
 export type SmsLanguage = 'bn' | 'en';
 
@@ -55,7 +63,12 @@ export function smsSegments(text: string): SmsSegments {
     }
     if (gsm) {
         const perSegment = gsmUnits <= 160 ? 160 : 153;
-        return { encoding: 'gsm7', units: gsmUnits, segments: Math.max(1, Math.ceil(gsmUnits / perSegment)), perSegment };
+        return {
+            encoding: 'gsm7',
+            units: gsmUnits,
+            segments: Math.max(1, Math.ceil(gsmUnits / perSegment)),
+            perSegment,
+        };
     }
     // UTF-16 code units: an emoji takes two.
     const units = text.length;
@@ -107,7 +120,12 @@ export const smsSettingsSchema = z.object({
         .trim()
         .max(SMS_LIMITS.senderId, 'tooLong')
         .regex(/^[A-Za-z0-9 ]*$/, 'invalid'),
-    events: z.object(Object.fromEntries(SMS_EVENTS.map(event => [event, eventSettings])) as Record<SmsEvent, typeof eventSettings>),
+    events: z.object(
+        Object.fromEntries(SMS_EVENTS.map(event => [event, eventSettings])) as Record<
+            SmsEvent,
+            typeof eventSettings
+        >,
+    ),
     /** No ordinary SMS in these Dhaka hours (they wait for the morning); OTPs are never delayed. */
     quietHours: z.object({ enabled: z.boolean(), startHour: hour, endHour: hour }),
     caps: z.object({
@@ -118,6 +136,8 @@ export const smsSettingsSchema = z.object({
     }),
     /** What one SMS part costs, in poisha, for the editor's cost preview. */
     costPerSegment: z.number().int('invalid').min(0, 'invalid').max(1000, 'invalid'),
+    /** Staff are warned when the provider balance falls below this, in poisha (0: never). */
+    lowBalance: z.number().int('invalid').min(0, 'invalid').max(10_000_000, 'invalid').default(10_000),
 });
 
 export type SmsSettings = z.output<typeof smsSettingsSchema>;
@@ -163,7 +183,15 @@ const TEMPLATES: Record<SmsEvent, { bn: string; en: string }> = {
 };
 
 /** Which events are on in a new store, and which are sent even to customers who opted out. */
-const DEFAULT_ON: SmsEvent[] = ['placed', 'confirmed', 'shipped', 'paymentVerified', 'paymentRejected', 'otp', 'incomplete'];
+const DEFAULT_ON: SmsEvent[] = [
+    'placed',
+    'confirmed',
+    'shipped',
+    'paymentVerified',
+    'paymentRejected',
+    'otp',
+    'incomplete',
+];
 const DEFAULT_REQUIRED: SmsEvent[] = ['confirmed', 'shipped', 'paymentRejected', 'otp'];
 
 export function defaultSmsSettings(): SmsSettings {
@@ -172,16 +200,22 @@ export function defaultSmsSettings(): SmsSettings {
         events: Object.fromEntries(
             SMS_EVENTS.map(event => [
                 event,
-                { enabled: DEFAULT_ON.includes(event), required: DEFAULT_REQUIRED.includes(event), ...TEMPLATES[event] },
+                {
+                    enabled: DEFAULT_ON.includes(event),
+                    required: DEFAULT_REQUIRED.includes(event),
+                    ...TEMPLATES[event],
+                },
             ]),
         ) as SmsSettings['events'],
         quietHours: { enabled: true, startHour: 22, endHour: 8 },
         caps: { perPhonePerDay: 10, perStorePerDay: 2000 },
         costPerSegment: 35,
+        lowBalance: 10_000,
     };
 }
 
-export type ParseSmsSettingsResult = { ok: true; settings: SmsSettings } | { ok: false; errors: SettingsFieldError[] };
+export type ParseSmsSettingsResult =
+    { ok: true; settings: SmsSettings } | { ok: false; errors: SettingsFieldError[] };
 
 export function parseSmsSettings(input: unknown): ParseSmsSettingsResult {
     const result = smsSettingsSchema.safeParse(input);

@@ -90,8 +90,19 @@ export const envSchema = z
         REDIS_CACHE_PASSWORD: z.string().optional(),
         // The storefront's default language for a new store, chosen at setup. Later changed in Store settings.
         STORE_DEFAULT_LANGUAGE: z.enum(['bn', 'en']).default('bn'),
-        // SMS: `log` records messages without sending (development); `none` until a provider is set up.
-        SMS_DRIVER: z.enum(['log', 'none']).optional(),
+        // SMS: `log` records messages without sending (development); `none` sends nothing; `alpha` sends
+        // through Alpha SMS (sms.net.bd) with the API key the store enters in Settings → SMS.
+        SMS_DRIVER: z.enum(['log', 'none', 'alpha']).optional(),
+        // Alpha SMS's API address, only to point it somewhere else (tests). Default https://api.sms.net.bd.
+        SMS_ALPHA_BASE_URL: z.url().optional(),
+        // The secret at the end of the SMS delivery-report address (<STOREFRONT_URL>/bd-sms/delivery-report/<secret>).
+        // Without it that address answers 404.
+        SMS_WEBHOOK_SECRET: z
+            .string()
+            .min(24)
+            .max(200)
+            .regex(/^[A-Za-z0-9_-]+$/)
+            .optional(),
         // The storefront's address, for SMS tracking links (<url>/t/<token>). Without it SMS carry no link.
         STOREFRONT_URL: z.url().optional(),
         // Searches a minute from one address (category pages count too); suggestions may be twice as many.

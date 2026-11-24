@@ -22,9 +22,17 @@ import {
     RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
-import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
-import { loggerCtx, NOTIFICATIONS_PLUGIN_OPTIONS, SMS_RETRIES } from './constants';
-import { NoProviderError } from './sms-driver';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { In, IsNull, LessThan, LessThanOrEqual, MoreThan, MoreThanOrEqual, Not } from 'typeorm';
+import {
+    DELIVERY_CHECK_AFTER_MS,
+    DELIVERY_CHECKS_PER_RUN,
+    loggerCtx,
+    NOTIFICATIONS_PLUGIN_OPTIONS,
+    SMS_RETRIES,
+} from './constants';
+import { NoProviderError, type SmsDeliveryStatus, SmsPermanentError } from './sms-driver';
+import { SmsProviderService } from './sms-provider.service';
 import { BdSmsMessage } from './sms-message.entity';
 import { SmsSettingsService } from './sms-settings.service';
 import type { NotificationsPluginOptions } from './types';
@@ -50,6 +58,17 @@ function hideCode(message: BdSmsMessage): BdSmsMessage {
 }
 const UNIQUE_VIOLATION = '23505';
 
+/** The event name of a test SMS sent from Settings → SMS (phase 23). */
+export const TEST_EVENT = 'test';
+const TEST_TEXT: Record<SmsLanguage, string> = {
+    bn: 'এটি একটি পরীক্ষামূলক এসএমএস। আপনার দোকানের এসএমএস ঠিকমতো যাচ্ছে।',
+    en: 'This is a test SMS. SMS from your store are working.',
+};
+/** While staff watch a test SMS, the provider is asked about it this often, for this long. */
+const TEST_CHECK_EVERY_MS = 5_000;
+const TEST_CHECK_FOR_MS = 3 * 60_000;
+const DELIVERY_CHECK_WINDOW_MS = 48 * 3_600_000;
+
 /**
  * Order SMS (roadmap phase 10). `queue` writes the message (or why it was skipped) and hands it to
  * a job that sends it with retries. Only Bangladeshi mobiles; customers who opted out get only the
@@ -59,12 +78,15 @@ const UNIQUE_VIOLATION = '23505';
 @Injectable()
 export class SmsService implements OnModuleInit {
     private queue: JobQueue<{ messageId: ID }> | undefined;
+    /** Test SMS being watched: when each was last asked about. */
+    private testChecks = new Map<string, number>();
 
     constructor(
         @Inject(NOTIFICATIONS_PLUGIN_OPTIONS) private options: NotificationsPluginOptions,
         private connection: TransactionalConnection,
         private jobQueueService: JobQueueService,
         private settings: SmsSettingsService,
+        private provider: SmsProviderService,
     ) {}
 
     async onModuleInit() {
@@ -110,7 +132,13 @@ export class SmsService implements OnModuleInit {
             reason: '',
             sendAfter: null,
         });
-        const skip = await this.skipReason(ctx, input, event.required, parsed.ok ? parsed.phone.e164 : null, settings.caps);
+        const skip = await this.skipReason(
+            ctx,
+            input,
+            event.required,
+            parsed.ok ? parsed.phone.e164 : null,
+            settings.caps,
+        );
         if (skip) {
             message.status = 'skipped';
             message.reason = skip;
@@ -128,7 +156,10 @@ export class SmsService implements OnModuleInit {
             saved = await repository.save(message);
         } catch (error) {
             // The same event at the same moment (a retry): the other one wins.
-            if ((error as { code?: string; driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+            if (
+                (error as { code?: string; driverError?: { code?: string } }).driverError?.code ===
+                UNIQUE_VIOLATION
+            ) {
                 return repository.findOne({ where: { idempotencyKey: input.key } });
             }
             throw error;
@@ -151,17 +182,27 @@ export class SmsService implements OnModuleInit {
         if (!required && !input.urgent) {
             const customer = await this.connection
                 .getRepository(ctx, Customer)
-                .findOne({ where: { customFields: { phone }, deletedAt: IsNull() }, select: { id: true, customFields: { smsOptOut: true } } as never });
+                .findOne({
+                    where: { customFields: { phone }, deletedAt: IsNull() },
+                    select: { id: true, customFields: { smsOptOut: true } } as never,
+                });
             if (customer?.customFields.smsOptOut) return 'the customer opted out of SMS';
         }
         const today = startOfDhakaDay(new Date());
         const repository = this.connection.getRepository(ctx, BdSmsMessage);
-        const forPhone = await repository.count({ where: { to: phone, status: In(COUNTED), createdAt: MoreThanOrEqual(today) } });
+        const forPhone = await repository.count({
+            where: { to: phone, status: In(COUNTED), createdAt: MoreThanOrEqual(today) },
+        });
         if (forPhone >= caps.perPhonePerDay) return 'daily limit for this phone';
         if (!input.urgent) {
-            const forStore = await repository.count({ where: { status: In(COUNTED), createdAt: MoreThanOrEqual(today) } });
+            const forStore = await repository.count({
+                where: { status: In(COUNTED), createdAt: MoreThanOrEqual(today) },
+            });
             if (forStore >= caps.perStorePerDay) {
-                Logger.warn(`The store reached its daily SMS limit (${caps.perStorePerDay}); SMS are skipped until tomorrow`, loggerCtx);
+                Logger.warn(
+                    `The store reached its daily SMS limit (${caps.perStorePerDay}); SMS are skipped until tomorrow`,
+                    loggerCtx,
+                );
                 return 'daily limit for the store';
             }
         }
@@ -173,20 +214,32 @@ export class SmsService implements OnModuleInit {
         const repository = this.connection.rawConnection.getRepository(BdSmsMessage);
         const message = await repository.findOne({ where: { id: messageId } });
         if (!message || message.status !== 'queued') return;
-        const settings = await this.settings.get(RequestContext.empty());
+        const ctx = RequestContext.empty();
+        const settings = await this.settings.get(ctx);
         message.attempts += 1;
         try {
-            const result = await this.options.driver.send({
-                to: message.to,
-                text: message.body,
-                senderId: settings.senderId,
-                unicode: message.unicode,
-            });
+            const result = await this.options.driver.send(
+                {
+                    to: message.to,
+                    text: message.body,
+                    senderId: settings.senderId,
+                    unicode: message.unicode,
+                },
+                await this.provider.account(ctx),
+            );
             message.status = result.status;
             message.providerMessageId = result.providerMessageId;
             message.sentAt = new Date();
-            message.reason = '';
+            message.reason = result.unmasked ? 'sent without the sender name' : '';
             await repository.save(hideCode(message));
+            // Shown on the settings screen until the provider accepts the sender ID.
+            if (settings.senderId) {
+                await this.provider
+                    .noteMasking(ctx, !!result.unmasked)
+                    .catch(error =>
+                        Logger.warn(`Could not note the sender ID's state: ${String(error)}`, loggerCtx),
+                    );
+            }
         } catch (error) {
             if (error instanceof NoProviderError) {
                 message.status = 'skipped';
@@ -195,13 +248,18 @@ export class SmsService implements OnModuleInit {
                 return;
             }
             message.reason = String(error instanceof Error ? error.message : error).slice(0, 200);
-            if (lastTry) {
+            // The provider refused it for good (wrong key, no balance, bad number): no more tries.
+            const final = lastTry || error instanceof SmsPermanentError;
+            if (final) {
                 hideCode(message);
                 message.status = 'failed';
-                Logger.error(`SMS to ${maskPhone(message.to)} failed after ${message.attempts} tries: ${message.reason}`, loggerCtx);
+                Logger.error(
+                    `SMS to ${maskPhone(message.to)} failed after ${message.attempts} tries: ${message.reason}`,
+                    loggerCtx,
+                );
             }
             await repository.save(message);
-            if (!lastTry) throw error;
+            if (!final) throw error;
         }
     }
 
@@ -220,11 +278,160 @@ export class SmsService implements OnModuleInit {
         return due.length;
     }
 
-    /** A provider's delivery report updates the status. */
-    async deliveryReport(providerMessageId: string, status: 'sent' | 'delivered' | 'failed') {
-        await this.connection.rawConnection
+    /**
+     * A provider's delivery report (or a status check) settles a sent SMS: delivered or failed. Only a
+     * message still "sent" changes, so a repeated report does nothing. Returns whether one changed.
+     */
+    async deliveryReport(providerMessageId: string, status: SmsDeliveryStatus): Promise<boolean> {
+        if (status === 'sent') return false;
+        const result = await this.connection.rawConnection
             .getRepository(BdSmsMessage)
-            .update({ providerMessageId }, { status });
+            .update(
+                { providerMessageId, status: 'sent' },
+                { status, ...(status === 'failed' ? { reason: 'the provider could not deliver it' } : {}) },
+            );
+        return (result.affected ?? 0) > 0;
+    }
+
+    /**
+     * The delivery-report webhook. The secret in the address is compared in constant time; an SMS
+     * the report doesn't name, or one already settled, changes nothing (so replays are harmless).
+     */
+    async webhook(secret: string, body: unknown): Promise<{ status: number; changed?: boolean }> {
+        const expected = this.options.webhookSecret;
+        if (!expected) return { status: 404 };
+        const digest = (value: string) => createHash('sha256').update(value).digest();
+        if (!timingSafeEqual(digest(secret), digest(expected))) return { status: 403 };
+        const report = this.options.driver.parseDeliveryReport?.(body);
+        if (!report) return { status: 200, changed: false };
+        return { status: 200, changed: await this.deliveryReport(report.providerMessageId, report.status) };
+    }
+
+    /**
+     * Every few minutes: asks the provider about SMS that are still "sent". Each message is asked
+     * about a few times, further and further apart (`DELIVERY_CHECK_AFTER_MS`), for two days at most.
+     * When the provider can't be reached the run stops; the same messages are due again next time.
+     */
+    async pollDelivery(now = new Date()): Promise<number> {
+        const driver = this.options.driver;
+        if (!driver.getStatus) return 0;
+        const account = await this.provider.account(RequestContext.empty());
+        if (driver.needsKey && !account.apiKey) return 0;
+        const repository = this.connection.rawConnection.getRepository(BdSmsMessage);
+        const waiting = await repository.find({
+            where: {
+                status: 'sent',
+                providerMessageId: Not(IsNull()),
+                deliveryChecks: LessThan(DELIVERY_CHECK_AFTER_MS.length),
+                sentAt: MoreThan(new Date(now.getTime() - DELIVERY_CHECK_WINDOW_MS)),
+            },
+            order: { deliveryChecks: 'ASC', sentAt: 'ASC' },
+            take: 2000,
+        });
+        const due = waiting
+            .filter(
+                message =>
+                    now.getTime() - (message.sentAt?.getTime() ?? 0) >=
+                    (DELIVERY_CHECK_AFTER_MS[message.deliveryChecks] ?? 0),
+            )
+            .slice(0, DELIVERY_CHECKS_PER_RUN);
+        let checked = 0;
+        for (const message of due) {
+            let status: SmsDeliveryStatus;
+            try {
+                status = await driver.getStatus(message.providerMessageId!, account);
+            } catch (error) {
+                Logger.warn(`SMS status check stopped: ${String(error)}`, loggerCtx);
+                break;
+            }
+            checked += 1;
+            await repository.update(message.id, { deliveryChecks: message.deliveryChecks + 1 });
+            await this.deliveryReport(message.providerMessageId!, status);
+        }
+        return checked;
+    }
+
+    /**
+     * "Send a test SMS" (Settings → SMS): one fixed message to the number staff typed, through the
+     * same outbox and job as every other SMS, so its status shows and changes. Only Bangladeshi
+     * mobiles, and the daily limit per phone applies. Quiet hours don't: staff are waiting for it.
+     */
+    async sendTest(
+        ctx: RequestContext,
+        to: string,
+        language: SmsLanguage,
+    ): Promise<{ message: BdSmsMessage | null; error: 'invalidPhone' | 'limit' | null }> {
+        const parsed = parseBdMobile(to);
+        if (!parsed.ok) return { message: null, error: 'invalidPhone' };
+        const settings = await this.settings.get(ctx);
+        const repository = this.connection.getRepository(ctx, BdSmsMessage);
+        const today = await repository.count({
+            where: {
+                to: parsed.phone.e164,
+                status: In(COUNTED),
+                createdAt: MoreThanOrEqual(startOfDhakaDay(new Date())),
+            },
+        });
+        if (today >= settings.caps.perPhonePerDay) return { message: null, error: 'limit' };
+        const text = TEST_TEXT[language];
+        const counted = smsSegments(text);
+        const message = await repository.save(
+            new BdSmsMessage({
+                idempotencyKey: `test:${randomUUID()}`,
+                orderId: null,
+                event: TEST_EVENT,
+                to: parsed.phone.e164,
+                body: text,
+                language,
+                unicode: counted.encoding === 'ucs2',
+                segments: counted.segments,
+                status: 'queued',
+                reason: '',
+                sendAfter: null,
+            }),
+        );
+        await this.queue?.add({ messageId: message.id }, { retries: SMS_RETRIES });
+        return { message, error: null };
+    }
+
+    /**
+     * The latest test SMS, newest first. One that is still "sent" is asked about right away (at most
+     * every few seconds, for a few minutes), so staff watching the screen see it become delivered.
+     */
+    async testMessages(ctx: RequestContext): Promise<BdSmsMessage[]> {
+        const repository = this.connection.getRepository(ctx, BdSmsMessage);
+        const find = () =>
+            repository.find({ where: { event: TEST_EVENT }, order: { createdAt: 'DESC' }, take: 5 });
+        const rows = await find();
+        const driver = this.options.driver;
+        const now = Date.now();
+        let changed = false;
+        for (const row of rows) {
+            const sentAt = row.sentAt?.getTime() ?? 0;
+            const key = String(row.id);
+            if (
+                !driver.getStatus ||
+                row.status !== 'sent' ||
+                !row.providerMessageId ||
+                now - sentAt < TEST_CHECK_EVERY_MS ||
+                now - sentAt > TEST_CHECK_FOR_MS ||
+                now - (this.testChecks.get(key) ?? 0) < TEST_CHECK_EVERY_MS
+            ) {
+                continue;
+            }
+            if (this.testChecks.size > 100) this.testChecks.clear();
+            this.testChecks.set(key, now);
+            try {
+                const status = await driver.getStatus(
+                    row.providerMessageId,
+                    await this.provider.account(ctx),
+                );
+                changed = (await this.deliveryReport(row.providerMessageId, status)) || changed;
+            } catch (error) {
+                Logger.warn(`Test SMS status check failed: ${String(error)}`, loggerCtx);
+            }
+        }
+        return changed ? find() : rows;
     }
 
     /** SMS parts sent today and this month (Dhaka time), for the merchant's usage counter. */
@@ -245,6 +452,8 @@ export class SmsService implements OnModuleInit {
     }
 
     forOrder(ctx: RequestContext, orderId: ID) {
-        return this.connection.getRepository(ctx, BdSmsMessage).find({ where: { orderId }, order: { createdAt: 'DESC' } });
+        return this.connection
+            .getRepository(ctx, BdSmsMessage)
+            .find({ where: { orderId }, order: { createdAt: 'DESC' } });
     }
 }

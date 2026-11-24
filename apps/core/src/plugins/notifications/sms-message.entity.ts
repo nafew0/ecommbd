@@ -63,4 +63,8 @@ export class BdSmsMessage extends VendureEntity {
     @Index()
     @Column({ type: 'varchar', length: 80, nullable: true })
     providerMessageId: string | null;
+
+    /** How many times the provider was asked how this SMS is doing (phase 23). */
+    @Column({ type: 'int', default: 0 })
+    deliveryChecks: number;
 }

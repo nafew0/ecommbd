@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Field } from '../components/form/field';
 import { TakaInput, useDigits } from '../components/form/inputs';
+import { SmsProviderCard, SmsTestCard, useSmsProvider } from '../components/sms/sms-provider';
 import { Input, Select, Textarea } from '../components/ui/input';
 import { SaveBar } from '../components/ui/save-bar';
 import { CollapsibleCard } from '../components/ui/disclosure';
@@ -96,6 +97,7 @@ export function SmsSettingsPage() {
                 r => r.bdSmsUsage,
             ),
     });
+    const provider = useSmsProvider();
     const { draft, setDraft, load, dirty, discard } = useDraft<SmsSettings>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
     useEffect(() => {
@@ -115,6 +117,9 @@ export function SmsSettingsPage() {
                 load(result.settings);
                 toast.success(m.sms.saved);
                 void queryClient.invalidateQueries({ queryKey: ['smsSettings'] });
+                // The warning level and the sender name are part of what the provider card shows.
+                void queryClient.invalidateQueries({ queryKey: ['smsProvider'] });
+                void queryClient.invalidateQueries({ queryKey: ['shell'] });
             } else {
                 toast.error(m.settings.fixErrors);
             }
@@ -148,6 +153,16 @@ export function SmsSettingsPage() {
                 )}
                 {!canEdit && <Alert>{s.readOnly}</Alert>}
             </div>
+            {provider.data && (
+                <div className="mb-4 space-y-4">
+                    <SmsProviderCard
+                        provider={provider.data}
+                        senderId={query.data?.senderId ?? ''}
+                        canEdit={canEdit}
+                    />
+                    {canEdit && <SmsTestCard provider={provider.data} />}
+                </div>
+            )}
             <form
                 className="space-y-4"
                 onSubmit={submit => {
@@ -299,7 +314,9 @@ export function SmsSettingsPage() {
 
                 <CollapsibleCard
                     title={s.limits}
-                    forceOpen={Object.keys(errors).some(key => key.startsWith('limits'))}
+                    forceOpen={Object.keys(errors).some(
+                        key => key.startsWith('caps') || key === 'lowBalance',
+                    )}
                 >
                     <div className="grid gap-4 sm:grid-cols-2">
                         {(['perPhonePerDay', 'perStorePerDay'] as const).map(key => (
@@ -336,6 +353,16 @@ export function SmsSettingsPage() {
                                     value={draft.costPerSegment}
                                     disabled={!canEdit}
                                     onChange={value => set({ costPerSegment: value ?? 0 })}
+                                />
+                            )}
+                        </Field>
+                        <Field label={s.lowBalance} hint={s.lowBalanceHint} error={errors.lowBalance}>
+                            {control => (
+                                <TakaInput
+                                    {...control}
+                                    value={draft.lowBalance}
+                                    disabled={!canEdit}
+                                    onChange={value => set({ lowBalance: value ?? 0 })}
                                 />
                             )}
                         </Field>

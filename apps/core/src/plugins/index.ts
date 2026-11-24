@@ -12,7 +12,7 @@ import { BdOrdersPlugin } from './bd-orders';
 import { BdPrintPlugin } from './bd-print';
 import { FraudGuardPlugin } from './fraud-guard';
 import { MerchantAdminPlugin } from './merchant-admin/merchant-admin.plugin';
-import { NotificationsPlugin, type SmsDriver } from './notifications';
+import { NotificationsPlugin, type NotificationsPluginOptions, type SmsDriver } from './notifications';
 import { PaymentsBdPlugin } from './payments-bd';
 import { PaymentsOnlinePlugin } from './payments-online';
 // Before couriers, so the branch-setup store default runs before courier-permissions.
@@ -68,6 +68,10 @@ export interface CustomPluginOptions {
     checkoutRateLimits?: BdCheckoutPluginOptions['rateLimits'];
     /** SMS_DRIVER: the SMS provider (the log driver records instead of sending). */
     smsDriver: SmsDriver;
+    /** SMS_WEBHOOK_SECRET: the secret in the SMS delivery-report address. */
+    smsWebhookSecret?: string;
+    /** The SMTP transport (`SMTP_*`), for "Send a test email"; absent when email is not set up. */
+    testEmail?: NotificationsPluginOptions['email'];
     /** STOREFRONT_URL, for SMS tracking links and where payment gateways send shoppers back. */
     storefrontUrl?: string;
     /** SECRETS_KEYRING: encrypts payment gateway (and later courier) credentials. */
@@ -119,7 +123,13 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
         BdCatalogPlugin,
         BdBrandsPlugin,
         BdManualOrdersPlugin,
-        NotificationsPlugin.init({ driver: options.smsDriver, storefrontUrl: options.storefrontUrl }),
+        NotificationsPlugin.init({
+            driver: options.smsDriver,
+            storefrontUrl: options.storefrontUrl,
+            keyring: options.secretsKeyring,
+            webhookSecret: options.smsWebhookSecret,
+            email: options.testEmail,
+        }),
         FraudGuardPlugin,
         WooImportPlugin.init({ encryptionKeys: options.wooImportKeys, publicUrl: options.wooPublicUrl }),
         PaymentsOnlinePlugin.init({

@@ -10,6 +10,8 @@ export interface Attention {
     paymentsToVerify?: number;
     unmappedAddresses?: number;
     lowStock?: number;
+    /** 1 when the SMS provider's balance is under the store's warning level (phase 23). */
+    smsBalanceLow?: number;
 }
 
 export type AttentionKey = keyof Attention;
@@ -21,6 +23,7 @@ interface ShellData {
     payments?: Array<{ paymentId: string }>;
     unmapped?: Array<{ districtId: string }>;
     low?: Array<{ variantId: string }>;
+    sms?: { low: boolean };
 }
 
 /**
@@ -37,6 +40,7 @@ export function useShell() {
         can('VerifyPayment') && 'payments: bdPaymentsToVerify { paymentId }',
         can('ReadOrder') && can('BookCourier') && 'unmapped: bdUnmappedAddresses { districtId }',
         (can('ReadProduct') || can('ReadCatalog')) && 'low: bdStock(lowOnly: true, take: 200) { variantId }',
+        can('ReadSettings') && 'sms: bdSmsProvider { low }',
     ].filter(Boolean);
     const query = useQuery({
         queryKey: ['shell', parts.length],
@@ -51,6 +55,7 @@ export function useShell() {
         paymentsToVerify: data?.payments?.length,
         unmappedAddresses: data?.unmapped?.length,
         lowStock: data?.low?.length,
+        smsBalanceLow: data?.sms ? Number(data.sms.low) : undefined,
     };
     return { shell: data?.shell, attention };
 }

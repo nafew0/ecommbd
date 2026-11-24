@@ -17,7 +17,7 @@ import { JsonLogger, toVendureLogLevel } from './logging/json-logger';
 import { requestIdMiddleware } from './logging/request-context';
 import { customPlugins } from './plugins';
 import { skipPlaceholderRecipients } from './plugins/bd-checkout';
-import { LogSmsDriver, NoSmsDriver } from './plugins/notifications';
+import { AlphaSmsDriver, LogSmsDriver, NoSmsDriver } from './plugins/notifications';
 
 const IS_DEV = env.APP_ENV === 'dev';
 const IS_LIVE = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
@@ -27,6 +27,24 @@ const serverPort = env.SERVER_PORT;
 const shopApiPath = 'shop-api';
 const adminApiPath = 'admin-api';
 const logLevel = toVendureLogLevel(env.LOG_LEVEL);
+
+/** Real email (SMTP_*), or undefined without SMTP_HOST. */
+const smtpTransport = env.SMTP_HOST
+    ? {
+          type: 'smtp' as const,
+          host: env.SMTP_HOST,
+          port: env.SMTP_PORT ?? 587,
+          secure: env.SMTP_SECURE === 'true',
+          auth: { user: env.SMTP_USER ?? '', pass: env.SMTP_PASSWORD ?? '' },
+      }
+    : undefined;
+
+/** SMS_DRIVER: `log` in development, `none` elsewhere, unless set. */
+function smsDriver() {
+    const driver = env.SMS_DRIVER ?? (IS_DEV ? 'log' : 'none');
+    if (driver === 'alpha') return new AlphaSmsDriver({ baseUrl: env.SMS_ALPHA_BASE_URL });
+    return driver === 'log' ? new LogSmsDriver() : new NoSmsDriver();
+}
 
 export const config: VendureConfig = {
     apiOptions: {
@@ -135,15 +153,7 @@ export const config: VendureConfig = {
                       route: 'mailbox',
                   }
                 : {
-                      transport: env.SMTP_HOST
-                          ? {
-                                type: 'smtp' as const,
-                                host: env.SMTP_HOST,
-                                port: env.SMTP_PORT ?? 587,
-                                secure: env.SMTP_SECURE === 'true',
-                                auth: { user: env.SMTP_USER ?? '', pass: env.SMTP_PASSWORD ?? '' },
-                            }
-                          : { type: 'none' as const },
+                      transport: smtpTransport ?? { type: 'none' as const },
                   }),
             // Never to a phone-only customer's placeholder address (…@phone.invalid).
             handlers: skipPlaceholderRecipients(defaultEmailHandlers),
@@ -183,10 +193,12 @@ export const config: VendureConfig = {
                 password: env.REDIS_CACHE_PASSWORD,
             },
             redisKeyPrefix: KEY_PREFIX,
-            smsDriver:
-                (env.SMS_DRIVER ?? (IS_DEV ? 'log' : 'none')) === 'log'
-                    ? new LogSmsDriver()
-                    : new NoSmsDriver(),
+            smsDriver: smsDriver(),
+            smsWebhookSecret: env.SMS_WEBHOOK_SECRET,
+            // "Send a test email" uses the same SMTP settings as invites and resets.
+            testEmail: smtpTransport
+                ? { transport: smtpTransport, from: env.SMTP_FROM ?? '"example" <noreply@example.com>' }
+                : undefined,
             storefrontUrl: env.STOREFRONT_URL,
             secretsKeyring: env.SECRETS_KEYRING,
             searchRateLimits: {

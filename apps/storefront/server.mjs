@@ -27,7 +27,8 @@ const proxyCore = (process.env.PROXY_CORE ?? (live ? 'false' : 'true')) === 'tru
 // The core's own paths: images and uploads, the APIs, the merchant admin and Dashboard, bd-geo,
 // the WooCommerce helper's upload endpoint and the cache metrics (phases 17 and 22), and
 // /bd-pay (gateways send shoppers back and notify the core, phase 18), /bd-courier (courier
-// status webhooks, phase 19) and /bd-events (Meta events, phase 20).
+// status webhooks, phase 19), /bd-events (Meta events, phase 20) and /bd-sms (SMS delivery
+// reports, phase 23).
 const CORE_PATHS = [
     '/img',
     '/assets',
@@ -41,6 +42,7 @@ const CORE_PATHS = [
     '/bd-pay',
     '/bd-courier',
     '/bd-events',
+    '/bd-sms',
 ];
 const isCorePath = pathname =>
     CORE_PATHS.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -131,14 +133,16 @@ function liveness(res) {
 
 /**
  * The path for the log: no query string, and keys masked: tracking tokens (`/t/<token>/`), payment
- * attempt keys and tracking tokens under `/bd-pay/` (phase 18), courier webhook secrets (phase 19).
+ * attempt keys and tracking tokens under `/bd-pay/` (phase 18), courier webhook secrets (phase 19),
+ * the SMS delivery-report secret (phase 23).
  */
 function logPath(url) {
     const pathname = url.split('?')[0];
     return pathname
         .replace(/^((?:\/(?:en|bn))?\/t\/)[^/]+/, '$1…')
         .replace(/^(\/bd-pay\/(?:start|again|sslcommerz\/return|bkash\/callback)\/)[^/]+/, '$1…')
-        .replace(/^(\/bd-courier\/webhook\/[a-z]+\/)[^/]+/, '$1…');
+        .replace(/^(\/bd-courier\/webhook\/[a-z]+\/)[^/]+/, '$1…')
+        .replace(/^(\/bd-sms\/delivery-report\/)[^/]+/, '$1…');
 }
 
 const server = http.createServer((req, res) => {
