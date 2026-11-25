@@ -1,16 +1,18 @@
-import { Compass, ExternalLink, LogOut, Menu as MenuIcon, Search } from 'lucide-react';
+import { Compass, ExternalLink, LogOut, Menu as MenuIcon, Search, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Outlet, useLocation, useNavigation } from 'react-router';
+import { Outlet, useLocation, useNavigate, useNavigation } from 'react-router';
 import { ActionMenu } from '../components/ui/action-menu';
 import { Dialog } from '../components/ui/dialog';
+import { NoAccess } from '../components/ui/no-access';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import { m as motion } from '../lib/motion';
 import { CommandSearch } from './command-search';
 import { LanguageSwitch } from './language-switch';
-import { areaOf, MENU, visibleMenu } from './menu';
+import { areaOf, MENU, permissionFor, visibleMenu } from './menu';
 import { Notifications } from './notifications';
 import { Sidebar } from './sidebar';
+import { TransferBanner } from './transfer-banner';
 import { useShell } from './use-shell';
 import { markTourDone, shouldStartTour, Tour, TOUR_STEPS, type TourStep } from './tour';
 
@@ -25,6 +27,7 @@ export function AppLayout() {
     const { can, user, signOut } = useAuth();
     const navigation = useNavigation();
     const location = useLocation();
+    const navigate = useNavigate();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [tourOpen, setTourOpen] = useState(false);
@@ -32,7 +35,10 @@ export function AppLayout() {
     const menu = useMemo(() => visibleMenu(MENU, can), [can]);
     const area = areaOf(location.pathname);
 
-    const { shell, attention } = useShell();
+    const { shell, attention, transfer, refetch } = useShell();
+    // A screen this role can't open says so in plain words (the server refuses its requests anyway).
+    const needs = permissionFor(location.pathname);
+    const allowed = !needs || can(needs);
     const storeName = shell?.storeName[language] || shell?.storeName.bn || shell?.storeName.en || m.appName;
 
     useEffect(() => setDrawerOpen(false), [location.pathname]);
@@ -157,6 +163,11 @@ export function AppLayout() {
                             onSelect: startTour,
                         },
                         {
+                            label: m.staff.security.menu,
+                            icon: <ShieldCheck className="size-4" aria-hidden />,
+                            onSelect: () => void navigate('/account/security'),
+                        },
+                        {
                             label: m.login.signOut,
                             icon: <LogOut className="size-4" aria-hidden />,
                             onSelect: () => void signOut(),
@@ -189,7 +200,10 @@ export function AppLayout() {
                         animate={{ opacity: 1, y: 0 }}
                         className="mx-auto w-full max-w-[1120px] has-[[data-page]]:max-w-none"
                     >
-                        <Outlet />
+                        {transfer?.canAccept && (
+                            <TransferBanner offer={transfer} onAnswered={() => void refetch()} />
+                        )}
+                        {allowed ? <Outlet /> : <NoAccess />}
                     </motion.div>
                 </main>
             </div>

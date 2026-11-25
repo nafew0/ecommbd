@@ -73,6 +73,7 @@ export const MENU: MenuGroup[] = [
             link('confirmOrders', '/orders/confirm', '04', true, 'ConfirmOrder', {
                 count: 'waitingConfirmation',
             }),
+            link('myTasks', '/orders/tasks', '24', true, 'ConfirmOrder'),
             link('incompleteOrders', '/orders/incomplete', '11', true, 'ReadOrder', {
                 count: 'incompleteOpen',
             }),
@@ -86,6 +87,7 @@ export const MENU: MenuGroup[] = [
                 count: 'unmappedAddresses',
             }),
             link('wooOrders', '/orders/woocommerce', '21', true, 'ReadOrder', more),
+            link('staffReport', '/orders/staff-report', '24', true, 'ReadStaffReport', more),
         ],
     },
     {
@@ -154,7 +156,8 @@ export const MENU: MenuGroup[] = [
         area: 'settings',
         children: [
             link('store', '/settings/store', '02', true, 'ReadSettings', { section: 'secStore' }),
-            link('staff', '/settings/staff', '32', false, 'ReadAdministrator', { section: 'secStore' }),
+            link('staff', '/settings/staff', '24', true, 'ManageStaff', { section: 'secStore' }),
+            link('activityLog', '/settings/activity', '24', true, 'ReadActivityLog', { section: 'secStore' }),
             link('productSettings', '/settings/products', '55', true, 'ReadCatalog', { section: 'secStore' }),
             link('orderSettings', '/settings/orders', '04', true, 'ReadSettings', { section: 'secOrders' }),
             link('cost', '/settings/cost', '51', true, 'ReadCost', { section: 'secOrders', more: true }),
@@ -197,6 +200,18 @@ export const ACTIONS: Array<{
     { label: 'addProduct', to: '/products/new', permission: 'CreateProduct' },
     { label: 'addSalesPage', to: '/sales-pages', permission: 'EditStorefront' },
 ];
+
+/**
+ * The permission a path needs, from the menu link it belongs to (the closest one). The admin shows
+ * a plain "your role can't open this" there instead of a screen full of refused requests; the
+ * server checks every request either way.
+ */
+export function permissionFor(pathname: string): string | undefined {
+    const links = MENU.flatMap(group => (group.link ? [group.link] : (group.children ?? [])));
+    return links
+        .filter(item => item.to !== '/' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
+        .sort((a, b) => b.to.length - a.to.length)[0]?.permission;
+}
 
 /** Which sidebar a path shows. The full-screen editors under /store have no sidebar at all. */
 export function areaOf(pathname: string): Area {

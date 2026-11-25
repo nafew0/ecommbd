@@ -1,4 +1,5 @@
 import { migrationEn } from './migration';
+import { staffEn } from './staff';
 
 /**
  * English strings. `bn.ts` must have every key (TypeScript checks it), so a screen can never ship
@@ -6,6 +7,7 @@ import { migrationEn } from './migration';
  */
 export const en = {
     migration: migrationEn,
+    staff: staffEn,
     appName: 'Store admin',
     common: {
         save: 'Save',
@@ -132,6 +134,9 @@ export const en = {
         accountSettings: 'Accounts',
         secMoney: 'Money',
         search: 'Search',
+        myTasks: 'My tasks',
+        staffReport: 'Staff report',
+        activityLog: 'Activity log',
     },
     attention: {
         title: 'Work waiting',

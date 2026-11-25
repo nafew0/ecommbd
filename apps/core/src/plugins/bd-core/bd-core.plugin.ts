@@ -12,7 +12,14 @@ import {
 import gql from 'graphql-tag';
 import { addressCustomFields } from './address/address-fields';
 import { BdAddressInterceptor } from './address/address.interceptor';
-import { BD_CORE_PLUGIN_OPTIONS, updateStoreSettingsPermission } from './constants';
+import {
+    BD_CORE_PLUGIN_OPTIONS,
+    exportDataPermission,
+    readCustomerContactPermission,
+    updateStoreSettingsPermission,
+} from './constants';
+import { contactMaskApolloPlugin } from './contact/contact-mask.apollo';
+import { CONTACT_MASK_RESOLVERS } from './contact/contact-mask.resolver';
 import { BdGeoController } from './geo/geo.controller';
 import { geoApiExtensions } from './geo/geo.api';
 import { BdGeoResolver } from './geo/geo.resolver';
@@ -56,14 +63,20 @@ import type { BdCorePluginOptions } from './types';
             ${geoApiExtensions}
             ${settingsAdminApiExtensions}
         `,
-        resolvers: [BdGeoResolver, BdStoreSettingsAdminResolver],
+        resolvers: [BdGeoResolver, BdStoreSettingsAdminResolver, ...CONTACT_MASK_RESOLVERS],
     },
     configuration: config => {
         config.authOptions.customPermissions = [
             ...(config.authOptions.customPermissions ?? []),
             updateStoreSettingsPermission,
+            exportDataPermission,
+            readCustomerContactPermission,
         ];
         config.customFields.Address = [...(config.customFields.Address ?? []), ...addressCustomFields];
+        config.apiOptions.apolloServerPlugins = [
+            ...(config.apiOptions.apolloServerPlugins ?? []),
+            contactMaskApolloPlugin,
+        ];
         config.settingsStoreFields = {
             ...config.settingsStoreFields,
             bdStore: [

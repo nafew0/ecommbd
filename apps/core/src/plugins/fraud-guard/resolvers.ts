@@ -11,12 +11,16 @@ import {
     Transaction,
     TransactionalConnection,
 } from '@vendure/core';
-import { updateStoreSettingsPermission } from '../bd-core';
+import { canSeeContacts, hidePhone, updateStoreSettingsPermission } from '../bd-core';
 import { type BlockInput, BlockListService } from './block-list.service';
 import { readRiskPermission } from './constants';
 import type { BdIncompleteCheckout, BlockKind } from './entities';
 import { FraudSettingsService } from './fraud-settings.service';
-import { type CheckoutProgressInput, IncompleteCheckoutService, orderNumberOf } from './incomplete-checkout.service';
+import {
+    type CheckoutProgressInput,
+    IncompleteCheckoutService,
+    orderNumberOf,
+} from './incomplete-checkout.service';
 import { OtpService } from './otp.service';
 import { RiskService } from './risk.service';
 
@@ -68,9 +72,11 @@ export class FraudAdminResolver {
     @Allow(Permission.ReadOrder)
     bdIncompleteCheckouts(
         @Ctx() ctx: RequestContext,
-        @Args() args: { status?: IncompleteStatus | null; search?: string | null; skip?: number; take?: number },
+        @Args()
+        args: { status?: IncompleteStatus | null; search?: string | null; skip?: number; take?: number },
     ) {
-        return this.incomplete.list(ctx, args);
+        // Staff who see masked numbers (phase 24) can't look one up by its digits either.
+        return this.incomplete.list(ctx, canSeeContacts(ctx) ? args : { ...args, search: null });
     }
 
     @Query()
@@ -108,14 +114,15 @@ export class FraudAdminResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: { kind?: BlockKind | null; search?: string | null; skip?: number; take?: number },
     ) {
-        return this.blockList.list(ctx, args);
+        return this.blockList.list(ctx, canSeeContacts(ctx) ? args : { ...args, search: null });
     }
 
     @Mutation()
     @Transaction()
     @Allow(Permission.UpdateCustomer)
     async blockBdContact(@Ctx() ctx: RequestContext, @Args() args: { input: BlockInput }) {
-        if (args.input.kind !== 'phone' && args.input.kind !== 'ip') return { entry: null, error: 'INVALID_PHONE' };
+        if (args.input.kind !== 'phone' && args.input.kind !== 'ip')
+            return { entry: null, error: 'INVALID_PHONE' };
         const result = await this.blockList.block(ctx, args.input);
         return 'error' in result ? { entry: null, error: result.error } : { entry: result, error: null };
     }
@@ -149,6 +156,21 @@ export class IncompleteCheckoutFieldResolver {
     orderNumber(@Ctx() ctx: RequestContext, @Parent() record: BdIncompleteCheckout) {
         return orderNumberOf(this.connection, ctx, record.orderId);
     }
+
+    /** The shopper's number, masked for staff without ReadCustomerContact (phase 24). */
+    @ResolveField()
+    phone(@Ctx() ctx: RequestContext, @Parent() record: BdIncompleteCheckout) {
+        return hidePhone(ctx, record.phone);
+    }
+}
+
+@Resolver('BdBlockEntry')
+export class BlockEntryFieldResolver {
+    /** A blocked phone number is a customer's number too. */
+    @ResolveField()
+    value(@Ctx() ctx: RequestContext, @Parent() entry: { kind: string; value: string }) {
+        return entry.kind === 'phone' ? (hidePhone(ctx, entry.value) ?? '') : entry.value;
+    }
 }
 
 @Resolver('Order')
@@ -159,7 +181,9 @@ export class OrderRiskResolver {
     @ResolveField()
     @Allow(Permission.ReadOrder)
     bdRisk(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        return ctx.userHasPermissions([readRiskPermission.Permission as Permission]) ? this.risk.stored(order) : null;
+        return ctx.userHasPermissions([readRiskPermission.Permission as Permission])
+            ? this.risk.stored(order)
+            : null;
     }
 
     @ResolveField()

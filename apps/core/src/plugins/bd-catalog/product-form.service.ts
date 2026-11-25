@@ -13,6 +13,7 @@ import { Injectable } from '@nestjs/common';
 import {
     Collection,
     ConfigService,
+    EventBus,
     FacetValue,
     type ID,
     isGraphQlErrorResult,
@@ -28,6 +29,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { IsNull } from 'typeorm';
+import { BdActivityEvent } from '../bd-core';
 import { readCostPermission } from '../bd-cost/constants';
 import { ProductSettingsService } from './product-settings.service';
 import { StockService } from './stock.service';
@@ -107,6 +109,7 @@ export class ProductFormService {
         private stock: StockService,
         private configService: ConfigService,
         private productSettings: ProductSettingsService,
+        private events: EventBus,
     ) {}
 
     /**
@@ -289,7 +292,11 @@ export class ProductFormService {
     }
 
     /** The product's facet values with its brand replaced (tags and other facets stay). */
-    private async facetValueIds(ctx: RequestContext, productId: ID | null, brandId: ID | null): Promise<ID[]> {
+    private async facetValueIds(
+        ctx: RequestContext,
+        productId: ID | null,
+        brandId: ID | null,
+    ): Promise<ID[]> {
         const current = productId
             ? await this.connection.getRepository(ctx, Product).findOne({
                   where: { id: productId },
@@ -420,7 +427,7 @@ export class ProductFormService {
     ) {
         const current = await this.connection
             .getRepository(ctx, ProductVariant)
-            .find({ where: { productId, deletedAt: IsNull() } });
+            .find({ where: { productId, deletedAt: IsNull() }, relations: { productVariantPrices: true } });
         const kept = new Set(form.variants.filter(variant => variant.id).map(variant => String(variant.id)));
         const { skuPrefix } = await this.productSettings.get(ctx);
         for (const variant of current.filter(v => !kept.has(String(v.id)))) {
@@ -459,6 +466,20 @@ export class ProductFormService {
             if (variant.id) {
                 const stockOnHand = await this.stock.onHand(ctx, variant.id);
                 await this.variants.update(ctx, [{ id: variant.id, ...common }]);
+                const was = current.find(candidate => String(candidate.id) === String(variant.id));
+                const oldPrice = was ? channelPrice(ctx, was) : null;
+                if (oldPrice !== null && oldPrice !== variant.price) {
+                    // For the activity log (phase 24); delivered once the save has committed.
+                    await this.events.publish(
+                        new BdActivityEvent(ctx, {
+                            action: 'product.price',
+                            entityType: 'ProductVariant',
+                            entityId: variant.id,
+                            before: { price: oldPrice },
+                            after: { price: variant.price, sku: common.sku },
+                        }),
+                    );
+                }
                 if (stockOnHand !== variant.stock) {
                     await this.stock.adjust(ctx, {
                         variantId: variant.id,

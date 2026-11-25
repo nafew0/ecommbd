@@ -14,6 +14,10 @@ export const ORDER_ACTION_ERROR_CODES = [
     'NOT_IN_QUEUE',
     'INVALID_TIME',
     'INVALID_OUTCOME',
+    'PICKED_BY_OTHER',
+    'PICK_LIMIT',
+    'UNPICK_OFF',
+    'NOT_PICKED',
 ] as const;
 
 export type OrderActionErrorCode = (typeof ORDER_ACTION_ERROR_CODES)[number];
@@ -23,7 +27,7 @@ export interface OrderActionErrorDetails {
     /** Who made the last status change, and when (for "Already confirmed by Karim 1 minute ago"). */
     changedBy?: string | null;
     changedAt?: Date | null;
-    /** For INSUFFICIENT_STOCK: the products short of stock. For NOT_ALLOWED: Vendure's reason. */
+    /** For INSUFFICIENT_STOCK: the products short of stock. For NOT_ALLOWED: Vendure's reason. For PICKED_BY_OTHER: who picked it. */
     details?: string[];
 }
 

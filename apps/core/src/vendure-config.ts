@@ -209,6 +209,11 @@ export const config: VendureConfig = {
             previewSecret: env.COOKIE_SECRET,
             // `npm run dev:storefront` serves the storefront on :4321; live stores share one site.
             previewStorefrontUrl: env.STOREFRONT_URL ?? (IS_DEV ? 'http://localhost:4321' : undefined),
+            // Owners must have two-factor on a live store; in development it is optional unless asked for.
+            staffTwoFactorEnforce: env.STAFF_2FA_ENFORCE ? env.STAFF_2FA_ENFORCE === 'true' : IS_LIVE,
+            secureCookies: IS_LIVE,
+            // Staff invitation links. Live stores: <STOREFRONT_URL>/admin; development: this server.
+            adminUrl: env.STOREFRONT_URL ? undefined : `http://localhost:${serverPort}/admin`,
         }),
     ],
 };

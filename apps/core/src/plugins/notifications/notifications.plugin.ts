@@ -14,7 +14,7 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import gql from 'graphql-tag';
-import { updateStoreSettingsPermission } from '../bd-core';
+import { hidePhone, updateStoreSettingsPermission } from '../bd-core';
 import { NOTIFICATIONS_PLUGIN_OPTIONS } from './constants';
 import { OrderSmsService } from './order-sms.service';
 import { BdSmsMessage } from './sms-message.entity';
@@ -178,8 +178,10 @@ class SmsAdminResolver {
 
     @Query()
     @Allow(Permission.ReadOrder)
-    bdSmsMessages(@Ctx() ctx: RequestContext, @Args() args: { orderId: ID }) {
-        return this.sms.forOrder(ctx, args.orderId);
+    async bdSmsMessages(@Ctx() ctx: RequestContext, @Args() args: { orderId: ID }) {
+        // The customer's number, masked for staff without ReadCustomerContact (phase 24).
+        const messages = await this.sms.forOrder(ctx, args.orderId);
+        return messages.map(message => ({ ...message, to: hidePhone(ctx, message.to) }));
     }
 
     @Query()
@@ -258,7 +260,7 @@ const releaseTask = new ScheduledTask({
         TestEmailService,
     ],
     controllers: [SmsWebhookController],
-    exports: [SmsService],
+    exports: [SmsService, TestEmailService],
     adminApiExtensions: { schema: adminApiExtensions, resolvers: [SmsAdminResolver] },
     configuration: config => {
         config.customFields.Customer = [...(config.customFields.Customer ?? []), ...customerFields];

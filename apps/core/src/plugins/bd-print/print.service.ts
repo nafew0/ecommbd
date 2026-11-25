@@ -21,7 +21,7 @@ import {
     UserInputError,
 } from '@vendure/core';
 import { In, IsNull, Not } from 'typeorm';
-import { StoreSettingsService } from '../bd-core';
+import { hidePhone, StoreSettingsService } from '../bd-core';
 import { shipmentInfo } from '../bd-orders/shipment-info';
 import { PRINTED_FIELD } from './custom-fields';
 import { PrintSettingsService } from './print-settings.service';
@@ -114,8 +114,13 @@ export class PrintService {
             relations: { lines: { productVariant: { translations: true, product: true } }, payments: true },
         });
         // Read straight from the settings store, like delivery does, so printing doesn't depend on the catalog.
-        const productSettings = await this.settingsStore.get<Partial<ProductSettings>>(ctx, PRODUCT_SETTINGS_KEY);
-        const units = { customUnits: Array.isArray(productSettings?.customUnits) ? productSettings.customUnits : [] };
+        const productSettings = await this.settingsStore.get<Partial<ProductSettings>>(
+            ctx,
+            PRODUCT_SETTINGS_KEY,
+        );
+        const units = {
+            customUnits: Array.isArray(productSettings?.customUnits) ? productSettings.customUnits : [],
+        };
         const byId = new Map(orders.map(order => [String(order.id), order]));
         const methodNames = await this.methodNames(ctx);
         const store = await this.storeSettings.get(ctx);
@@ -194,8 +199,9 @@ export class PrintService {
             orderNumber: order.customFields.orderNumber ?? order.code,
             placedAt: order.orderPlacedAt ?? null,
             customerName: address.fullName ?? '',
-            phone: address.phoneNumber ?? null,
-            alternatePhone: fields.alternatePhone ?? null,
+            // Masked for staff without ReadCustomerContact (packers), on every document (phase 24).
+            phone: hidePhone(ctx, address.phoneNumber),
+            alternatePhone: hidePhone(ctx, fields.alternatePhone),
             streetLine1: address.streetLine1 ?? '',
             area: fields.area ?? null,
             districtId: fields.districtId ?? null,

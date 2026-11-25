@@ -13,6 +13,9 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
         claimedByName?: string | null;
         claimedUntil?: Date | null;
         possibleDuplicateOf?: string | null;
+        pickedByUserId?: string | null;
+        pickedByName?: string | null;
+        pickedAt?: Date | null;
     }
     interface CustomOrderLineFields {
         returnedQuantity?: number;

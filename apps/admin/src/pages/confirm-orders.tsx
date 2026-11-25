@@ -146,12 +146,22 @@ export function ConfirmOrdersPage() {
                 title={m.queue.title}
                 description={m.queue.description}
                 actions={
-                    selected.size > 0 && canConfirm ? (
-                        <Button onClick={() => void confirmSelected()} loading={confirmingMany}>
-                            <CheckCircle2 className="size-4" aria-hidden />
-                            {m.queue.confirmSelected(selected.size)}
-                        </Button>
-                    ) : undefined
+                    <>
+                        {canConfirm && (
+                            <Link
+                                to="/orders/tasks"
+                                className="inline-flex min-h-11 items-center rounded-md border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-10"
+                            >
+                                {m.staff.tasks.fromQueue}
+                            </Link>
+                        )}
+                        {selected.size > 0 && canConfirm && (
+                            <Button onClick={() => void confirmSelected()} loading={confirmingMany}>
+                                <CheckCircle2 className="size-4" aria-hidden />
+                                {m.queue.confirmSelected(selected.size)}
+                            </Button>
+                        )}
+                    </>
                 }
             />
             <div className="mb-3 flex gap-1 border-b border-line" role="tablist">
@@ -355,6 +365,13 @@ function QueueCard(props: {
                 <div className="flex flex-wrap gap-1">
                     {claim && !claim.mine && (
                         <Badge tone="sky">{m.orders.claim.other(claim.name ?? '')}</Badge>
+                    )}
+                    {order.bd.pick && (
+                        <Badge tone={order.bd.pick.mine ? 'teal' : 'sky'}>
+                            {order.bd.pick.mine
+                                ? m.staff.tasks.pickedByYou
+                                : m.staff.tasks.pickedBy(order.bd.pick.name ?? '')}
+                        </Badge>
                     )}
                     {props.snoozed && order.bd.queueAt && (
                         <Badge tone="violet">{m.queue.callAt(format.dateTime(order.bd.queueAt))}</Badge>

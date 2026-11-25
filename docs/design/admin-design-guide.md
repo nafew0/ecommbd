@@ -116,7 +116,7 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 - 56 px tall, `bg-bar`, white text, sticky.
 - **Left:** the store's name in the admin's language, truncated ("Store admin" until a name is set). On phones, the menu button comes first.
 - **Middle:** a search button that looks like an input ("Search… Ctrl K"). On phones it is an icon. See 3.4.
-- **Right:** "View store" (when the server knows the storefront's address, `STOREFRONT_URL`), the language switch, the bell (below), then an avatar button with the person's initial. Its menu has "Take the tour" and "Sign out".
+- **Right:** "View store" (when the server knows the storefront's address, `STOREFRONT_URL`), the language switch, the bell (below), then an avatar button with the person's initial. Its menu has "Take the tour", "My security" (two-factor sign-in and sessions, phase 24) and "Sign out".
 - **The bell** lists the work that is waiting, each line going to the screen where it is done: orders to confirm, payments to check, confirmed orders to pack, addresses the courier can't place, unfinished checkouts, products low on stock. A dot shows when a count has grown since the list was last opened on this device. It is a to-do list, not a message feed: nothing is stored on the server, and it refreshes once a minute with the rest of the shell (`layout/use-shell.ts`).
 - The notifications bell is **not** in 63a (it needs server work: phase 63c). Don't show a bell that does nothing.
 
@@ -134,7 +134,7 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 | Top-level | Always shown | Under "More" |
 |---|---|---|
 | Home | (one link) | |
-| Orders | All orders · Confirm orders · Incomplete orders · Verify payments | Payment reviews · Orders by campaign · Unmapped addresses · WooCommerce orders |
+| Orders | All orders · Confirm orders · My tasks · Incomplete orders · Verify payments | Payment reviews · Orders by campaign · Unmapped addresses · WooCommerce orders · Staff report |
 | Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 26 ships) |
 | Customers | Customer list · Block list | |
 | Sales pages | (one link) | |
@@ -153,7 +153,7 @@ These two have many screens. Each becomes its own **area**: the sidebar is repla
 
 | Heading | Screens (label → existing route) |
 |---|---|
-| Store | Store details → `/settings/store` · Staff → `/settings/staff` (phase 24) |
+| Store | Store details → `/settings/store` · Staff → `/settings/staff` · Activity log → `/settings/activity` (both phase 24) |
 | Orders | Order settings → `/settings/orders` · Fake-order protection → `/settings/fraud` · Invoices and stickers → `/settings/invoice` |
 | Delivery | Delivery charges → `/settings/delivery` · Couriers → `/settings/couriers` |
 | Payments | Payment methods → `/settings/payments` · Online payments → `/settings/online-payments` |
@@ -253,6 +253,8 @@ All live in `apps/admin/src/components/ui/` (form parts in `components/form/`). 
 | `StatTile` | A number with a label, optionally a link. | `label`, `value`, `to?`, `tone?` |
 | `KeyValue` | A two-column list of label and value for read-only details. | `rows: {label, value}[]` |
 | `CopyButton` | Copies a value (phone, address, order number) and shows "Copied". | `value`, `label` |
+| `QrCode` | A QR code as an inline SVG, black on white (the two-factor setup). | `value`, `label`, `size?` |
+| `NoAccess` | What a screen shows when the role can't open it. The shell puts it there by itself (`permissionFor` in `layout/menu.ts`). | |
 | `AppLayout`, `Sidebar`, `CommandSearch`, `Tour` | The shell parts from section 3, in `layout/`. | |
 
 Build notes:
@@ -426,6 +428,12 @@ A starting point for each existing screen. **Before changing a screen, read it, 
 | `sms-settings` | C | balance and usage, on/off per message | quiet hours, limits → collapsed; message text editors open per message |
 | `print-settings` | C | invoice options most used, sticker size | language and fine layout → collapsed |
 | `woo-migration` | own | the step list as today | — |
+| `staff` | A with `Tabs` (Staff, Roles) | name, role, status, two-factor, last sign-in. Main button "Invite staff". Roles: each role with what it may do | change role, sign out everywhere, unlock, reset two-factor, deactivate under each person's More; "two-factor for all staff" collapsed; transfer ownership in the header menu |
+| `activity-log` | A | when, who, what, about, from. Staff and kind filters | date range behind Filters; before and after in a native "details" row; export and "check the log is intact" in the header menu |
+| `my-tasks` | A with `Tabs` (Picked by me, New orders) | order, customer and phone, total, Pick or Put back. Main button "Pick N" when rows are ticked | — |
+| `staff-report` | A | staff member, confirmed, cancelled, calls, holding now. The date range | — |
+| `my-security` | C | two-factor on or off with its setup, the devices signed in | new recovery codes and turn off under More |
+| `login`, `join`, `two-factor-required` | own | one small card in the middle of the page, outside the shell | — |
 | `ui-kit` | — | every component in section 4, in every state | — |
 
 ---

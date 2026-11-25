@@ -80,6 +80,26 @@ The central SMS gateway with credits and a second provider to fall back on (46).
 | Depends on | 02, 04, 23 (SMS and email for invites and alerts) |
 | Size | L |
 
+**Built 2026-11-25 (status: Review).** Three new plugins (`bd-staff-auth`, `bd-staff`, `bd-activity-log`), call queues and the staff report in `bd-orders`, and the screens in the merchant admin. The decisions are in [decisions.md](../decisions.md) (the 2026-11-25 "Phase 24" rows) and the role table in [decisions/staff-permissions.md](../decisions/staff-permissions.md).
+
+- **Built on the server:** the five roles made assignable, with the new permissions `ManageStaff`, `ExportData`, `ReadCustomerContact`, `ReadActivityLog`, `ReadStaffReport` and `ManageTracking`; custom roles from a fixed list; invitations by email or mobile (single-use, 48 hours); deactivate and reactivate; the last-owner rule; ownership transfer with re-authentication and a 24-hour window; TOTP two-factor with recovery codes and "remember this device"; the session list with 12-hour idle and 7-day limits; limits on wrong tries with a lock; SMS to the owner for a new device and a lock; customer phones and emails masked for roles without `ReadCustomerContact`; the append-only activity log with a hash chain, filters, CSV export and one-year retention; call queues (pick, unpick, pick limit) and the staff report. Tested in `bd-staff-auth`, `bd-staff`, `bd-activity-log`, `call-queue` and `staff-permissions` (the role table, cell by cell) e2e specs.
+- **Built in the merchant admin:** the code step on the sign-in page; the forced setup screen; **My security** (`/admin/account/security`: two-factor with a QR code, recovery codes, sessions); **Settings → Staff** (`/admin/settings/staff`: staff, invitations, roles, "two-factor for all", ownership transfer); the join page (`/admin/invite/<token>`); **Settings → Activity log** (`/admin/settings/activity`); **Orders → My tasks** (`/admin/orders/tasks`) and **Staff report** (`/admin/orders/staff-report`); pick limit and unpick in Settings → Orders; a plain "your role can't open this" on any screen a role may not use. Browser spec: `tests/browser/staff.spec.ts`.
+- **The activity log is in our admin, not Vendure's Dashboard** as the build list says: merchants never open the Dashboard.
+
+**Not built, or built differently (for the owner to decide):**
+
+- **Location is the IP address only.** There is no geo lookup, so the session list shows no city.
+- **The lock notification is an SMS to the owner only.** The locked staff member is told on the sign-in page, not by SMS or email.
+- **The ownership-transfer SMS is a notice, not a code to type.** The protection is the password (and code) and the 24-hour window.
+- **No staff delete:** deactivate only.
+- **No password reset for staff invited by mobile number** (they have no email). The owner deactivates and invites again.
+- **What the activity log leaves out:** a settings change lists the names of the fields that changed, not the values; a product edit records the product's name only; a shopper's own checkout steps, bulk imports and anything done in Vendure's Dashboard are not recorded.
+- **Names and street addresses are not masked for packers** (they are on the slip); phones and emails are.
+- **The Packer still holds `UpdateOrder` and `BookCourier`**, and **the Manager can't change store settings**: both are earlier phases' decisions that differ from this phase's role list.
+- **A lost two-factor device** is recovered by hand: the owner resets a staff member's two-factor; an owner without recovery codes needs support.
+- **Two-factor enforcement needs `SECRETS_KEYRING`** and is off in development (`STAFF_2FA_ENFORCE`).
+- **In the admin:** the recovery codes can be copied and printed but not downloaded as a file; the activity log's staff filter lists everyone only for whoever manages staff (a manager sees the people in the entries loaded so far); a custom role's summary is a count of its permissions; "Print" was checked on screen only, not on paper.
+
 **Goal.** Owners give each staff member exactly the access they need. Every account is protected by a second factor, and every action is recorded.
 
 ### Build

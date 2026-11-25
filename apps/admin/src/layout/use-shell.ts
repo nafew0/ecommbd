@@ -24,6 +24,15 @@ interface ShellData {
     unmapped?: Array<{ districtId: string }>;
     low?: Array<{ variantId: string }>;
     sms?: { low: boolean };
+    transfer: OwnershipOffer | null;
+}
+
+/** An ownership transfer this person is part of (phase 24): the new owner is asked to accept. */
+export interface OwnershipOffer {
+    id: string;
+    status: string;
+    from: { name: string };
+    canAccept: boolean;
 }
 
 /**
@@ -41,6 +50,7 @@ export function useShell() {
         can('ReadOrder') && can('BookCourier') && 'unmapped: bdUnmappedAddresses { districtId }',
         (can('ReadProduct') || can('ReadCatalog')) && 'low: bdStock(lowOnly: true, take: 200) { variantId }',
         can('ReadSettings') && 'sms: bdSmsProvider { low }',
+        'transfer: bdOwnershipTransfer { id status from { name } canAccept }',
     ].filter(Boolean);
     const query = useQuery({
         queryKey: ['shell', parts.length],
@@ -57,5 +67,5 @@ export function useShell() {
         lowStock: data?.low?.length,
         smsBalanceLow: data?.sms ? Number(data.sms.low) : undefined,
     };
-    return { shell: data?.shell, attention };
+    return { shell: data?.shell, attention, transfer: data?.transfer ?? null, refetch: query.refetch };
 }

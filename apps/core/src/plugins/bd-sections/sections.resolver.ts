@@ -2,6 +2,7 @@ import { SYSTEM_LAYOUTS } from '@ecommbd/sections';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { Allow, Ctx, type ID, Permission, RequestContext, Transaction } from '@vendure/core';
 import { manageContentPermission } from '../bd-content/constants';
+import { hidePhone } from '../bd-core';
 import { editStorefrontPermission } from './constants';
 import { type EditableLayoutType, LayoutService } from './layout.service';
 import { type ContactMessageInput, ContactMessageService } from './message.service';
@@ -68,11 +69,13 @@ export class SectionsAdminResolver {
     // Messages hold shoppers' names and numbers: the customer permissions guard them.
     @Query()
     @Allow(Permission.ReadCustomer)
-    bdContactMessages(
+    async bdContactMessages(
         @Ctx() ctx: RequestContext,
         @Args() args: { skip?: number | null; take?: number | null; handled?: boolean | null },
     ) {
-        return this.messages.list(ctx, args);
+        // The shopper's number is masked for staff without ReadCustomerContact (phase 24).
+        const list = await this.messages.list(ctx, args);
+        return { ...list, items: list.items.map(item => ({ ...item, phone: hidePhone(ctx, item.phone) })) };
     }
 
     @Query()

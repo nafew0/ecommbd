@@ -157,6 +157,9 @@ Buying one only to study its features and screens is fine. Don't copy its code.
 | `bd-orders` | Order states New → Confirmed → Packed → Shipped → Delivered / Returned / Cancelled, order numbers, confirmation queue, manual orders |
 | `bd-cost` | Cost per variation, a snapshot of that cost on each order line, and profit on the order. Only roles with ReadCost can see it |
 | `bd-purchases` | Suppliers, purchases, purchase returns and supplier payments. Receiving stock uses the catalog adjustment (reason `purchase`) and updates the variation's cost |
+| `bd-staff-auth` | Staff sign-in: our `native` strategy with TOTP two-factor and recovery codes, "remember this device", the session list with idle and absolute limits, limits on wrong tries with a lock, and SMS alerts to the owner (phase 24) |
+| `bd-staff` | Staff management: invitations by email or mobile, role changes, deactivation, custom roles from a fixed list, the last-owner rule and ownership transfer. Vendure's own administrator and role calls are closed to everyone but support (phase 24) |
+| `bd-activity-log` | The append-only activity log with a hash chain: who, what, before and after, when, from where. Other plugins record by publishing `BdActivityEvent` (phase 24) |
 | `bd-accounts` | Cash, bank, wallet and courier-balance accounts, expenses, the ledger, and a profit and loss report for a Dhaka date range. Only the owner has ManageAccounts |
 | `bd-print` | Print data, printed marks and print settings for invoices, packing slips, receipts and courier stickers; the print views are pages of the merchant admin, printed by the browser |
 | `bd-content` | Storefront pages and header/footer menus, slug history (old URLs redirect, deleted products answer 410), SEO fields on products and categories, sanitized descriptions |
@@ -352,7 +355,7 @@ npm workspaces, Vendure's own tooling default. Add Turborepo once there are seve
 ```
 apps/
   core/          Vendure project from @vendure/create (one build, run per store)
-    src/plugins/ our Vendure plugins (bd-checkout, bd-orders, bd-cost, bd-purchases, bd-accounts, bd-sections, payments-*, couriers, meta-capi, images, woo-import, cache-purge, central-client)
+    src/plugins/ our Vendure plugins (bd-staff-auth, bd-staff, bd-activity-log, bd-checkout, bd-orders, bd-cost, bd-purchases, bd-accounts, bd-sections, payments-*, couriers, meta-capi, images, woo-import, cache-purge, central-client)
   admin/         merchant admin: React + Vite, Bangla and English, served by the core at /admin
   storefront/    Astro SSR + Preact islands, themes and sections
   central/       central system: API + admin

@@ -16,7 +16,13 @@ import type { PurchaseTrigger } from '@ecommbd/shared';
 import { BdCheckoutPlugin } from '../bd-checkout';
 import { BdOrderConfirmedEvent } from '../bd-orders';
 import { metaAdminApiExtensions, metaShopApiExtensions } from './api';
-import { EVENTS_ROUTE, loggerCtx, META_OPTIONS, SEND_TASK_TIMEOUT_MS } from './constants';
+import {
+    EVENTS_ROUTE,
+    loggerCtx,
+    manageTrackingPermission,
+    META_OPTIONS,
+    SEND_TASK_TIMEOUT_MS,
+} from './constants';
 import { BdMetaEvent } from './entities';
 import { MetaEventsController, metaEventsBodyParser } from './events.controller';
 import { MetaService } from './meta.service';
@@ -93,6 +99,10 @@ const retentionTask = new ScheduledTask({
         config.apiOptions.middleware = [
             ...(config.apiOptions.middleware ?? []),
             { route: `/${EVENTS_ROUTE}`, handler: metaEventsBodyParser, beforeListen: true },
+        ];
+        config.authOptions.customPermissions = [
+            ...(config.authOptions.customPermissions ?? []),
+            manageTrackingPermission,
         ];
         config.settingsStoreFields = {
             ...config.settingsStoreFields,

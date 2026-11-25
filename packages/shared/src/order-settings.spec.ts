@@ -32,6 +32,32 @@ describe('order settings', () => {
     });
 });
 
+describe('call queue settings (phase 24)', () => {
+    it('defaults to 20 orders per person, with putting back allowed', () => {
+        expect(defaultOrderSettings().callQueue).toEqual({ pickLimit: 20, allowUnpick: true });
+    });
+
+    it('fills them in for settings saved before they existed', () => {
+        const { callQueue: _added, ...older } = defaultOrderSettings();
+        const parsed = parseOrderSettings(older);
+        expect(parsed.ok && parsed.settings.callQueue).toEqual({ pickLimit: 20, allowUnpick: true });
+    });
+
+    it('keeps the limit between 1 and 100', () => {
+        const settings = defaultOrderSettings();
+        const withLimit = (pickLimit: number) =>
+            parseOrderSettings({ ...settings, callQueue: { pickLimit, allowUnpick: false } });
+        expect(withLimit(1).ok).toBe(true);
+        expect(withLimit(100).ok).toBe(true);
+        for (const bad of [0, 101, 2.5]) {
+            expect(withLimit(bad)).toEqual({
+                ok: false,
+                errors: [{ path: 'callQueue.pickLimit', code: 'invalid' }],
+            });
+        }
+    });
+});
+
 describe('order numbers', () => {
     it('formats with or without a prefix', () => {
         expect(formatOrderNumber('', 1001)).toBe('1001');

@@ -73,7 +73,8 @@ export function MetaTrackingPage() {
     const { can } = useAuth();
     const toast = useToast();
     const queryClient = useQueryClient();
-    const canEdit = can('UpdateStoreSettings');
+    // Marketing staff change tracking without the rest of the store settings (phase 24).
+    const canEdit = can('UpdateStoreSettings') || can('ManageTracking');
     const query = useQuery({
         queryKey: ['metaSetup'],
         queryFn: () => adminApi<{ bdMetaSetup: Setup }>(SETUP).then(r => r.bdMetaSetup),

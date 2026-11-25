@@ -2,6 +2,7 @@ import { cleanText, STOCK_REASONS, type StockReason } from '@ecommbd/shared';
 import { Injectable } from '@nestjs/common';
 import {
     ConfigService,
+    EventBus,
     type ID,
     ProductVariant,
     RequestContext,
@@ -11,6 +12,7 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
+import { BdActivityEvent } from '../bd-core';
 import { assetUrl } from './asset-url';
 import { channelPrice } from './product-form.service';
 import { BdStockAdjustment } from './stock-adjustment.entity';
@@ -27,6 +29,7 @@ export class StockService {
         private locations: StockLocationService,
         private movements: StockMovementService,
         private config: ConfigService,
+        private events: EventBus,
     ) {}
 
     /**
@@ -74,6 +77,16 @@ export class StockService {
             await this.movements.adjustProductVariantStock(txCtx, input.variantId, [
                 { stockLocationId: location.id, stockOnHand: after },
             ]);
+            // For the activity log (phase 24); delivered once this has committed.
+            await this.events.publish(
+                new BdActivityEvent(txCtx, {
+                    action: 'product.stock',
+                    entityType: 'ProductVariant',
+                    entityId: input.variantId,
+                    before: { stockOnHand: onHand },
+                    after: { stockOnHand: after, reason: input.reason, sku: variant.sku },
+                }),
+            );
             return this.connection.getRepository(txCtx, BdStockAdjustment).save(
                 new BdStockAdjustment({
                     productVariantId: input.variantId,

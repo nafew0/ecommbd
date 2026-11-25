@@ -1,6 +1,7 @@
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
 import type { Messages } from './en';
 import { migrationBn } from './migration';
+import { staffBn } from './staff';
 
 /** Bangla strings. Terms follow docs/glossary.md; to be reviewed by merchants in phase 45. */
 const n = (value: number) => asciiToBanglaDigits(String(value));
@@ -9,6 +10,7 @@ const n2 = (value: string) => asciiToBanglaDigits(value);
 
 export const bn: Messages = {
     migration: migrationBn,
+    staff: staffBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',
@@ -135,6 +137,9 @@ export const bn: Messages = {
         accountSettings: 'অ্যাকাউন্ট',
         secMoney: 'টাকা',
         search: 'সার্চ',
+        myTasks: 'আমার কাজ',
+        staffReport: 'স্টাফ রিপোর্ট',
+        activityLog: 'কার্যক্রমের লগ',
     },
     attention: {
         title: 'বাকি কাজ',

@@ -2,6 +2,7 @@ import { META_GRAPH_VERSION } from '@ecommbd/shared';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { ActiveOrderService, Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
 import { updateStoreSettingsPermission } from '../bd-core';
+import { manageTrackingPermission } from './constants';
 import { MetaService } from './meta.service';
 import { MetaSettingsService } from './meta-settings.service';
 
@@ -63,20 +64,20 @@ export class MetaAdminResolver {
     }
 
     @Mutation()
-    @Allow(updateStoreSettingsPermission.Permission)
+    @Allow(updateStoreSettingsPermission.Permission, manageTrackingPermission.Permission)
     async updateBdMetaSettings(@Ctx() ctx: RequestContext, @Args() args: { input: unknown }) {
         const saved = await this.settings.update(ctx, args.input);
         return { settings: saved.value, errors: saved.errors };
     }
 
     @Mutation()
-    @Allow(updateStoreSettingsPermission.Permission)
+    @Allow(updateStoreSettingsPermission.Permission, manageTrackingPermission.Permission)
     saveBdMetaToken(@Ctx() ctx: RequestContext, @Args() args: { pixelId: string; token: string }) {
         return this.settings.saveToken(ctx, args.pixelId, args.token);
     }
 
     @Mutation()
-    @Allow(updateStoreSettingsPermission.Permission)
+    @Allow(updateStoreSettingsPermission.Permission, manageTrackingPermission.Permission)
     sendBdMetaTestEvent(@Ctx() ctx: RequestContext, @Args() args: { pixelId: string }) {
         return this.meta.sendTest(ctx, args.pixelId);
     }

@@ -5,6 +5,15 @@ import { useMemo } from 'react';
 import { useI18n } from './i18n';
 
 /**
+ * A phone number as staff read it (01712-345678). Roles without ReadCustomerContact get it masked
+ * by the server (`01******678`, phase 24): that is shown as it came, stars and all.
+ */
+export function displayPhone(phone: string | null | undefined): string {
+    if (!phone) return '';
+    return phone.includes('*') ? phone : formatBdPhone(phone);
+}
+
+/**
  * Money, dates and numbers in the admin's language: Bangla digits in the Bangla admin, dates in
  * Dhaka time. Phone numbers keep Latin digits everywhere, because staff dial and copy them.
  */
@@ -18,7 +27,7 @@ export function useFormat() {
                 iso ? formatDhaka(new Date(iso), { banglaDigits }) : '',
             dateTime: (iso: string | null | undefined) =>
                 iso ? formatDhaka(new Date(iso), { banglaDigits, withTime: true }) : '',
-            phone: (e164: string | null | undefined) => (e164 ? formatBdPhone(e164) : ''),
+            phone: displayPhone,
         };
     }, [language]);
 }

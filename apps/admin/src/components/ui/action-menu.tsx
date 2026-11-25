@@ -47,13 +47,22 @@ export function ActionMenu({
     const button = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
-    const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
+    const [position, setPosition] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
     const name = label ?? messages.common.more;
 
     useLayoutEffect(() => {
         if (!open || !button.current) return;
         const rect = button.current.getBoundingClientRect();
-        setPosition({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+        const right = Math.max(8, window.innerWidth - rect.right);
+        // Near the bottom of the screen (the last rows of a list) the list opens upwards, so it is
+        // never cut off: scrolling to reach it would close it. Rows are 40 px, plus the padding.
+        const height = items.length * 40 + 10;
+        const below = window.innerHeight - rect.bottom - 14;
+        setPosition(
+            height > below && rect.top - 14 > below
+                ? { bottom: window.innerHeight - rect.top + 6, right }
+                : { top: rect.bottom + 6, right },
+        );
     }, [open]);
 
     useEffect(() => {
@@ -63,7 +72,11 @@ export function ActionMenu({
             const target = event.target as Node;
             if (!menu.current?.contains(target) && !button.current?.contains(target)) close();
         };
+        // A click on a button at the edge of the screen scrolls it into view first; that scroll is
+        // reported just after the list opens, and must not close it.
+        const opened = performance.now();
         const onScroll = (event: Event) => {
+            if (performance.now() - opened < 250) return;
             if (!menu.current?.contains(event.target as Node)) close();
         };
         document.addEventListener('pointerdown', onPointer);
@@ -129,7 +142,12 @@ export function ActionMenu({
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -4, scale: 0.98 }}
                             transition={{ duration: 0.12 }}
-                            style={{ top: position.top, right: position.right, transformOrigin: 'top right' }}
+                            style={{
+                                top: position.top,
+                                bottom: position.bottom,
+                                right: position.right,
+                                transformOrigin: position.bottom === undefined ? 'top right' : 'bottom right',
+                            }}
                             className="fixed z-50 max-h-[70dvh] min-w-48 max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
                             onKeyDown={event => {
                                 if (event.key === 'Escape') {

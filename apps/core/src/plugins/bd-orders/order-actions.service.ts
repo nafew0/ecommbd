@@ -14,6 +14,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import {
     AdministratorService,
+    EventBus,
     HistoryService,
     type ID,
     isGraphQlErrorResult,
@@ -22,12 +23,14 @@ import {
     Order,
     OrderHistoryEntry,
     OrderService,
+    type Permission,
     ProductVariantService,
     RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
 import { In, IsNull, LessThanOrEqual, MoreThanOrEqual, Not } from 'typeorm';
-import { CALL_ATTEMPT_HISTORY_TYPE, CLAIM_MINUTES, loggerCtx } from './constants';
+import { BdActivityEvent } from '../bd-core';
+import { CALL_ATTEMPT_HISTORY_TYPE, CLAIM_MINUTES, loggerCtx, readStaffReportPermission } from './constants';
 import { BdOrderActionError, type OrderActionErrorCode } from './errors';
 import { OrderSettingsService } from './order-settings.service';
 
@@ -78,6 +81,7 @@ export class OrderActionsService {
         private administrators: AdministratorService,
         private productVariantService: ProductVariantService,
         private settings: OrderSettingsService,
+        private events: EventBus,
     ) {}
 
     confirm(
@@ -85,6 +89,7 @@ export class OrderActionsService {
         input: OrderActionInput & { ignoreStockWarning?: boolean | null },
     ): ActionResult {
         return this.act(ctx, input, 'confirm', async (txCtx, order) => {
+            this.refuseIfPickedByOther(ctx, order);
             if (!input.ignoreStockWarning) {
                 const short = await this.stockShortages(txCtx, order);
                 if (short.length) {
@@ -239,6 +244,7 @@ export class OrderActionsService {
             if (bdStatusOf(order.state) !== 'new' || !order.customFields.confirmQueueAt) {
                 throw refuse('NOT_IN_QUEUE');
             }
+            this.refuseIfPickedByOther(ctx, order);
             await this.updateFields(txCtx, order.id, {
                 confirmQueueAt: callBackAt ?? now,
                 callAttempts: (order.customFields.callAttempts ?? 0) + (outcome === 'noAnswer' ? 1 : 0),
@@ -287,6 +293,112 @@ export class OrderActionsService {
             }
             return this.reload(txCtx, order.id);
         });
+    }
+
+    /**
+     * Call queues (phase 24): takes a new order to call. It stays with this staff member until it
+     * is confirmed or cancelled (or put back), and others no longer see it in their list. One staff
+     * member holds at most `callQueue.pickLimit` orders (an order setting).
+     */
+    pick(ctx: RequestContext, orderId: ID): ActionResult {
+        return this.act(ctx, { orderId }, null, async (txCtx, order) => {
+            const fields = order.customFields;
+            const userId = String(ctx.activeUserId);
+            if (!ctx.activeUserId || bdStatusOf(order.state) !== 'new' || !fields.confirmQueueAt) {
+                throw refuse('NOT_IN_QUEUE');
+            }
+            if (fields.pickedByUserId === userId) return order;
+            if (fields.pickedByUserId) throw refuse('PICKED_BY_OTHER', [fields.pickedByName ?? '']);
+            // One pick at a time per staff member, so two at once can't both slip under the limit.
+            await this.connection
+                .getRepository(txCtx, Order)
+                .query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bd-pick:${userId}`]);
+            const { callQueue } = await this.settings.get(txCtx);
+            if ((await this.pickedCount(txCtx, userId)) >= callQueue.pickLimit) throw refuse('PICK_LIMIT');
+            const administrator = await this.administrators.findOneByUserId(txCtx, ctx.activeUserId);
+            await this.updateFields(txCtx, order.id, {
+                pickedByUserId: userId,
+                pickedByName: administrator
+                    ? `${administrator.firstName} ${administrator.lastName}`.trim()
+                    : null,
+                pickedAt: new Date(),
+            });
+            await this.events.publish(
+                new BdActivityEvent(txCtx, {
+                    action: 'order.picked',
+                    entityType: 'Order',
+                    entityId: order.id,
+                    after: { orderNumber: order.customFields.orderNumber ?? order.code },
+                }),
+            );
+            return this.reload(txCtx, order.id);
+        });
+    }
+
+    /** Each order on its own: one that someone else just picked doesn't stop the rest. */
+    async pickMany(ctx: RequestContext, orderIds: ID[]): Promise<Array<Order | BdOrderActionError>> {
+        const results: Array<Order | BdOrderActionError> = [];
+        for (const orderId of orderIds.slice(0, 100)) {
+            results.push(await this.pick(ctx, orderId));
+        }
+        return results;
+    }
+
+    /**
+     * Puts a picked order back for anyone to pick. One's own, when the store allows it
+     * (`callQueue.allowUnpick`); a manager (ReadStaffReport) may always, and anyone's.
+     */
+    unpick(ctx: RequestContext, orderId: ID): ActionResult {
+        return this.act(ctx, { orderId }, null, async (txCtx, order) => {
+            const fields = order.customFields;
+            if (!fields.pickedByUserId) throw refuse('NOT_PICKED');
+            const manager = this.isQueueManager(ctx);
+            if (fields.pickedByUserId !== String(ctx.activeUserId)) {
+                if (!manager) throw refuse('PICKED_BY_OTHER', [fields.pickedByName ?? '']);
+            } else if (!manager && !(await this.settings.get(txCtx)).callQueue.allowUnpick) {
+                throw refuse('UNPICK_OFF');
+            }
+            await this.updateFields(txCtx, order.id, {
+                pickedByUserId: null,
+                pickedByName: null,
+                pickedAt: null,
+            });
+            await this.events.publish(
+                new BdActivityEvent(txCtx, {
+                    action: 'order.unpicked',
+                    entityType: 'Order',
+                    entityId: order.id,
+                    before: { pickedBy: fields.pickedByName ?? '' },
+                    after: { orderNumber: order.customFields.orderNumber ?? order.code },
+                }),
+            );
+            return this.reload(txCtx, order.id);
+        });
+    }
+
+    /** New orders this staff member holds. */
+    pickedCount(ctx: RequestContext, userId: string): Promise<number> {
+        return this.connection.getRepository(ctx, Order).count({
+            where: { state: In(vendureStatesOf('new')), customFields: { pickedByUserId: userId } },
+        });
+    }
+
+    /** Managers and owners see, confirm and release everyone's picked orders. */
+    isQueueManager(ctx: RequestContext): boolean {
+        return ctx.userHasPermissions([readStaffReportPermission.Permission as Permission]);
+    }
+
+    /** An order someone picked is theirs to call: other staff (not managers) are refused. */
+    private refuseIfPickedByOther(ctx: RequestContext, order: Order) {
+        const pickedBy = order.customFields.pickedByUserId;
+        if (
+            pickedBy &&
+            ctx.activeUserId &&
+            pickedBy !== String(ctx.activeUserId) &&
+            !this.isQueueManager(ctx)
+        ) {
+            throw refuse('PICKED_BY_OTHER', [order.customFields.pickedByName ?? '']);
+        }
     }
 
     /** Lets go of one's own claim (closing the order, or after a call). */

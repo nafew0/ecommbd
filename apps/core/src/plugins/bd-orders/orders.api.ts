@@ -14,6 +14,40 @@ export const ordersAdminApiExtensions = gql`
         mine: Boolean!
     }
 
+    type BdOrderPick {
+        name: String
+        at: DateTime
+        "Picked by the person asking"
+        mine: Boolean!
+    }
+
+    "A call staff member's work: the new orders they picked, and those nobody has picked yet"
+    type BdMyTasks {
+        "Picked by me, oldest first (at most 100)"
+        picked: OrderList!
+        "New orders to call that nobody has picked, oldest first; skip and take apply here"
+        unpicked: OrderList!
+        "How many I may hold at a time (the order setting callQueue.pickLimit)"
+        pickLimit: Int!
+        "I may put a picked order back (callQueue.allowUnpick, or I am a manager)"
+        canUnpick: Boolean!
+    }
+
+    type BdStaffReportRow {
+        administratorId: ID!
+        name: String!
+        "Orders confirmed in the period"
+        confirmed: Int!
+        "Orders cancelled in the period"
+        cancelled: Int!
+        "Calls recorded in the period (no answer, call later)"
+        callAttempts: Int!
+        "New orders they picked and still hold, now"
+        pending: Int!
+        "No longer on the staff"
+        removed: Boolean!
+    }
+
     type BdOrderInfo {
         "new, confirmed, packed, shipped, partiallyDelivered, delivered, returned or cancelled; null for carts and drafts"
         status: String
@@ -32,6 +66,8 @@ export const ordersAdminApiExtensions = gql`
         queueAt: DateTime
         "Someone is calling the customer (claims last 5 minutes)"
         claim: BdOrderClaim
+        "The staff member who picked this new order to call (call queues)"
+        pick: BdOrderPick
         "Order number of an earlier order from this customer with the same items, within 30 minutes"
         possibleDuplicateOf: String
         "The store's auto-cancel rule says this order looks unreachable"
@@ -181,7 +217,7 @@ export const ordersAdminApiExtensions = gql`
             campaign: String
             salesPageId: ID
         ): [BdOrderStatusCount!]!
-        "New orders to call, oldest first; snoozed: only those set to call later"
+        "New orders to call, oldest first; snoozed: only those set to call later. Orders other staff picked are left out, except for managers (ReadStaffReport)"
         bdConfirmationQueue(snoozed: Boolean, skip: Int, take: Int): OrderList!
         "Home widgets for a Dhaka day (YYYY-MM-DD, default today)"
         bdOrderStats(date: String): BdOrderStats!
@@ -191,6 +227,10 @@ export const ordersAdminApiExtensions = gql`
         bdDashboard(dateFrom: String!, dateTo: String!): BdDashboard!
         "The orders placed just after and just before this one, for the order page's arrows"
         bdOrderNeighbours(orderId: ID!): BdOrderNeighbours!
+        "Needs ConfirmOrder. My picked orders and the new orders nobody picked"
+        bdMyTasks(skip: Int, take: Int): BdMyTasks!
+        "Needs ReadStaffReport (owner, manager). Dhaka days, YYYY-MM-DD, both inclusive, at most 366"
+        bdStaffReport(dateFrom: String!, dateTo: String!): [BdStaffReportRow!]!
     }
 
     extend type Mutation {
@@ -207,6 +247,10 @@ export const ordersAdminApiExtensions = gql`
         "Opening a New order claims it for 5 minutes"
         claimBdOrder(orderId: ID!): BdOrderActionResult!
         releaseBdOrderClaim(orderId: ID!): Boolean!
+        "Needs ConfirmOrder. Takes new orders to call, each on its own: PICKED_BY_OTHER, PICK_LIMIT or NOT_IN_QUEUE"
+        pickBdOrders(orderIds: [ID!]!): [BdOrderActionResult!]!
+        "Needs ConfirmOrder. Puts a picked order back: UNPICK_OFF, NOT_PICKED or PICKED_BY_OTHER (managers may release anyone's)"
+        unpickBdOrder(orderId: ID!): BdOrderActionResult!
         "Needs the UpdateStoreSettings permission."
         updateBdOrderSettings(input: JSON!): BdUpdateOrderSettingsResult!
     }

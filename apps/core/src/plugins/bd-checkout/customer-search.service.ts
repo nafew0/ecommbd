@@ -8,6 +8,7 @@ import {
     RequestContext,
 } from '@vendure/core';
 import { Brackets, IsNull } from 'typeorm';
+import { canSeeContacts } from '../bd-core';
 
 export interface CustomerSearchOptions {
     search?: string | null;
@@ -41,7 +42,11 @@ export class CustomerSearchService {
         );
         const term = cleanText(banglaToAsciiDigits(options.search ?? ''));
         const digits = term.replace(/[\s\-().+]/g, '');
-        if (/^\d{3,}$/.test(digits)) {
+        // Staff who see masked contacts (phase 24) can't look a customer up by number or email either.
+        const contacts = canSeeContacts(ctx);
+        if (/^\d{3,}$/.test(digits) && !contacts) {
+            qb.andWhere('1 = 0');
+        } else if (/^\d{3,}$/.test(digits)) {
             const full = parseBdPhone(term);
             const exact = full.ok && full.phone.national.length >= 10;
             qb.andWhere(
@@ -61,11 +66,12 @@ export class CustomerSearchService {
             const like = `%${escapeLike(term)}%`;
             qb.andWhere(
                 new Brackets(where => {
-                    where
-                        .where(`(customer.firstName || ' ' || customer.lastName) ILIKE :like`, { like })
-                        .orWhere(
+                    where.where(`(customer.firstName || ' ' || customer.lastName) ILIKE :like`, { like });
+                    if (contacts) {
+                        where.orWhere(
                             `customer.emailAddress ILIKE :like AND customer.emailAddress NOT LIKE '%.invalid'`,
                         );
+                    }
                 }),
             );
         }

@@ -1,5 +1,13 @@
 import { type OnApplicationBootstrap } from '@nestjs/common';
-import { EventBus, I18nService, Logger, OrderPlacedEvent, Permission, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import {
+    EventBus,
+    I18nService,
+    Logger,
+    OrderPlacedEvent,
+    Permission,
+    PluginCommonModule,
+    VendurePlugin,
+} from '@vendure/core';
 import { registerStoreDefaults, updateStoreSettingsPermission } from '../bd-core';
 import { registerPaymentRiskCheck } from '../payments-bd';
 import { fraudAdminApiExtensions, fraudShopApiExtensions } from './api';
@@ -14,6 +22,7 @@ import { IncompleteCheckoutService } from './incomplete-checkout.service';
 import { createFraudGuard } from './order-guard';
 import { OtpService } from './otp.service';
 import {
+    BlockEntryFieldResolver,
     CustomerBlockResolver,
     FraudAdminResolver,
     FraudShopResolver,
@@ -33,7 +42,7 @@ registerPaymentRiskCheck({
         if (!services || ctx.apiType !== 'shop') return false;
         return Boolean(
             (await services.blockList.find(ctx, 'phone', order.customer?.customFields?.phone)) ||
-                (await services.blockList.find(ctx, 'ip', ctx.req?.ip)),
+            (await services.blockList.find(ctx, 'ip', ctx.req?.ip)),
         );
     },
     async risky(ctx, order) {
@@ -60,10 +69,19 @@ registerPaymentRiskCheck({
     shopApiExtensions: { schema: fraudShopApiExtensions, resolvers: [FraudShopResolver] },
     adminApiExtensions: {
         schema: fraudAdminApiExtensions,
-        resolvers: [FraudAdminResolver, IncompleteCheckoutFieldResolver, OrderRiskResolver, CustomerBlockResolver],
+        resolvers: [
+            FraudAdminResolver,
+            IncompleteCheckoutFieldResolver,
+            OrderRiskResolver,
+            CustomerBlockResolver,
+            BlockEntryFieldResolver,
+        ],
     },
     configuration: config => {
-        config.authOptions.customPermissions = [...(config.authOptions.customPermissions ?? []), readRiskPermission];
+        config.authOptions.customPermissions = [
+            ...(config.authOptions.customPermissions ?? []),
+            readRiskPermission,
+        ];
         config.customFields.Order = [...(config.customFields.Order ?? []), ...orderFraudCustomFields];
         config.orderOptions.process = [...(config.orderOptions.process ?? []), createFraudGuard()];
         config.schedulerOptions.tasks = [...(config.schedulerOptions.tasks ?? []), incompleteExpiryTask];
@@ -99,8 +117,9 @@ export class FraudGuardPlugin implements OnApplicationBootstrap {
         this.i18n.addTranslation('bn', fraudTranslations.bn);
         services = { blockList: this.blockList, risk: this.risk, otp: this.otp };
         this.eventBus.ofType(OrderPlacedEvent).subscribe(({ ctx, order }) => {
-            void Promise.all([this.risk.store(ctx, order), this.incomplete.onOrderPlaced(ctx, order)]).catch(error =>
-                Logger.error(`Could not record risk or recover a checkout: ${String(error)}`, loggerCtx),
+            void Promise.all([this.risk.store(ctx, order), this.incomplete.onOrderPlaced(ctx, order)]).catch(
+                error =>
+                    Logger.error(`Could not record risk or recover a checkout: ${String(error)}`, loggerCtx),
             );
         });
     }

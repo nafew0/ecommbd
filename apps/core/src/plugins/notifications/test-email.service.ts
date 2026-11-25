@@ -26,22 +26,33 @@ export class TestEmailService {
 
     constructor(@Inject(NOTIFICATIONS_PLUGIN_OPTIONS) private options: NotificationsPluginOptions) {}
 
-    async send(to: string, language: 'bn' | 'en'): Promise<TestEmailError | null> {
+    send(to: string, language: 'bn' | 'en'): Promise<TestEmailError | null> {
+        const text = TEXT[language];
+        return this.sendPlain(to, text.subject, text.body);
+    }
+
+    /**
+     * One plain email through the `SMTP_*` transport, sent while the caller waits (staff invites,
+     * phase 24). Never to a placeholder address; nothing of the text is logged.
+     */
+    async sendPlain(to: string, subject: string, body: string): Promise<TestEmailError | null> {
         const recipient = String(to ?? '').trim();
         if (recipient.length > 254 || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(recipient))
             return 'invalid';
         if (isPlaceholderEmail(recipient)) return 'placeholder';
         const email = this.options.email;
         if (!email) return 'notConfigured';
-        const text = TEXT[language];
         try {
             await this.sender.send(
                 {
                     from: email.from,
                     recipient,
-                    subject: text.subject,
-                    body: `<p>${text.body}</p>`,
-                    text: text.body,
+                    subject,
+                    body: body
+                        .split('\n')
+                        .map(line => `<p>${escapeHtml(line)}</p>`)
+                        .join(''),
+                    text: body,
                     attachments: [],
                 },
                 email.transport,
@@ -50,8 +61,11 @@ export class TestEmailService {
         } catch (error) {
             // The error's code only: its message can carry the address.
             const code = (error as { code?: unknown; name?: unknown }).code ?? (error as Error).name;
-            Logger.warn(`The test email could not be sent (${String(code)})`, loggerCtx);
+            Logger.warn(`An email could not be sent (${String(code)})`, loggerCtx);
             return 'failed';
         }
     }
 }
+
+const escapeHtml = (text: string) =>
+    text.replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);

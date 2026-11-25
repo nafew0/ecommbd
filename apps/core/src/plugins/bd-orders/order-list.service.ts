@@ -12,6 +12,7 @@ import {
 } from '@ecommbd/shared';
 import { Injectable } from '@nestjs/common';
 import {
+    Administrator,
     type ID,
     Order,
     type PaginatedList,
@@ -20,6 +21,7 @@ import {
     UserInputError,
 } from '@vendure/core';
 import { Brackets, In, type SelectQueryBuilder } from 'typeorm';
+import { canSeeContacts } from '../bd-core';
 
 export interface OrderListFilters {
     status?: string | null;
@@ -48,6 +50,19 @@ export interface Dashboard {
     averageOrder: number | null;
     days: Array<{ date: string; orders: number; sales: number | null }>;
     statuses: Array<{ status: string; count: number }>;
+}
+
+export interface StaffReportRow {
+    administratorId: ID;
+    name: string;
+    /** Orders they confirmed in the period. */
+    confirmed: number;
+    cancelled: number;
+    /** Calls they recorded (no answer, call later). */
+    callAttempts: number;
+    /** New orders they picked and still hold, now. */
+    pending: number;
+    removed: boolean;
 }
 
 export interface Page {
@@ -102,7 +117,7 @@ export class OrderListService {
 
     async list(ctx: RequestContext, filters: OrderListFilters, page: Page): Promise<PaginatedList<Order>> {
         const qb = this.placedOrders(ctx);
-        this.applyFilters(qb, filters);
+        this.applyFilters(ctx, qb, filters);
         if (filters.status) {
             const status = filters.status as BdOrderStatus;
             qb.andWhere('order.state IN (:...states)', {
@@ -210,7 +225,7 @@ export class OrderListService {
         filters: OrderListFilters,
     ): Promise<Array<{ status: string; count: number }>> {
         const qb = this.placedOrders(ctx).select('order.state', 'state').addSelect('COUNT(*)', 'count');
-        this.applyFilters(qb, filters);
+        this.applyFilters(ctx, qb, filters);
         const rows = await qb.groupBy('order.state').getRawMany<{ state: string; count: string }>();
         const totals = new Map<string, number>();
         for (const row of rows) {
@@ -229,20 +244,101 @@ export class OrderListService {
      */
     async queue(
         ctx: RequestContext,
-        options: Page & { snoozed?: boolean | null },
+        options: Page & {
+            snoozed?: boolean | null;
+            /** Leave out orders other staff picked to call (phase 24): everyone but managers. */
+            hidePickedByOthers?: boolean;
+            /** `mine`: only what this staff member picked. `free`: only what nobody picked. */
+            picked?: 'mine' | 'free';
+            /** Also those set to "call later": what one holds is one's own, due or not. */
+            anyTime?: boolean;
+        },
     ): Promise<PaginatedList<Order>> {
+        const me = String(ctx.activeUserId ?? '');
         const qb = this.placedOrders(ctx)
             .andWhere('order.state IN (:...states)', { states: vendureStatesOf('new') })
             .andWhere('order.customFields.imported = false')
             .andWhere(
-                options.snoozed
-                    ? 'order.customFields.confirmQueueAt > :now'
-                    : 'order.customFields.confirmQueueAt <= :now',
+                options.anyTime
+                    ? 'order.customFields.confirmQueueAt IS NOT NULL'
+                    : options.snoozed
+                      ? 'order.customFields.confirmQueueAt > :now'
+                      : 'order.customFields.confirmQueueAt <= :now',
                 { now: new Date() },
             )
             .orderBy('order.customFields.confirmQueueAt', 'ASC')
             .addOrderBy('order.id', 'ASC');
+        if (options.picked === 'mine') {
+            qb.andWhere('order.customFields.pickedByUserId = :me', { me });
+        } else if (options.picked === 'free') {
+            qb.andWhere('order.customFields.pickedByUserId IS NULL');
+        } else if (options.hidePickedByOthers) {
+            qb.andWhere(
+                new Brackets(where =>
+                    where
+                        .where('order.customFields.pickedByUserId IS NULL')
+                        .orWhere('order.customFields.pickedByUserId = :me', { me }),
+                ),
+            );
+        }
         return this.page(ctx, qb, options);
+    }
+
+    /**
+     * The staff report (phase 24): per staff member, what they did in a range of Dhaka days
+     * (orders confirmed and cancelled, calls recorded: all from the orders' history) and what they
+     * still hold (new orders they picked and haven't finished).
+     */
+    async staffReport(ctx: RequestContext, dateFrom: string, dateTo: string): Promise<StaffReportRow[]> {
+        const start = dhakaDayStart(dateFrom);
+        const end = endOfDhakaDay(dhakaDayStart(dateTo));
+        if (end <= start || end.getTime() - start.getTime() > MAX_DASHBOARD_DAYS * DAY_MS) {
+            throw new UserInputError('error.bd-orders.invalid-date');
+        }
+        const repository = this.connection.getRepository(ctx, Order);
+        const done = (await repository.query(
+            `SELECT h."administratorId" AS "administratorId",
+                    COUNT(*) FILTER (WHERE h."type" = 'ORDER_STATE_TRANSITION' AND h."data"::jsonb ->> 'to' = 'Confirmed') AS confirmed,
+                    COUNT(*) FILTER (WHERE h."type" = 'ORDER_STATE_TRANSITION' AND h."data"::jsonb ->> 'to' = 'Cancelled') AS cancelled,
+                    COUNT(*) FILTER (WHERE h."type" = 'BD_CALL_ATTEMPT') AS calls
+             FROM "history_entry" h
+             WHERE h."orderId" IS NOT NULL AND h."administratorId" IS NOT NULL
+               AND h."type" IN ('ORDER_STATE_TRANSITION', 'BD_CALL_ATTEMPT')
+               AND h."createdAt" >= $1 AND h."createdAt" < $2
+             GROUP BY h."administratorId"`,
+            [start, end],
+        )) as Array<{ administratorId: ID; confirmed: string; cancelled: string; calls: string }>;
+        const pending = (await repository.query(
+            `SELECT o."customFieldsPickedbyuserid" AS "userId", COUNT(*) AS pending
+             FROM "order" o
+             WHERE o."customFieldsPickedbyuserid" IS NOT NULL AND o."state" = ANY($1)
+             GROUP BY 1`,
+            [vendureStatesOf('new')],
+        )) as Array<{ userId: string; pending: string }>;
+        const doneBy = new Map(done.map(row => [String(row.administratorId), row]));
+        const pendingBy = new Map(pending.map(row => [row.userId, Number(row.pending)]));
+        const staff = await this.connection
+            .getRepository(ctx, Administrator)
+            .find({ relations: { user: { roles: true } }, withDeleted: true, order: { id: 'ASC' } });
+        return (
+            staff
+                // Support's own account is not the store's staff.
+                .filter(member => !member.user?.roles?.some(role => role.code === '__super_admin_role__'))
+                .map(member => {
+                    const row = doneBy.get(String(member.id));
+                    return {
+                        administratorId: member.id,
+                        name: `${member.firstName} ${member.lastName}`.trim(),
+                        confirmed: Number(row?.confirmed ?? 0),
+                        cancelled: Number(row?.cancelled ?? 0),
+                        callAttempts: Number(row?.calls ?? 0),
+                        pending: pendingBy.get(String(member.user?.id)) ?? 0,
+                        removed: !!member.deletedAt,
+                    };
+                })
+                // Someone who left stays in the report while they have numbers in the period.
+                .filter(row => !row.removed || row.confirmed + row.cancelled + row.callAttempts > 0)
+        );
     }
 
     /**
@@ -289,7 +385,7 @@ export class OrderListService {
             .where('order.orderPlacedAt IS NOT NULL');
     }
 
-    private applyFilters(qb: SelectQueryBuilder<Order>, filters: OrderListFilters) {
+    private applyFilters(ctx: RequestContext, qb: SelectQueryBuilder<Order>, filters: OrderListFilters) {
         if (filters.dateFrom) {
             qb.andWhere('order.orderPlacedAt >= :dateFrom', { dateFrom: dhakaDayStart(filters.dateFrom) });
         }
@@ -339,7 +435,8 @@ export class OrderListService {
                             numberSuffix: `%-${number}`,
                         });
                 }
-                if (/^\d{3,}$/.test(digits)) {
+                // Staff who see masked numbers can't find an order by its digits either (phase 24).
+                if (/^\d{3,}$/.test(digits) && canSeeContacts(ctx)) {
                     where
                         .orWhere(`(${SHIPPING} ->> 'phoneNumber') LIKE :digits`, { digits: `%${digits}%` })
                         .orWhere(

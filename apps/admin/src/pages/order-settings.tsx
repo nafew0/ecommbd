@@ -159,6 +159,49 @@ export function OrderSettingsPage() {
                         onChange={checked => autoCancel({ cancelAutomatically: checked })}
                     />
                 </CollapsibleCard>
+                <CollapsibleCard
+                    title={m.staff.tasks.settings}
+                    summary={m.staff.tasks.settingsSummary(draft.callQueue.pickLimit)}
+                    forceOpen={
+                        Boolean(errors['callQueue.pickLimit']) ||
+                        draft.callQueue.pickLimit !== 20 ||
+                        !draft.callQueue.allowUnpick
+                    }
+                >
+                    <Field
+                        label={m.staff.tasks.pickLimit}
+                        hint={m.staff.tasks.pickLimitHint}
+                        error={errors['callQueue.pickLimit']}
+                    >
+                        {control => (
+                            <Input
+                                {...control}
+                                inputMode="numeric"
+                                className="w-32"
+                                value={String(draft.callQueue.pickLimit || '')}
+                                disabled={!canEdit}
+                                onChange={event =>
+                                    setDraft({
+                                        ...draft,
+                                        callQueue: {
+                                            ...draft.callQueue,
+                                            pickLimit: number(event.target.value),
+                                        },
+                                    })
+                                }
+                            />
+                        )}
+                    </Field>
+                    <Switch
+                        label={m.staff.tasks.allowUnpick}
+                        description={m.staff.tasks.allowUnpickHint}
+                        checked={draft.callQueue.allowUnpick}
+                        disabled={!canEdit}
+                        onChange={checked =>
+                            setDraft({ ...draft, callQueue: { ...draft.callQueue, allowUnpick: checked } })
+                        }
+                    />
+                </CollapsibleCard>
                 {canEdit && (
                     <SaveBar
                         dirty={dirty}

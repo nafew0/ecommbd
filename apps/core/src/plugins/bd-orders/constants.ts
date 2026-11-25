@@ -29,9 +29,16 @@ export const readSalesFiguresPermission = new PermissionDefinition({
     description: 'See sales totals on the dashboard',
 });
 
+/** Managers and owners: the staff report, and other staff members' picked orders (phase 24). */
+export const readStaffReportPermission = new PermissionDefinition({
+    name: 'ReadStaffReport',
+    description: 'See the staff report, and see and release the orders other staff picked to call',
+});
+
 export const ORDER_PERMISSIONS = [
     confirmOrderPermission,
     cancelOrderPermission,
     packOrderPermission,
     readSalesFiguresPermission,
+    readStaffReportPermission,
 ];

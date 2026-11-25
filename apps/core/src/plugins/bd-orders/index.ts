@@ -4,6 +4,7 @@ export {
     confirmOrderPermission,
     packOrderPermission,
     readSalesFiguresPermission,
+    readStaffReportPermission,
 } from './constants';
 export {
     BdOrderCancelledWithReasonEvent,

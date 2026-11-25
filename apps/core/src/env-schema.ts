@@ -103,6 +103,10 @@ export const envSchema = z
             .max(200)
             .regex(/^[A-Za-z0-9_-]+$/)
             .optional(),
+        // Staff two-factor (phase 24). `true`: owners (and all staff, when the store says so) can do nothing
+        // but set up two-factor until they have it. `false`: optional for everyone. Default: true in staging
+        // and production, false in development. Needs SECRETS_KEYRING (it encrypts the authenticator secrets).
+        STAFF_2FA_ENFORCE: z.enum(['true', 'false']).optional(),
         // The storefront's address, for SMS tracking links (<url>/t/<token>). Without it SMS carry no link.
         STOREFRONT_URL: z.url().optional(),
         // Searches a minute from one address (category pages count too); suggestions may be twice as many.

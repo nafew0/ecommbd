@@ -37,6 +37,7 @@ export const ORDER_FIELDS = `
             lastCallAt
             queueAt
             claim { name mine until }
+            pick { name mine }
             possibleDuplicateOf
             suggestCancel
             imported
@@ -98,6 +99,8 @@ export interface OrderRow {
         lastCallAt: string | null;
         queueAt: string | null;
         claim: { name: string | null; mine: boolean; until: string } | null;
+        /** The staff member who picked this new order to call (phase 24). */
+        pick: { name: string | null; mine: boolean } | null;
         possibleDuplicateOf: string | null;
         suggestCancel: boolean;
         imported: boolean;

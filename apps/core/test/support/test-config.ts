@@ -60,6 +60,10 @@ export function createTestConfig(
             previewSecret: 'test-preview-secret-0123456789abcdef',
             // A fixed test key (32 zero bytes): encrypts gateway credentials in tests only.
             secretsKeyring: `v1:${Buffer.alloc(32).toString('base64')}`,
+            // Staff sign-in (phase 24): the superadmin every suite signs in as has no two-factor, and
+            // suites that count SMS get no "new device" ones. bd-staff-auth's own suite turns both on.
+            staffTwoFactorEnforce: false,
+            staffNewDeviceAlerts: false,
             ...pluginOptions,
         }),
     });

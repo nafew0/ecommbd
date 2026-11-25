@@ -1,4 +1,15 @@
+import { PermissionDefinition } from '@vendure/core';
+
 export const loggerCtx = 'MetaCapiPlugin';
+
+/**
+ * Changing the tracking settings (Meta Pixel and Conversions API) without the rest of the store
+ * settings: the Marketing role has it (phase 24). UpdateStoreSettings allows the same.
+ */
+export const manageTrackingPermission = new PermissionDefinition({
+    name: 'ManageTracking',
+    description: 'Change the tracking settings: Meta Pixel and Conversions API',
+});
 
 export const META_OPTIONS = Symbol('META_OPTIONS');
 

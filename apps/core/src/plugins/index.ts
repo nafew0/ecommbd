@@ -30,6 +30,10 @@ import { BdTrackingPlugin, type TrackingRateLimits } from './bd-tracking';
 import { BdSectionsPlugin } from './bd-sections';
 import { BdSalesPagesPlugin } from './bd-sales-pages';
 import { CachePurgePlugin } from './cache-purge';
+// Last: its store-defaults step runs after the others.
+import { BdStaffAuthPlugin, type LoginLimits } from './bd-staff-auth';
+import { BdActivityLogPlugin } from './bd-activity-log';
+import { BdStaffPlugin } from './bd-staff';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -92,6 +96,19 @@ export interface CustomPluginOptions {
     previewSecret: string;
     /** Where preview links point (STOREFRONT_URL, or the storefront's dev address); relative without it. */
     previewStorefrontUrl?: string;
+    /** STAFF_2FA_ENFORCE: owners without two-factor can only set it up (default off; on for live stores). */
+    staffTwoFactorEnforce?: boolean;
+    /** SMS the owner when staff sign in on a new device (default on; tests turn it off). */
+    staffNewDeviceAlerts?: boolean;
+    /** Staff session and device cookies over HTTPS only (staging and production). */
+    secureCookies?: boolean;
+    /**
+     * Where the merchant admin is reached from outside (staff invitation links). Default:
+     * `<STOREFRONT_URL>/admin`, which the storefront's server passes on to the core.
+     */
+    adminUrl?: string;
+    /** Limits against password guessing at staff sign-in (tests set low ones). */
+    staffLoginLimits?: Partial<LoginLimits>;
 }
 
 /**
@@ -192,6 +209,24 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             listingSettleMs: options.cacheListingSettleMs,
             listingCacheMs: options.searchCatalogCacheMs,
             pollMs: options.cachePollMs,
+        }),
+        BdStaffAuthPlugin.init({
+            redis: options.cacheRedis,
+            redisKeyPrefix: options.redisKeyPrefix,
+            keyring: options.secretsKeyring,
+            // COOKIE_SECRET: signs the device cookie (under its own label, so nothing else's signature fits).
+            secret: options.previewSecret,
+            secureCookies: options.secureCookies ?? false,
+            enforceTwoFactor: options.staffTwoFactorEnforce ?? false,
+            newDeviceAlerts: options.staffNewDeviceAlerts,
+            limits: options.staffLoginLimits,
+        }),
+        BdActivityLogPlugin,
+        // Last of all: its store-defaults step gives the default roles the permissions defined above.
+        BdStaffPlugin.init({
+            adminUrl:
+                options.adminUrl ??
+                (options.storefrontUrl ? `${options.storefrontUrl.replace(/\/+$/, '')}/admin` : '/admin'),
         }),
     ];
 }

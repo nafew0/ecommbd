@@ -1,5 +1,14 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Allow, Ctx, type ID, RequestContext } from '@vendure/core';
+import {
+    Allow,
+    Ctx,
+    EventBus,
+    ForbiddenError,
+    type ID,
+    type Permission,
+    RequestContext,
+} from '@vendure/core';
+import { BdActivityEvent, exportDataPermission } from '../bd-core';
 import { AccountService } from './account.service';
 import { AccountSettingsService } from './account-settings.service';
 import { manageAccountsPermission } from './constants';
@@ -12,6 +21,7 @@ export class AccountAdminResolver {
         private accounts: AccountService,
         private settings: AccountSettingsService,
         private reports: ReportService,
+        private events: EventBus,
     ) {}
 
     @Query()
@@ -48,12 +58,29 @@ export class AccountAdminResolver {
 
     @Query()
     @Allow(manageAccountsPermission.Permission)
-    bdTransactionsCsv(
+    async bdTransactionsCsv(
         @Ctx() ctx: RequestContext,
         @Args()
-        args: { accountId?: ID | null; source?: string | null; dateFrom?: string | null; dateTo?: string | null },
+        args: {
+            accountId?: ID | null;
+            source?: string | null;
+            dateFrom?: string | null;
+            dateTo?: string | null;
+        },
     ) {
-        return this.accounts.transactionsCsv(ctx, args);
+        // An export (phase 24): ExportData as well as ManageAccounts (@Allow would accept either).
+        if (!ctx.userHasPermissions([exportDataPermission.Permission as Permission])) {
+            throw new ForbiddenError();
+        }
+        const csv = await this.accounts.transactionsCsv(ctx, args);
+        await this.events.publish(
+            new BdActivityEvent(ctx, {
+                action: 'export.transactions',
+                entityType: 'Export',
+                after: { ...args, rows: Math.max(0, csv.split('\n').length - 2) },
+            }),
+        );
+        return csv;
     }
 
     @Query()
@@ -67,7 +94,13 @@ export class AccountAdminResolver {
     bdExpenses(
         @Ctx() ctx: RequestContext,
         @Args()
-        args: { headId?: ID | null; dateFrom?: string | null; dateTo?: string | null; skip?: number | null; take?: number | null },
+        args: {
+            headId?: ID | null;
+            dateFrom?: string | null;
+            dateTo?: string | null;
+            skip?: number | null;
+            take?: number | null;
+        },
     ) {
         return this.accounts.expenses(ctx, args);
     }

@@ -54,10 +54,17 @@ const COUNTED = ['queued', 'scheduled', 'sent', 'delivered'];
 /** A verification code is kept only until the SMS is finished with: staff never see codes. */
 function hideCode(message: BdSmsMessage): BdSmsMessage {
     if (message.event === 'otp') message.body = message.body.replace(/\d{4,8}/g, '••••••');
+    // A staff invitation's link is as good as a password until it is used.
+    if (message.event === INVITE_EVENT)
+        message.body = message.body.replace(/\/invite\/\S+/g, '/invite/••••••');
     return message;
 }
 const UNIQUE_VIOLATION = '23505';
 
+/** The event name of a security notice to the owner (phase 24): see `queueSecuritySms`. */
+export const SECURITY_EVENT = 'security';
+/** The event name of a staff invitation (phase 24): its link is hidden once the SMS is finished with. */
+export const INVITE_EVENT = 'invite';
 /** The event name of a test SMS sent from Settings → SMS (phase 23). */
 export const TEST_EVENT = 'test';
 const TEST_TEXT: Record<SmsLanguage, string> = {
@@ -180,12 +187,10 @@ export class SmsService implements OnModuleInit {
         // Foreign and landline numbers are never sent SMS (pumping protection, and couriers call them).
         if (!phone) return 'not a Bangladeshi mobile number';
         if (!required && !input.urgent) {
-            const customer = await this.connection
-                .getRepository(ctx, Customer)
-                .findOne({
-                    where: { customFields: { phone }, deletedAt: IsNull() },
-                    select: { id: true, customFields: { smsOptOut: true } } as never,
-                });
+            const customer = await this.connection.getRepository(ctx, Customer).findOne({
+                where: { customFields: { phone }, deletedAt: IsNull() },
+                select: { id: true, customFields: { smsOptOut: true } } as never,
+            });
             if (customer?.customFields.smsOptOut) return 'the customer opted out of SMS';
         }
         const today = startOfDhakaDay(new Date());
@@ -392,6 +397,64 @@ export class SmsService implements OnModuleInit {
         );
         await this.queue?.add({ messageId: message.id }, { retries: SMS_RETRIES });
         return { message, error: null };
+    }
+
+    /**
+     * A security notice to the store's owner (a new device signed in, an account was locked):
+     * fixed text rather than a template, never held back by quiet hours, once per `key`. The daily
+     * limit per phone still applies. Never throws. `event: 'invite'` is a staff invitation, sent the
+     * same way to the invited person.
+     */
+    async queueSecuritySms(
+        ctx: RequestContext,
+        input: {
+            to: string;
+            text: string;
+            language: SmsLanguage;
+            key: string;
+            event?: typeof SECURITY_EVENT | typeof INVITE_EVENT;
+        },
+    ): Promise<BdSmsMessage | null> {
+        try {
+            const parsed = parseBdMobile(input.to);
+            if (!parsed.ok) return null;
+            const repository = this.connection.getRepository(ctx, BdSmsMessage);
+            const existing = await repository.findOne({ where: { idempotencyKey: input.key } });
+            if (existing) return existing;
+            const settings = await this.settings.get(ctx);
+            const today = await repository.count({
+                where: {
+                    to: parsed.phone.e164,
+                    status: In(COUNTED),
+                    createdAt: MoreThanOrEqual(startOfDhakaDay(new Date())),
+                },
+            });
+            const counted = smsSegments(input.text);
+            const limited = today >= settings.caps.perPhonePerDay;
+            const message = await repository.save(
+                new BdSmsMessage({
+                    idempotencyKey: input.key,
+                    orderId: null,
+                    event: input.event ?? SECURITY_EVENT,
+                    to: parsed.phone.e164,
+                    body: input.text,
+                    language: input.language,
+                    unicode: counted.encoding === 'ucs2',
+                    segments: counted.segments,
+                    status: limited ? 'skipped' : 'queued',
+                    reason: limited ? 'daily limit for this phone' : '',
+                    sendAfter: null,
+                }),
+            );
+            if (!limited) await this.queue?.add({ messageId: message.id }, { retries: SMS_RETRIES });
+            return message;
+        } catch (error) {
+            // A notice must never get in the way of what caused it. (Two at once: the other one won.)
+            if ((error as { driverError?: { code?: string } }).driverError?.code !== UNIQUE_VIOLATION) {
+                Logger.error(`Could not queue a security SMS: ${String(error)}`, loggerCtx);
+            }
+            return null;
+        }
     }
 
     /**

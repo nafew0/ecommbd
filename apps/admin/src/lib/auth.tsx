@@ -13,7 +13,8 @@ import {
 import { Button } from '../components/ui/button';
 import { Dialog } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
-import { adminApi, ApiError, type Language, onSessionExpired } from './api';
+import { banglaToAsciiDigits } from '@ecommbd/shared/text';
+import { adminApi, ApiError, type Language, onSessionExpired, onTwoFactorSetupRequired } from './api';
 import { useI18n } from './i18n';
 
 /**
@@ -29,13 +30,35 @@ export interface CurrentUser {
 }
 
 type Status = 'loading' | 'signedIn' | 'signedOut';
-export type SignInResult = 'ok' | 'invalid' | 'error';
+/**
+ * `twoFactor`: the password was right, now the code is asked. `badCode`: the code was wrong.
+ * `wait` and `locked`: too many wrong tries (said the same whether or not the account exists).
+ */
+export type SignInResult = 'ok' | 'invalid' | 'error' | 'twoFactor' | 'badCode' | 'wait' | 'locked';
+
+export interface SignInExtra {
+    /** The 6-digit code from the authenticator app, or a recovery code. */
+    code?: string;
+    rememberDevice?: boolean;
+}
+
+const REFUSALS: Record<string, SignInResult> = {
+    TWO_FACTOR_REQUIRED: 'twoFactor',
+    TWO_FACTOR_INVALID: 'badCode',
+    TOO_MANY_ATTEMPTS: 'wait',
+    ACCOUNT_LOCKED: 'locked',
+};
 
 interface AuthContextValue {
     status: Status;
     user: CurrentUser | null;
-    signIn(username: string, password: string): Promise<SignInResult>;
+    signIn(username: string, password: string, extra?: SignInExtra): Promise<SignInResult>;
+    /** Signs out this device only (other devices stay signed in). */
     signOut(): Promise<void>;
+    /** This account must set up two-factor sign-in before anything else works (phase 24). */
+    mustEnrol: boolean;
+    /** Reads the account again: after two-factor was set up, or a role changed. */
+    refresh(): Promise<void>;
     /** True when the role has this permission (SuperAdmin has all). */
     can(permission: string): boolean;
     /** Changes the admin language and remembers it for this staff member. */
@@ -49,17 +72,23 @@ const ME = `
         me { id identifier channels { code permissions } }
         activeAdministrator { firstName lastName }
         language: getSettingsStoreValue(key: "bdAdmin.language")
+        twoFactor: bdMyTwoFactor { mustEnrol }
     }
 `;
 
+// Vendure's `authenticate` with our `native` input: the code travels with the name and password.
 const LOGIN = `
-    mutation Login($username: String!, $password: String!) {
-        login(username: $username, password: $password, rememberMe: true) {
+    mutation Login($input: AuthenticationInput!) {
+        authenticate(input: $input, rememberMe: true) {
             __typename
+            ... on InvalidCredentialsError { authenticationError }
             ... on ErrorResult { errorCode message }
         }
     }
 `;
+
+const MY_SESSIONS = `{ bdMySessions { id current } }`;
+const REVOKE_SESSION = `mutation ($id: ID!) { revokeBdSession(id: $id) }`;
 
 const SAVE_LANGUAGE = `
     mutation SaveLanguage($value: JSON!) {
@@ -71,9 +100,16 @@ interface MeResult {
     me: { id: string; identifier: string; channels: Array<{ code: string; permissions: string[] }> } | null;
     activeAdministrator: { firstName: string; lastName: string } | null;
     language: Language | null;
+    twoFactor: { mustEnrol: boolean };
 }
 
-async function loadUser(): Promise<{ user: CurrentUser; language: Language | null } | null> {
+interface Session {
+    user: CurrentUser;
+    language: Language | null;
+    mustEnrol: boolean;
+}
+
+async function loadUser(): Promise<Session | null> {
     try {
         const result = await adminApi<MeResult>(ME);
         if (!result.me) return null;
@@ -91,6 +127,7 @@ async function loadUser(): Promise<{ user: CurrentUser; language: Language | nul
                 permissions: channel?.permissions ?? [],
             },
             language: result.language,
+            mustEnrol: result.twoFactor.mustEnrol,
         };
     } catch (error) {
         if (error instanceof ApiError && error.code === 'FORBIDDEN') return null;
@@ -103,6 +140,7 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
     const { language, setLanguage: setUiLanguage } = useI18n();
     const [status, setStatus] = useState<Status>('loading');
     const [user, setUser] = useState<CurrentUser | null>(null);
+    const [mustEnrol, setMustEnrol] = useState(false);
     const [reloginOpen, setReloginOpen] = useState(false);
     const waiting = useRef<Array<(signedIn: boolean) => void>>([]);
     /** A language picked on the sign-in page wins over the one saved earlier for this account. */
@@ -111,6 +149,7 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
     const applySession = useCallback(
         (session: Awaited<ReturnType<typeof loadUser>>) => {
             setUser(session?.user ?? null);
+            setMustEnrol(session?.mustEnrol ?? false);
             setStatus(session ? 'signedIn' : 'signedOut');
             if (session?.language && session.language !== language) {
                 setUiLanguage(session.language);
@@ -143,6 +182,12 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
         return () => onSessionExpired(undefined);
     }, [status]);
 
+    // The store began asking two-factor of this account while it was signed in.
+    useEffect(() => {
+        onTwoFactorSetupRequired(() => setMustEnrol(true));
+        return () => onTwoFactorSetupRequired(undefined);
+    }, []);
+
     const finishRelogin = useCallback((signedIn: boolean) => {
         setReloginOpen(false);
         const pending = waiting.current;
@@ -151,17 +196,24 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
     }, []);
 
     const signIn = useCallback(
-        async (username: string, password: string): Promise<SignInResult> => {
+        async (username: string, password: string, extra: SignInExtra = {}): Promise<SignInResult> => {
             try {
-                const { login } = await adminApi<{ login: { __typename: string; errorCode?: string } }>(
-                    LOGIN,
-                    {
-                        username: username.trim(),
-                        password,
+                // Bangla digits are fine in the code box; a recovery code goes in the same field.
+                const code = banglaToAsciiDigits(extra.code ?? '').trim();
+                const { authenticate: login } = await adminApi<{
+                    authenticate: { __typename: string; errorCode?: string; authenticationError?: string };
+                }>(LOGIN, {
+                    input: {
+                        native: {
+                            username: username.trim(),
+                            password,
+                            ...(code ? { code, rememberDevice: Boolean(extra.rememberDevice) } : {}),
+                        },
                     },
-                );
+                });
                 if (login.__typename !== 'CurrentUser') {
-                    return login.errorCode === 'INVALID_CREDENTIALS_ERROR' ? 'invalid' : 'error';
+                    if (login.errorCode !== 'INVALID_CREDENTIALS_ERROR') return 'error';
+                    return REFUSALS[login.authenticationError ?? ''] ?? 'invalid';
                 }
                 const session = await loadUser();
                 if (!session) return 'error';
@@ -181,12 +233,30 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
     );
 
     const signOut = useCallback(async () => {
-        await adminApi('mutation { logout { success } }').catch(() => undefined);
+        // Vendure's `logout` ends every session of the account: end only this device's. While
+        // two-factor setup is forced, the session calls are refused, so `logout` it is.
+        // A session that already ended must not ask to sign in again while signing out.
+        onSessionExpired(undefined);
+        const current = await adminApi<{ bdMySessions: Array<{ id: string; current: boolean }> }>(MY_SESSIONS)
+            .then(result => result.bdMySessions.find(session => session.current))
+            .catch(() => undefined);
+        const ended = current
+            ? await adminApi<{ revokeBdSession: boolean }>(REVOKE_SESSION, { id: current.id })
+                  .then(result => result.revokeBdSession)
+                  .catch(() => false)
+            : false;
+        if (!ended) await adminApi('mutation { logout { success } }').catch(() => undefined);
         queryClient.clear();
         setUser(null);
+        setMustEnrol(false);
         setStatus('signedOut');
         onSignedOut();
     }, [queryClient, onSignedOut]);
+
+    const refresh = useCallback(async () => {
+        const session = await loadUser().catch(() => undefined);
+        if (session !== undefined) applySession(session);
+    }, [applySession]);
 
     const setLanguage = useCallback(
         (next: Language) => {
@@ -206,11 +276,13 @@ export function AuthProvider({ children, onSignedOut }: { children: ReactNode; o
             user,
             signIn,
             signOut,
+            mustEnrol,
+            refresh,
             setLanguage,
             can: permission =>
                 Boolean(user?.permissions.includes('SuperAdmin') || user?.permissions.includes(permission)),
         }),
-        [status, user, signIn, signOut, setLanguage],
+        [status, user, mustEnrol, signIn, signOut, refresh, setLanguage],
     );
 
     return (
@@ -250,6 +322,12 @@ function ReloginDialog(props: {
             setPassword('');
             setError(null);
             props.onDone(true);
+        } else if (result === 'twoFactor') {
+            // The code step lives on the sign-in page.
+            setPassword('');
+            props.onGiveUp();
+        } else if (result === 'wait' || result === 'locked') {
+            setError(m.staff.signIn[result]);
         } else {
             setError(result === 'invalid' ? m.login.invalid : m.errors.generic);
         }

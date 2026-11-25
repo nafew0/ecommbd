@@ -244,6 +244,8 @@ describe('running the initializer again', () => {
             'search-synonyms',
             'storefront-permissions',
             'sales-page-offer-promotion',
+            'staff-auth-permissions',
+            'staff-roles-v2',
         ]);
         expect(await storeState()).toEqual(before);
     });

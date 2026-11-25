@@ -1,10 +1,10 @@
 import { formatTaka } from '@ecommbd/shared/money';
-import { formatBdPhone } from '@ecommbd/shared/phone';
 import type { PrintDocument, PrintLanguage, PrintSettings } from '@ecommbd/shared/print-settings';
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
 import { formatDhaka } from '@ecommbd/shared/time';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { displayPhone } from './format';
 import { bn } from '../messages/bn';
 import { en } from '../messages/en';
 import { adminApi } from './api';
@@ -143,7 +143,7 @@ export function printFormat(banglaDigits: boolean): PrintFormat {
         money: minor => formatTaka(minor, { banglaDigits }),
         date: iso => (iso ? formatDhaka(new Date(iso), { banglaDigits, withTime: true }) : ''),
         number: value => (banglaDigits ? asciiToBanglaDigits(String(value)) : String(value)),
-        phone: e164 => (e164 ? formatBdPhone(e164) : ''),
+        phone: displayPhone,
     };
 }
 

@@ -140,6 +140,10 @@ export function createBdOrderProcess(): OrderProcess<'Confirmed' | 'Packed' | 'R
                 fields.claimedByUserId = null;
                 fields.claimedByName = null;
                 fields.claimedUntil = null;
+                // Done with: it leaves the call staff's picked list (phase 24).
+                fields.pickedByUserId = null;
+                fields.pickedByName = null;
+                fields.pickedAt = null;
             }
             if (fields.imported) {
                 return;

@@ -2,7 +2,7 @@ import '@fontsource/hind-siliguri/400.css';
 import '@fontsource/hind-siliguri/600.css';
 import './styles.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
     createBrowserRouter,
@@ -34,6 +34,11 @@ const queryClient = new QueryClient({
     },
 });
 
+// Only an account that must set up two-factor sign-in ever loads this.
+const TwoFactorRequiredPage = lazy(() =>
+    import('./pages/two-factor-required').then(module => ({ default: module.TwoFactorRequiredPage })),
+);
+
 function Loading() {
     return (
         <div className="mx-auto max-w-5xl p-6">
@@ -44,11 +49,19 @@ function Loading() {
 
 /** Signed-in pages: wait for the session check, then show the app or go to sign-in. */
 function Protected({ bare = false }: { bare?: boolean }) {
-    const { status } = useAuth();
+    const { status, mustEnrol } = useAuth();
     const location = useLocation();
     if (status === 'loading') return <Loading />;
     if (status === 'signedOut') {
         return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+    }
+    // The server refuses everything else until two-factor is set up (phase 24): so does the app.
+    if (mustEnrol) {
+        return (
+            <Suspense fallback={<Loading />}>
+                <TwoFactorRequiredPage />
+            </Suspense>
+        );
     }
     // Print views have no menu: just the documents and a toolbar.
     return bare ? <Outlet /> : <AppLayout />;
@@ -87,6 +100,10 @@ const router = createBrowserRouter(
                 {
                     path: '/login',
                     lazy: () => import('./pages/login').then(module => ({ Component: module.LoginPage })),
+                },
+                {
+                    path: '/invite/:token',
+                    lazy: () => import('./pages/join').then(module => ({ Component: module.JoinPage })),
                 },
                 {
                     path: '/print',
@@ -153,6 +170,20 @@ const router = createBrowserRouter(
                             lazy: () =>
                                 import('./pages/confirm-orders').then(module => ({
                                     Component: module.ConfirmOrdersPage,
+                                })),
+                        },
+                        {
+                            path: 'orders/tasks',
+                            lazy: () =>
+                                import('./pages/my-tasks').then(module => ({
+                                    Component: module.MyTasksPage,
+                                })),
+                        },
+                        {
+                            path: 'orders/staff-report',
+                            lazy: () =>
+                                import('./pages/staff-report').then(module => ({
+                                    Component: module.StaffReportPage,
                                 })),
                         },
                         {
@@ -330,6 +361,25 @@ const router = createBrowserRouter(
                             lazy: () =>
                                 import('./pages/order-detail').then(module => ({
                                     Component: module.OrderDetailPage,
+                                })),
+                        },
+                        {
+                            path: 'settings/staff',
+                            lazy: () =>
+                                import('./pages/staff').then(module => ({ Component: module.StaffPage })),
+                        },
+                        {
+                            path: 'settings/activity',
+                            lazy: () =>
+                                import('./pages/activity-log').then(module => ({
+                                    Component: module.ActivityLogPage,
+                                })),
+                        },
+                        {
+                            path: 'account/security',
+                            lazy: () =>
+                                import('./pages/my-security').then(module => ({
+                                    Component: module.MySecurityPage,
                                 })),
                         },
                         {

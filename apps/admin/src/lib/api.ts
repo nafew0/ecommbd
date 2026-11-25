@@ -27,6 +27,7 @@ interface GraphQLResponse<T> {
 
 let language: Language = 'bn';
 let sessionExpiredHandler: (() => Promise<boolean>) | undefined;
+let setupRequiredHandler: (() => void) | undefined;
 
 export function setApiLanguage(next: Language) {
     language = next;
@@ -38,6 +39,14 @@ export function setApiLanguage(next: Language) {
  */
 export function onSessionExpired(handler: (() => Promise<boolean>) | undefined) {
     sessionExpiredHandler = handler;
+}
+
+/**
+ * Called when the server refuses a request because this account must set up two-factor sign-in
+ * first (phase 24): the app then shows only the setup screen.
+ */
+export function onTwoFactorSetupRequired(handler: (() => void) | undefined) {
+    setupRequiredHandler = handler;
 }
 
 /** Called with the share of an upload sent so far, from 0 to 1. */
@@ -112,6 +121,7 @@ async function request<T>(
             return request<T>(makeBody, headers, true, onProgress);
         }
     }
+    if (code === 'TWO_FACTOR_SETUP_REQUIRED') setupRequiredHandler?.();
     throw new ApiError(error.message, code);
 }
 

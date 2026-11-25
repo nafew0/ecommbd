@@ -27,7 +27,20 @@ export const orderSettingsSchema = z.object({
         /** Cancel those orders automatically (reason "unreachable"). Off unless the merchant turns it on. */
         cancelAutomatically: z.boolean(),
     }),
+    /** Call staff "pick" new orders to call (phase 24). Optional in what is saved: older saves lack it. */
+    callQueue: z
+        .object({
+            /** How many new orders one staff member may hold at a time. */
+            pickLimit: z.number().int('invalid').min(1, 'invalid').max(100, 'invalid'),
+            /** Staff may put a picked order back. Off: only a manager can. */
+            allowUnpick: z.boolean(),
+        })
+        .default(() => defaultCallQueue()),
 });
+
+function defaultCallQueue() {
+    return { pickLimit: 20, allowUnpick: true };
+}
 
 export type OrderSettings = z.output<typeof orderSettingsSchema>;
 
@@ -36,6 +49,7 @@ export function defaultOrderSettings(): OrderSettings {
         orderNumberPrefix: '',
         skipConfirmationForPrepaid: false,
         autoCancel: { suggest: false, afterDays: 3, minFailedCalls: 3, cancelAutomatically: false },
+        callQueue: defaultCallQueue(),
     };
 }
 

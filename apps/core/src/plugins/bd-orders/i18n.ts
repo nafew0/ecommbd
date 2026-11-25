@@ -36,6 +36,10 @@ const en: Record<OrderActionErrorCode, string> = {
     NOT_IN_QUEUE: 'Calls can be recorded only for new orders.',
     INVALID_TIME: 'Choose a time later than now, within the next 30 days.',
     INVALID_OUTCOME: 'Unknown call result.',
+    PICKED_BY_OTHER: 'Another staff member has picked this order to call.',
+    PICK_LIMIT: 'You have picked as many orders as you may hold. Finish some first.',
+    UNPICK_OFF: 'Picked orders can’t be put back. Ask a manager.',
+    NOT_PICKED: 'Nobody has picked this order.',
 };
 
 const bn: Record<OrderActionErrorCode, string> = {
@@ -51,6 +55,10 @@ const bn: Record<OrderActionErrorCode, string> = {
     NOT_IN_QUEUE: 'শুধু নতুন অর্ডারের কলের তথ্য রাখা যায়।',
     INVALID_TIME: 'এখনকার পরের এবং আগামী ৩০ দিনের মধ্যে একটি সময় বেছে নিন।',
     INVALID_OUTCOME: 'কলের ফল বোঝা যায়নি।',
+    PICKED_BY_OTHER: 'অন্য একজন স্টাফ এই অর্ডারটি কল করার জন্য নিয়েছেন।',
+    PICK_LIMIT: 'আপনি সর্বোচ্চ সংখ্যক অর্ডার নিয়েছেন। আগে কয়েকটি শেষ করুন।',
+    UNPICK_OFF: 'নেওয়া অর্ডার ফেরত দেওয়া যায় না। ম্যানেজারকে বলুন।',
+    NOT_PICKED: 'এই অর্ডারটি কেউ নেননি।',
 };
 
 export const orderTranslations = {

@@ -60,3 +60,21 @@ dialog[open] {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* Printing recovery codes (phase 24): only the list of codes reaches the paper. */
+@media print {
+    body.print-recovery-codes * {
+        visibility: hidden;
+    }
+
+    body.print-recovery-codes [data-recovery-codes],
+    body.print-recovery-codes [data-recovery-codes] * {
+        visibility: visible;
+    }
+
+    body.print-recovery-codes [data-recovery-codes] {
+        position: fixed;
+        inset: 0 auto auto 0;
+        background: none;
+    }
+}

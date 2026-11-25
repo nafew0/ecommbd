@@ -16,6 +16,7 @@ import {
     confirmOrderPermission,
     packOrderPermission,
     readSalesFiguresPermission,
+    readStaffReportPermission,
 } from './constants';
 import {
     type CallAttemptInput,
@@ -49,7 +50,25 @@ export class OrdersAdminResolver {
     @Query()
     @Allow(Permission.ReadOrder)
     bdConfirmationQueue(@Ctx() ctx: RequestContext, @Args() args: Page & { snoozed?: boolean | null }) {
-        return this.lists.queue(ctx, args);
+        return this.lists.queue(ctx, { ...args, hidePickedByOthers: !this.actions.isQueueManager(ctx) });
+    }
+
+    @Query()
+    @Allow(confirmOrderPermission.Permission)
+    async bdMyTasks(@Ctx() ctx: RequestContext, @Args() args: Page) {
+        const { callQueue } = await this.settings.get(ctx);
+        return {
+            picked: await this.lists.queue(ctx, { picked: 'mine', take: 100, anyTime: true }),
+            unpicked: await this.lists.queue(ctx, { ...args, picked: 'free' }),
+            pickLimit: callQueue.pickLimit,
+            canUnpick: callQueue.allowUnpick || this.actions.isQueueManager(ctx),
+        };
+    }
+
+    @Query()
+    @Allow(readStaffReportPermission.Permission)
+    bdStaffReport(@Ctx() ctx: RequestContext, @Args() args: { dateFrom: string; dateTo: string }) {
+        return this.lists.staffReport(ctx, args.dateFrom, args.dateTo);
     }
 
     /** Counts need ReadOrder; the sales total also needs ReadSalesFigures (null otherwise). */
@@ -157,6 +176,18 @@ export class OrdersAdminResolver {
     }
 
     @Mutation()
+    @Allow(confirmOrderPermission.Permission)
+    pickBdOrders(@Ctx() ctx: RequestContext, @Args() args: { orderIds: ID[] }) {
+        return this.actions.pickMany(ctx, args.orderIds);
+    }
+
+    @Mutation()
+    @Allow(confirmOrderPermission.Permission)
+    unpickBdOrder(@Ctx() ctx: RequestContext, @Args() args: { orderId: ID }) {
+        return this.actions.unpick(ctx, args.orderId);
+    }
+
+    @Mutation()
     @Allow(updateStoreSettingsPermission.Permission)
     updateBdOrderSettings(@Ctx() ctx: RequestContext, @Args() args: { input: unknown }) {
         return this.settings.update(ctx, args.input);
@@ -208,6 +239,13 @@ export class OrderInfoResolver {
                       name: fields.claimedByName,
                       until: fields.claimedUntil,
                       mine: fields.claimedByUserId === String(ctx.activeUserId),
+                  }
+                : null,
+            pick: fields.pickedByUserId
+                ? {
+                      name: fields.pickedByName ?? null,
+                      at: fields.pickedAt ?? null,
+                      mine: fields.pickedByUserId === String(ctx.activeUserId),
                   }
                 : null,
             possibleDuplicateOf: fields.possibleDuplicateOf ?? null,

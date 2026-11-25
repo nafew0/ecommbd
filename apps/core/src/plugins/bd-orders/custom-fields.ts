@@ -67,6 +67,10 @@ export const orderWorkflowCustomFields: CustomFieldConfig[] = [
     internal({ name: 'claimedByName', type: 'string', length: 120 }),
     internal({ name: 'claimedUntil', type: 'datetime' }),
     internal({ name: 'possibleDuplicateOf', type: 'string', length: 32 }),
+    // Call queues (phase 24): who picked this new order to call. Cleared when it stops being new.
+    internal({ name: 'pickedByUserId', type: 'string', length: 40, index: true }),
+    internal({ name: 'pickedByName', type: 'string', length: 120 }),
+    internal({ name: 'pickedAt', type: 'datetime' }),
 ];
 
 export const orderLineWorkflowCustomFields: CustomFieldConfig[] = [

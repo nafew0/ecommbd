@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { en } from '../messages/en';
 import { bn } from '../messages/bn';
 import { matches, searchIndex } from './command-search';
-import { ACTIONS, activeLink, areaOf, MENU, visibleMenu } from './menu';
+import { ACTIONS, activeLink, areaOf, MENU, permissionFor, visibleMenu } from './menu';
 
 describe('menu', () => {
     it('shows only built screens: Home, Orders, Products, Customers, Accounts, Marketing, Online store and Settings', () => {
@@ -20,19 +20,23 @@ describe('menu', () => {
         expect(menu[1]!.children!.map(child => child.to)).toEqual([
             '/orders',
             '/orders/confirm',
+            '/orders/tasks',
             '/orders/incomplete',
             '/orders/payments',
             '/orders/payment-reviews',
             '/orders/campaigns',
             '/orders/unmapped-addresses',
             '/orders/woocommerce',
+            '/orders/staff-report',
         ]);
-        // The first four are always shown; the rest sit under "More".
+        // The first five are always shown; the rest sit under "More".
         expect(menu[1]!.children!.map(child => Boolean(child.more))).toEqual([
             false,
             false,
             false,
             false,
+            false,
+            true,
             true,
             true,
             true,
@@ -83,6 +87,8 @@ describe('menu', () => {
         expect(menu[7]!.area).toBe('settings');
         expect(menu[7]!.children!.map(child => child.to)).toEqual([
             '/settings/store',
+            '/settings/staff',
+            '/settings/activity',
             '/settings/products',
             '/settings/orders',
             '/settings/cost',
@@ -123,6 +129,9 @@ describe('menu', () => {
                     'ReadPurchase',
                     'ManageAccounts',
                     'ReadBranch',
+                    'ManageStaff',
+                    'ReadActivityLog',
+                    'ReadStaffReport',
                 ].includes(permission),
         );
         expect(menu.map(group => group.label)).toEqual(['home']);
@@ -135,6 +144,18 @@ describe('menu', () => {
             '/orders/campaigns',
             '/orders/woocommerce',
         ]);
+    });
+
+    it('knows the permission a path needs, from the closest menu link', () => {
+        expect(permissionFor('/settings/staff')).toBe('ManageStaff');
+        expect(permissionFor('/settings/activity')).toBe('ReadActivityLog');
+        expect(permissionFor('/orders/tasks')).toBe('ConfirmOrder');
+        // An order's own page belongs to "All orders".
+        expect(permissionFor('/orders/123')).toBe('ReadOrder');
+        // Screens everyone may open: home, the area overviews, a person's own security.
+        expect(permissionFor('/')).toBeUndefined();
+        expect(permissionFor('/store')).toBeUndefined();
+        expect(permissionFor('/account/security')).toBeUndefined();
     });
 
     it('knows which sidebar a path shows, and which link marks the page', () => {
