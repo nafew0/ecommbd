@@ -1545,6 +1545,231 @@ main {
     text-align: center;
 }
 
+.buy-row-offer {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Product page: the rating beside the title, the quantity offer and the reviews (phase 26) */
+.rating-stars {
+    display: inline-flex;
+    gap: 1px;
+    vertical-align: middle;
+}
+
+.rating-summary {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.rating-summary:hover .muted {
+    text-decoration: underline;
+}
+
+.quantity-offer {
+    min-width: 0;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.quantity-offer legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-weight: 500;
+}
+
+.offer-option:has(input:checked) {
+    background: var(--subtle);
+}
+
+.offer-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-weight: 500;
+}
+
+/* A plain rectangle label, never a pill. */
+.offer-label {
+    padding: 1px 6px;
+    border: 1px solid var(--text);
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.offer-price {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 2px 8px;
+    font-weight: 600;
+}
+
+.offer-price .price-old {
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+.offer-pieces {
+    display: grid;
+    gap: 8px;
+}
+
+/* Only the chosen option's pieces show; a browser without :has() shows them all. */
+@supports selector(:has(*)) {
+    .offer-option:not(:has(input:checked)) .offer-pieces {
+        display: none;
+    }
+}
+
+.offer-piece {
+    display: grid;
+    grid-template-columns: minmax(0, 96px) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    font-size: 0.9375rem;
+}
+
+.offer-piece select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--background);
+}
+
+.product-reviews {
+    max-width: 760px;
+    margin-top: 48px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+}
+
+.product-reviews-head h2 {
+    margin: 0 0 8px;
+}
+
+.product-reviews-average {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+}
+
+.product-reviews-number {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.product-review-list {
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+}
+
+.product-review {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+}
+
+.product-review-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.product-review-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.product-review-verified {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--success);
+    font-size: 0.8125rem;
+}
+
+/* Plain text as the shopper typed it: line breaks kept by CSS, nothing read as HTML. */
+.product-review-text {
+    max-width: 70ch;
+    margin: 8px 0 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.product-review-photos {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+}
+
+.product-review-photos img {
+    display: block;
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--subtle);
+}
+
+/* The review form behind the SMS link */
+.review-page {
+    max-width: 640px;
+}
+
+.review-product {
+    min-width: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 16px 0 0;
+    padding: 20px 0 4px;
+}
+
+.review-product-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.review-product-media {
+    flex: none;
+}
+
+.review-product-media img,
+.review-product-media .image-placeholder {
+    display: block;
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    background: var(--subtle);
+}
+
+.rating-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 /* Checkout */
 .checkout h1 {
     margin-bottom: 16px;
@@ -1624,7 +1849,8 @@ main {
 
 .field input,
 .field select,
-.field textarea {
+.field textarea,
+.coupon-row input {
     width: 100%;
     min-height: 48px;
     padding: 10px 12px;
@@ -1640,13 +1866,15 @@ main {
 
 .field input:focus,
 .field select:focus,
-.field textarea:focus {
+.field textarea:focus,
+.coupon-row input:focus {
     border-color: var(--text);
     outline: 1px solid var(--text);
     outline-offset: 0;
 }
 
-.field [aria-invalid='true'] {
+.field [aria-invalid='true'],
+.coupon-row [aria-invalid='true'] {
     border-color: var(--sale);
 }
 
@@ -1795,6 +2023,53 @@ main {
 
 .summary-name {
     font-size: 0.9375rem;
+}
+
+.coupon {
+    margin: 0 0 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+
+.coupon label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9375rem;
+}
+
+.coupon-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+}
+
+.coupon-row input {
+    min-width: 0;
+    text-transform: uppercase;
+}
+
+.coupon-applied {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0;
+}
+
+.coupon .field-error {
+    margin: 6px 0 0;
+}
+
+.text-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 
 .summary-totals {

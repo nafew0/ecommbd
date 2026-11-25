@@ -112,8 +112,13 @@ const variantSchema = z.object({
     assetId: id.nullable(),
     isDefault: z.boolean(),
     enabled: z.boolean(),
-    /** Pre-orders: sell when out of stock. */
+    /** "Continue selling when out of stock" (pre-orders): Vendure's backorders. */
     allowBackorder: z.boolean(),
+    /**
+     * Stock alert quantity (phase 26): low at this many or fewer. Null uses the store's.
+     * Omitted input stays null.
+     */
+    stockAlert: z.number().int('invalid').min(0, 'invalid').max(10_000, 'invalid').nullable().default(null),
     /** What one costs the merchant. Null means they haven't said. Omitted input stays null. */
     unitCost: money.nullable().default(null),
     weightGrams: z
@@ -248,6 +253,7 @@ export function emptyVariant(): ProductFormVariant {
         isDefault: false,
         enabled: true,
         allowBackorder: false,
+        stockAlert: null,
         weightGrams: null,
         lengthCm: null,
         widthCm: null,

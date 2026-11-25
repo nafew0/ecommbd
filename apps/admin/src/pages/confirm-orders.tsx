@@ -7,6 +7,7 @@ import { PlaceName } from '../components/address/place-name';
 import { CallLaterDialog, CancelDialog, StockDialog } from '../components/orders/order-dialogs';
 import { CourierScorePanel } from '../components/couriers/courier-score';
 import { RiskBadge } from '../components/orders/risk-badge';
+import { TagBadges } from '../components/tags';
 import { PaymentBadge } from '../components/orders/status';
 import { Button } from '../components/ui/button';
 import { Page } from '../components/ui/layout';
@@ -385,6 +386,8 @@ function QueueCard(props: {
                         <Badge>{m.orders.badges.calls(order.bd.callAttempts)}</Badge>
                     )}
                     <RiskBadge risk={order.bdRisk} otpStatus={order.bdOtpStatus} />
+                    <TagBadges tags={order.customer?.customFields.tags} />
+                    <TagBadges tags={order.customFields.tags} />
                 </div>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">

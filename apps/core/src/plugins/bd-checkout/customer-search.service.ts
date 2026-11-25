@@ -9,9 +9,12 @@ import {
 } from '@vendure/core';
 import { Brackets, IsNull } from 'typeorm';
 import { canSeeContacts } from '../bd-core';
+import { tagPattern } from '../bd-tags/tag-pattern';
 
 export interface CustomerSearchOptions {
     search?: string | null;
+    /** A customer tag, exactly (phase 26): fraud, new, regular, vip or a custom one. */
+    tag?: string | null;
     skip?: number | null;
     take?: number | null;
 }
@@ -40,6 +43,9 @@ export class CustomerSearchService {
             },
             { ctx, channelId: ctx.channelId, where: { deletedAt: IsNull() } },
         );
+        if (options.tag) {
+            qb.andWhere('customer.customFields.tags LIKE :tag', { tag: tagPattern(options.tag) });
+        }
         const term = cleanText(banglaToAsciiDigits(options.search ?? ''));
         const digits = term.replace(/[\s\-().+]/g, '');
         // Staff who see masked contacts (phase 24) can't look a customer up by number or email either.

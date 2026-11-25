@@ -61,6 +61,7 @@ const SAMPLE: Record<SmsLanguage, Record<SmsVariable, string>> = {
         storeName: 'রহিম ফ্যাশন',
         storePhone: '01711-000000',
         code: '123456',
+        reviewUrl: `https://shop.example.com/r/${'x'.repeat(22)}`,
     },
     en: {
         name: 'Rahim Uddin',
@@ -71,6 +72,7 @@ const SAMPLE: Record<SmsLanguage, Record<SmsVariable, string>> = {
         storeName: 'Rahim Fashion',
         storePhone: '01711-000000',
         code: '123456',
+        reviewUrl: `https://shop.example.com/r/${'x'.repeat(22)}`,
     },
 };
 

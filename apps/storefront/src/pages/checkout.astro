@@ -8,6 +8,7 @@ import CheckoutSummary from '../components/CheckoutSummary.astro';
 import Layout from '../layouts/Layout.astro';
 import { activeOrder, applyCartCookies, shopperContext } from '../lib/cart';
 import {
+    applyCoupon,
     type CheckoutErrors,
     type CheckoutValues,
     initialValues,
@@ -16,6 +17,7 @@ import {
     placeOnce,
     quote,
     readValues,
+    removeCoupon,
     saveProgress,
 } from '../lib/checkout';
 import { CHECKOUT_SETTINGS, DISTRICTS, THANAS } from '../lib/checkout-queries';
@@ -67,6 +69,8 @@ let values: CheckoutValues;
 let errors: CheckoutErrors = {};
 let notice: string | null = null;
 let otp: { message: string; error?: string } | null = null;
+/** The coupon field: what was typed, and why it wasn't taken (phase 26). */
+const coupon: { typed: string; error: string | null } = { typed: '', error: null };
 let idempotencyKey: string = crypto.randomUUID();
 let stamp = formStamp();
 
@@ -85,6 +89,13 @@ if (Astro.request.method === 'POST') {
         const headers = new Headers({ 'cache-control': 'no-store' });
         shopper.session.apply(headers);
         return new Response(null, { status: 204, headers });
+    } else if (action === 'coupon') {
+        const typed = form.get('coupon');
+        coupon.typed = typeof typed === 'string' ? typed.trim().slice(0, 40) : '';
+        coupon.error = await applyCoupon(shopper, form, s, format.price);
+        if (!coupon.error) coupon.typed = '';
+    } else if (action === 'removeCoupon') {
+        await removeCoupon(shopper);
     } else if (action === 'place') {
         const outcome = await placeOnce(shopper, form, s);
         if (outcome.kind === 'placed') return go(thankYou(outcome.code, outcome.again), placedCookies(outcome.code));
@@ -179,7 +190,7 @@ const metaEvents = Astro.request.method === 'GET' ? [initiateCheckoutEvent(order
             </div>
 
             <aside class="checkout-aside">
-                <CheckoutSummary order={order} options={options} cod={cod} deliveryKnown={deliveryKnown} />
+                <CheckoutSummary order={order} options={options} cod={cod} deliveryKnown={deliveryKnown} coupon={coupon} />
             </aside>
 
             <div class="checkout-actions">

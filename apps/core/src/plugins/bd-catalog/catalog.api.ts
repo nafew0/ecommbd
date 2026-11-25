@@ -80,9 +80,34 @@ export const catalogAdminApiExtensions = gql`
         allocated: Int!
         available: Int!
         price: Money!
-        "Pre-orders allowed"
+        "Keeps selling when out of stock (pre-orders)"
         backorder: Boolean!
         low: Boolean!
+        "Low at this many or fewer: the variation's own alert quantity, or the store's"
+        alertQuantity: Int!
+    }
+
+    type BdLowStockItem {
+        variantId: ID!
+        productId: ID!
+        name: String!
+        sku: String!
+        available: Int!
+        alertQuantity: Int!
+    }
+
+    type BdLowStock {
+        "Every variation on sale that is low"
+        total: Int!
+        "The store's alert quantity"
+        threshold: Int!
+        "The lowest ones"
+        items: [BdLowStockItem!]!
+    }
+
+    type BdSaveLowStockSettingsResult {
+        settings: JSON
+        errors: [BdSettingsFieldError!]!
     }
 
     type BdStockAdjustment {
@@ -118,8 +143,18 @@ export const catalogAdminApiExtensions = gql`
         bdProductForm(id: ID!): JSON
         bdCategories: [BdCategory!]!
         "includeArchived also lists soft-deleted products, so a purchase can receive into one."
-        bdStock(search: String, lowOnly: Boolean, take: Int, includeArchived: Boolean, branchId: ID): [BdStockRow!]!
+        bdStock(
+            search: String
+            lowOnly: Boolean
+            take: Int
+            includeArchived: Boolean
+            branchId: ID
+        ): [BdStockRow!]!
         bdStockHistory(variantId: ID!): [BdStockAdjustment!]!
+        "Low stock (phase 26): for the home widget"
+        bdLowStock(take: Int): BdLowStock!
+        "The store's stock alert quantity and where the daily digest goes: { threshold, digest }"
+        bdLowStockSettings: JSON!
     }
 
     extend type Mutation {
@@ -136,6 +171,7 @@ export const catalogAdminApiExtensions = gql`
         "Deletes a product in the trash now"
         deleteBdProductForever(id: ID!): Boolean!
         updateBdProductSettings(input: JSON!): BdSaveProductSettingsResult!
+        updateBdLowStockSettings(input: JSON!): BdSaveLowStockSettingsResult!
     }
 
     type BdSaveProductSettingsResult {
@@ -149,5 +185,13 @@ export const catalogShopApiExtensions = gql`
     extend type Product {
         "The unit shown next to the price, in the shopper's language, or null"
         bdUnit: String
+    }
+
+    extend type ProductVariant {
+        """
+        True when the variation keeps selling when out of stock and none is in stock now: an order
+        for it is made to order (phase 26). The storefront says so instead of "In stock".
+        """
+        bdOnOrder: Boolean!
     }
 `;

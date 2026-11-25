@@ -10,15 +10,21 @@ interface Props {
     options: PaymentOptions | null;
     cod: boolean;
     deliveryKnown: boolean;
+    /** The checkout's coupon field (phase 26): what was typed and why it wasn't taken. Left out elsewhere. */
+    coupon?: { typed: string; error: string | null };
 }
 
-const { order, options, cod, deliveryKnown } = Astro.props;
+const { order, options, cod, deliveryKnown, coupon } = Astro.props;
 const { lang, s, format } = pageContext(Astro);
 const codFee = order.surcharges.filter(item => item.sku === 'BD-COD-FEE').reduce((sum, item) => sum + item.priceWithTax, 0);
 const otherSurcharges = order.surcharges.filter(item => item.sku !== 'BD-COD-FEE');
 const advance = cod && options ? options.advanceAmount : 0;
 // The items at their own prices; offers and discounts are listed below it (phase 16's sales page offers).
 const itemsTotal = order.lines.reduce((sum, line) => sum + line.linePriceWithTax, 0);
+// The delivery charge before a free-delivery offer: that offer is one of the discount rows below.
+const delivery = order.shippingLines.reduce((sum, line) => sum + line.priceWithTax, 0);
+const applied = order.bdCoupon;
+const discountLabel = (description: string) => (applied && description === applied.code ? s.couponLine(applied.code) : description || s.discount);
 ---
 
 <section class="checkout-summary" aria-labelledby="summary-title" data-part="summary">
@@ -42,6 +48,46 @@ const itemsTotal = order.lines.reduce((sum, line) => sum + line.linePriceWithTax
             ))
         }
     </ul>
+    {
+        coupon && (
+            <div class="coupon">
+                {applied ? (
+                    <p class="coupon-applied">
+                        <span>{s.couponApplied(applied.code)}</span>
+                        <button class="text-button" type="submit" name="action" value="removeCoupon">
+                            {s.couponRemove}
+                        </button>
+                    </p>
+                ) : (
+                    <>
+                        <label for="coupon">{s.couponLabel}</label>
+                        <div class="coupon-row">
+                            <input
+                                id="coupon"
+                                name="coupon"
+                                value={coupon.typed}
+                                maxlength="40"
+                                autocomplete="off"
+                                autocapitalize="characters"
+                                spellcheck="false"
+                                aria-invalid={coupon.error ? 'true' : undefined}
+                                aria-describedby={coupon.error ? 'coupon-error' : undefined}
+                                data-coupon
+                            />
+                            <button class="button button-secondary" type="submit" name="action" value="coupon" data-coupon-apply>
+                                {s.couponApply}
+                            </button>
+                        </div>
+                    </>
+                )}
+                {coupon.error && (
+                    <p class="field-error" id="coupon-error" role="alert">
+                        {coupon.error}
+                    </p>
+                )}
+            </div>
+        )
+    }
     <dl class="summary-totals">
         <div>
             <dt>{s.subtotal}</dt>
@@ -49,12 +95,12 @@ const itemsTotal = order.lines.reduce((sum, line) => sum + line.linePriceWithTax
         </div>
         <div>
             <dt>{s.deliveryCharge}</dt>
-            <dd>{deliveryKnown && order.shippingLines.length ? (order.shippingWithTax ? format.price(order.shippingWithTax) : s.free) : '—'}</dd>
+            <dd>{deliveryKnown && order.shippingLines.length ? (delivery ? format.price(delivery) : s.free) : '—'}</dd>
         </div>
         {
             order.discounts.map(discount => (
                 <div>
-                    <dt>{discount.description || s.discount}</dt>
+                    <dt>{discountLabel(discount.description)}</dt>
                     <dd>{format.price(discount.amountWithTax)}</dd>
                 </div>
             ))

@@ -7,8 +7,11 @@ import { manualOrderTranslations } from './i18n';
 import { ManualOrderService } from './manual-order.service';
 import { draftCleanupTask, manualOrderPermissionsStep } from './manual-orders-defaults';
 import { manualOrdersAdminApiExtensions } from './manual-orders.api';
+import { ManualDraftService } from './draft.service';
 import {
+    BdManualDraftResultResolver,
     BdManualOrderQuoteResultResolver,
+    BdOrderEditQuoteResultResolver,
     BdManualOrderResultResolver,
     ManualOrdersAdminResolver,
 } from './manual-orders.resolver';
@@ -29,10 +32,16 @@ registerStoreDefaults(manualOrderPermissionsStep);
  */
 @VendurePlugin({
     imports: [PluginCommonModule],
-    providers: [ManualOrderService, OrderEditService],
+    providers: [ManualOrderService, OrderEditService, ManualDraftService],
     adminApiExtensions: {
         schema: manualOrdersAdminApiExtensions,
-        resolvers: [ManualOrdersAdminResolver, BdManualOrderResultResolver, BdManualOrderQuoteResultResolver],
+        resolvers: [
+            ManualOrdersAdminResolver,
+            BdManualOrderResultResolver,
+            BdManualOrderQuoteResultResolver,
+            BdOrderEditQuoteResultResolver,
+            BdManualDraftResultResolver,
+        ],
     },
     configuration: config => {
         config.authOptions.customPermissions = [

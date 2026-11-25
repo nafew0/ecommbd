@@ -506,6 +506,14 @@ enum Permission {
   """Change the store settings: profile, policies and language"""
   UpdateStoreSettings
 
+  """
+  Export data as files: customers, orders, transactions, the activity log
+  """
+  ExportData
+
+  """See customers' full phone numbers and email addresses"""
+  ReadCustomerContact
+
   """Confirm new orders and record calls to the customer"""
   ConfirmOrder
 
@@ -517,6 +525,11 @@ enum Permission {
 
   """See sales totals on the dashboard"""
   ReadSalesFigures
+
+  """
+  See the staff report, and see and release the orders other staff picked to call
+  """
+  ReadStaffReport
 
   """Print invoices, packing slips, receipts and courier stickers"""
   PrintOrders
@@ -578,10 +591,30 @@ enum Permission {
   """See accounts, expenses and profit"""
   ManageAccounts
 
+  """See courier payouts and discrepancies"""
+  ReadFinance
+
+  """Upload courier payout statements and settle discrepancies"""
+  ManageReconciliation
+
+  """Change the tracking settings: Meta Pixel and Conversions API"""
+  ManageTracking
+
+  """Import products from a CSV file"""
+  ImportProducts
+
   """
   Design the storefront: theme, home page, page sections and the product page template
   """
   EditStorefront
+
+  """
+  Manage staff sign-in: see and end their sessions, reset two-factor, unlock an account
+  """
+  ManageStaff
+
+  """Read the activity log: who did what, when and from where"""
+  ReadActivityLog
 }
 
 enum SortOrder {
@@ -623,6 +656,7 @@ enum ErrorCode {
   PASSWORD_RESET_TOKEN_EXPIRED_ERROR
   NOT_VERIFIED_ERROR
   BD_CHECKOUT_ERROR
+  BD_COUPON_ERROR
 }
 
 enum LogicalOperator {
@@ -2571,6 +2605,9 @@ type Order implements Node {
   history(options: HistoryEntryListOptions): HistoryEntryList!
   bdDelivery: BdDeliveryInfo!
 
+  """Null without a coupon, and when the coupon gives nothing on this order"""
+  bdCoupon: BdAppliedCoupon
+
   """The order's tracking link key, once placed (for the thank-you page)"""
   bdTrackingToken: String
   customFields: OrderCustomFields
@@ -2962,6 +2999,13 @@ type Product implements Node {
 
   """The unit shown next to the price, in the shopper's language, or null"""
   bdUnit: String
+
+  """The quantity offer that is on for this product right now, or null"""
+  bdQuantityOffer: BdProductQuantityOffer
+  bdReviewSummary: BdReviewSummary!
+
+  """Approved reviews, newest first (take: at most 50)"""
+  bdReviews(skip: Int, take: Int): BdReviewList!
   customFields: ProductCustomFields
 }
 
@@ -3006,6 +3050,12 @@ type ProductVariant implements Node {
   options: [ProductOption!]!
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
+
+  """
+  True when the variation keeps selling when out of stock and none is in stock now: an order
+  for it is made to order (phase 26). The storefront says so instead of "In stock".
+  """
+  bdOnOrder: Boolean!
   customFields: ProductVariantCustomFields
 }
 
@@ -3508,8 +3558,14 @@ type Query {
   bdPaymentOptions: BdPaymentOptions
   bdBrand(code: String!): BdShopBrand
   bdBrands: [BdShopBrand!]!
+
+  """
+  What the review form shows for the link in the SMS; null for an unknown link
+  """
+  bdReviewRequest(token: String!): BdReviewRequest
   wooResolvePath(path: String!, recordMiss: Boolean): JSON
   bdMetaConfig: BdMetaConfig!
+  bdCustomScripts: BdCustomScripts!
   bdSearch(input: BdSearchInput!): BdSearchResult!
 
   """
@@ -3742,6 +3798,13 @@ type Mutation {
   cod or prepaid: puts the right COD charge on the active order. Call it before paying.
   """
   setBdPaymentChoice(choice: String!): Order
+
+  """
+  Puts the code on the cart in place of any other. phone: what the shopper typed at checkout so far.
+  """
+  applyBdCoupon(code: String!, phone: String): BdApplyCouponResult!
+  removeBdCoupon: Order
+  submitBdReviews(token: String!, name: String, reviews: [BdReviewInput!]!): BdSubmitReviewsResult!
 
   """
   Saves the checkout as the shopper types (debounced), for staff to follow up if they leave. Always true.
@@ -4294,6 +4357,125 @@ type BdShopBrand {
   logo: Asset
 }
 
+"""The order's coupon and what it took off"""
+type BdAppliedCoupon {
+  code: String!
+
+  """Poisha off the items and the delivery charge"""
+  discount: Money!
+  freeDelivery: Boolean!
+}
+
+enum BdCouponErrorCode {
+  NOT_VALID
+  MINIMUM_NOT_REACHED
+  NOT_FOR_THESE_ITEMS
+  QUANTITY_NOT_REACHED
+  RATE_LIMITED
+  NO_ACTIVE_ORDER
+}
+
+"""
+NOT_VALID is the one answer for a code that is unknown, off, not started, over, used up or not for this customer
+"""
+type BdCouponError implements ErrorResult {
+  errorCode: ErrorCode!
+  message: String!
+  reason: BdCouponErrorCode!
+
+  """MINIMUM_NOT_REACHED: the items' total the order needs"""
+  minimumOrder: Money
+
+  """QUANTITY_NOT_REACHED: how many the cart needs"""
+  quantity: Int
+  retryAfterSeconds: Int
+}
+
+union BdApplyCouponResult = Order | BdCouponError
+
+type BdProductQuantityOption {
+  quantity: Int!
+
+  """total: poisha for that many pieces. percent: the percentage off."""
+  value: Float!
+
+  """A short label in the request's language; empty: none"""
+  label: String!
+  isDefault: Boolean!
+}
+
+type BdProductQuantityOffer {
+  """total or percent"""
+  priceType: String!
+  options: [BdProductQuantityOption!]!
+}
+
+type BdReview {
+  id: ID!
+  rating: Int!
+
+  """Plain text: show it as text, never as HTML"""
+  text: String!
+  name: String!
+
+  """Written from the link of a delivered order that has this product"""
+  verified: Boolean!
+
+  """False for a review staff typed in: left out of structured data"""
+  real: Boolean!
+  reviewedAt: DateTime!
+  photos: [Asset!]!
+}
+
+type BdReviewList {
+  items: [BdReview!]!
+  totalItems: Int!
+}
+
+type BdReviewSummary {
+  count: Int!
+
+  """One decimal; 0 without reviews"""
+  average: Float!
+
+  """Without the reviews staff typed in: what structured data may use"""
+  realCount: Int!
+  realAverage: Float!
+}
+
+type BdReviewRequest {
+  """ok, used or expired"""
+  status: String!
+
+  """The name on the order, as a suggestion for the display name"""
+  name: String!
+
+  """The order's products (empty unless status is ok)"""
+  products: [Product!]!
+}
+
+input BdReviewInput {
+  productId: ID!
+
+  """1 to 5"""
+  rating: Int!
+  text: String
+
+  """At most 3, 5 MB each: JPG, PNG or WebP"""
+  photos: [Upload!]
+}
+
+type BdSubmitReviewsResult {
+  """
+  Null when saved. invalid, used, expired, rating (no product was rated) or photo
+  """
+  error: String
+  saved: Int!
+
+  """How many showed at once (the rest wait for the shop to read them)"""
+  published: Int!
+}
+
 input BdCheckoutProgressInput {
   """Any common form of a Bangladeshi mobile number; saved only when valid"""
   phone: String!
@@ -4385,6 +4567,24 @@ input BdMetaBrowserInput {
 
   """The shopper's browser"""
   userAgent: String
+}
+
+type BdCustomScripts {
+  """
+  False in safe mode or with nothing saved: the storefront adds nothing at all
+  """
+  active: Boolean!
+
+  """
+  The merchant allowed them on the cart, checkout, tracking and review-form pages too
+  """
+  checkout: Boolean!
+
+  """Host names for the Content Security Policy (https only)"""
+  domains: [String!]!
+
+  """Checked entries: { uid, position, kind, attrs, body | items }"""
+  entries: JSON!
 }
 
 enum BdSearchSort {
@@ -4685,6 +4885,12 @@ input ProductVariantFilterParameter {
   currencyCode: StringOperators
   priceWithTax: NumberOperators
   stockLevel: StringOperators
+
+  """
+  True when the variation keeps selling when out of stock and none is in stock now: an order
+  for it is made to order (phase 26). The storefront says so instead of "In stock".
+  """
+  bdOnOrder: BooleanOperators
   _and: [ProductVariantFilterParameter!]
   _or: [ProductVariantFilterParameter!]
   oldPrice: NumberOperators

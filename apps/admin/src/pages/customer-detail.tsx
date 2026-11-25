@@ -12,6 +12,7 @@ import { CollapsibleCard } from '../components/ui/disclosure';
 import { Page, TwoColumn } from '../components/ui/layout';
 import { Alert, Card, CardBody, CardHeader, PageHeader, PageSkeleton } from '../components/ui/misc';
 import { Switch } from '../components/ui/switch';
+import { TagEditor } from '../components/tags';
 import { adminApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useFormat } from '../lib/format';
@@ -32,6 +33,7 @@ const CUSTOMER = `
                 alternatePhone
                 source
                 internalNotes
+                tags
                 smsOptOut
                 orderCount
                 deliveredCount
@@ -63,6 +65,12 @@ const SAVE_NOTES = `
     }
 `;
 
+const SAVE_TAGS = `
+    mutation SaveTags($id: ID!, $tags: [String!]!) {
+        setBdCustomerTags(customerId: $id, tags: $tags) { id }
+    }
+`;
+
 const SAVE_SMS_OPT_OUT = `
     mutation SaveSmsOptOut($id: ID!, $optOut: Boolean!) {
         updateCustomer(input: { id: $id, customFields: { smsOptOut: $optOut } }) {
@@ -85,6 +93,7 @@ interface CustomerDetail {
         alternatePhone: string | null;
         source: 'web' | 'manual' | 'import';
         internalNotes: string | null;
+        tags: string[] | null;
         smsOptOut: boolean;
         orderCount: number;
         deliveredCount: number;
@@ -280,6 +289,22 @@ export function CustomerDetailPage() {
                 }
                 side={
                     <>
+                        <Card>
+                            <CardHeader title={m.coupons.tags.title} />
+                            <CardBody>
+                                <TagEditor
+                                    kind="customer"
+                                    tags={f.tags ?? []}
+                                    disabled={!can('UpdateCustomer')}
+                                    onSave={async tags => {
+                                        await adminApi(SAVE_TAGS, { id, tags });
+                                        toast.success(m.coupons.tags.saved);
+                                        await queryClient.invalidateQueries({ queryKey: ['customer', id] });
+                                        void queryClient.invalidateQueries({ queryKey: ['tags'] });
+                                    }}
+                                />
+                            </CardBody>
+                        </Card>
                         <Card>
                             <CardHeader title={m.customers.contact} />
                             <CardBody>

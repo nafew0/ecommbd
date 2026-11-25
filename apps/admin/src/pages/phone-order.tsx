@@ -31,7 +31,7 @@ import { useDebounced } from '../lib/use-debounced';
 const QUOTE = `
     query Quote($input: BdManualOrderInput!) {
         bdManualOrderQuote(input: $input) {
-            ... on BdManualOrderQuote { subTotal delivery discount codFee total paidNow codDue shippingMethodId deliveryOptions { id name price } }
+            ... on BdManualOrderQuote { subTotal itemsTotal promotions { name amount } couponCode delivery discount codFee total paidNow codDue shippingMethodId deliveryOptions { id name price } }
             ... on BdManualOrderError { reason message details }
         }
     }
@@ -49,6 +49,25 @@ const FROM_INCOMPLETE = `
         bdIncompleteCheckout(id: $id) { phone name districtId thanaId cart { variantId name quantity } }
     }
 `;
+const PREFILL =
+    'name phone alternatePhone districtId thanaId area streetLine1 landmark lines { variantId name quantity unitPrice }';
+const FROM_DRAFT = `
+    query FromDraft($id: ID!) { bdManualDraft(id: $id) { id rest prefill { ${PREFILL} } } }
+`;
+const FROM_ORDER = `
+    query FromOrder($id: ID!) {
+        bdOrderDuplicate(orderId: $id) { ${PREFILL} }
+        order(id: $id) { code customFields { orderNumber } }
+    }
+`;
+const SAVE_DRAFT = `
+    mutation SaveDraft($input: BdManualOrderInput!, $draftId: ID) {
+        saveBdManualDraft(input: $input, draftId: $draftId) {
+            ... on BdManualDraft { id }
+            ... on BdManualOrderError { reason message details }
+        }
+    }
+`;
 const FIND_VARIANT = `
     query FindVariant($search: String) { bdStock(search: $search, take: 20) { variantId name sku preview available price backorder } }
 `;
@@ -62,8 +81,23 @@ interface Line {
     unitPrice: number | null;
 }
 
+interface Prefill {
+    name: string | null;
+    phone: string | null;
+    alternatePhone: string | null;
+    districtId: string | null;
+    thanaId: string | null;
+    area: string | null;
+    streetLine1: string | null;
+    landmark: string | null;
+    lines: Array<{ variantId: string; name: string; quantity: number; unitPrice: number | null }>;
+}
+
 interface Quote {
     subTotal: number;
+    itemsTotal: number;
+    promotions: Array<{ name: string; amount: number }>;
+    couponCode: string | null;
     delivery: number;
     discount: number;
     codFee: number;
@@ -83,6 +117,7 @@ type QuoteResult = Quote | { reason: string; message: string; details: string[] 
 export function PhoneOrderPage() {
     const { messages: m } = useI18n();
     const o = m.phoneOrder;
+    const d = m.coupons.drafts;
     const { can } = useAuth();
     const format = useFormat();
     const toast = useToast();
@@ -98,6 +133,8 @@ export function PhoneOrderPage() {
     const [saveAddress, setSaveAddress] = useState(false);
     const [lines, setLines] = useState<Line[]>([]);
     const [discount, setDiscount] = useState<number | null>(null);
+    const [couponCode, setCouponCode] = useState('');
+    const [savingDraft, setSavingDraft] = useState(false);
     const [deliveryCharge, setDeliveryCharge] = useState<number | null>(null);
     const [shippingMethodId, setShippingMethodId] = useState('');
     const [paymentType, setPaymentType] = useState<ManualPaymentType>('cod');
@@ -154,6 +191,103 @@ export function PhoneOrderPage() {
             return { unavailable };
         },
     });
+    // A saved draft, or an order being duplicated (phase 26): the same form, filled in. Products are
+    // looked up again, so prices and stock are today's.
+    const draftParam = searchParams.get('draft');
+    const duplicateId = searchParams.get('duplicate');
+    const [draftId, setDraftId] = useState<string | null>(draftParam);
+    const fill = async (prefill: Prefill, keepPrices: boolean) => {
+        const found: Line[] = [];
+        const unavailable: string[] = [];
+        for (const line of prefill.lines) {
+            const { bdStock } = await adminApi<{ bdStock: PickedVariant[] }>(FIND_VARIANT, {
+                search: line.name,
+            });
+            const variant = bdStock.find(candidate => candidate.variantId === line.variantId);
+            if (variant && (variant.available > 0 || variant.backorder)) {
+                found.push({
+                    variant,
+                    quantity: line.quantity,
+                    unitPrice: keepPrices ? line.unitPrice : null,
+                });
+            } else {
+                unavailable.push(line.name);
+            }
+        }
+        setPhone(prefill.phone ?? '');
+        setName(prefill.name ?? '');
+        setAlternatePhone(prefill.alternatePhone ?? '');
+        setPlace({ districtId: prefill.districtId ?? '', thanaId: prefill.thanaId ?? '' });
+        setArea(prefill.area ?? '');
+        setStreet(prefill.streetLine1 ?? '');
+        setLandmark(prefill.landmark ?? '');
+        setLines(found);
+        return unavailable;
+    };
+    const fromDraft = useQuery({
+        queryKey: ['phoneOrderFromDraft', draftParam],
+        enabled: !!draftParam,
+        staleTime: Infinity,
+        queryFn: async () => {
+            const { bdManualDraft: draft } = await adminApi<{
+                bdManualDraft: { id: string; rest: Record<string, unknown>; prefill: Prefill } | null;
+            }>(FROM_DRAFT, { id: draftParam });
+            if (!draft) {
+                setDraftId(null);
+                return null;
+            }
+            const unavailable = await fill(draft.prefill, true);
+            const rest = draft.rest as {
+                discount?: number | null;
+                couponCode?: string | null;
+                deliveryCharge?: number | null;
+                payment?: {
+                    type?: string;
+                    method?: string | null;
+                    transactionId?: string | null;
+                    amount?: number | null;
+                };
+                source?: string;
+                note?: string | null;
+                sendSms?: boolean | null;
+                confirm?: boolean | null;
+                saveAddress?: boolean | null;
+            };
+            setDiscount(rest.discount ?? null);
+            setCouponCode(rest.couponCode ?? '');
+            setDeliveryCharge(rest.deliveryCharge ?? null);
+            const type = MANUAL_PAYMENT_TYPES.find(value => value === rest.payment?.type);
+            if (type) setPaymentType(type);
+            const paidBy = MANUAL_PAYMENT_METHODS.find(value => value === rest.payment?.method);
+            if (paidBy) setMethod(paidBy);
+            setTransactionId(rest.payment?.transactionId ?? '');
+            setAdvance(rest.payment?.amount ?? null);
+            const from = ORDER_SOURCES.find(value => value === rest.source);
+            if (from) setSource(from);
+            setNote(rest.note ?? '');
+            setSendSms(rest.sendSms ?? true);
+            setConfirm(rest.confirm ?? true);
+            setSaveAddress(rest.saveAddress ?? false);
+            return { unavailable };
+        },
+    });
+    const fromDuplicate = useQuery({
+        queryKey: ['phoneOrderFromOrder', duplicateId],
+        enabled: !!duplicateId,
+        staleTime: Infinity,
+        queryFn: async () => {
+            const result = await adminApi<{
+                bdOrderDuplicate: Prefill | null;
+                order: { code: string; customFields: { orderNumber: string | null } } | null;
+            }>(FROM_ORDER, { id: duplicateId });
+            if (!result.bdOrderDuplicate) return null;
+            const unavailable = await fill(result.bdOrderDuplicate, false);
+            return {
+                unavailable,
+                number: result.order?.customFields.orderNumber ?? result.order?.code ?? '',
+            };
+        },
+    });
     const e164 = useMemo(() => {
         const parsed = parseBdMobile(phone);
         return parsed.ok ? parsed.phone.e164 : null;
@@ -196,6 +330,7 @@ export function PhoneOrderPage() {
             unitPrice: line.unitPrice,
         })),
         discount: discount || null,
+        couponCode: couponCode.trim() || null,
         deliveryCharge,
         shippingMethodId: shippingMethodId || null,
         payment: {
@@ -238,10 +373,11 @@ export function PhoneOrderPage() {
         try {
             const { createBdManualOrder } = await adminApi<{
                 createBdManualOrder: { id: string } | { reason: string; message: string; details: string[] };
-            }>(CREATE, { input });
+            }>(CREATE, { input: { ...input, draftId } });
             if ('id' in createBdManualOrder) {
                 toast.success(o.created);
                 void queryClient.invalidateQueries({ queryKey: ['orders'] });
+                void queryClient.invalidateQueries({ queryKey: ['manualDrafts'] });
                 navigate(`/orders/${createBdManualOrder.id}`);
             } else {
                 const details = createBdManualOrder.details.filter(Boolean).join(', ');
@@ -256,9 +392,48 @@ export function PhoneOrderPage() {
         }
     };
 
+    // Kept as typed, unfinished address and all: nothing is checked until the order is created.
+    const saveDraft = async () => {
+        setSavingDraft(true);
+        setError(null);
+        try {
+            const { saveBdManualDraft } = await adminApi<{
+                saveBdManualDraft: { id: string } | { reason: string; message: string; details: string[] };
+            }>(SAVE_DRAFT, { input, draftId });
+            if ('id' in saveBdManualDraft) {
+                setDraftId(saveBdManualDraft.id);
+                toast.success(d.saved);
+                void queryClient.invalidateQueries({ queryKey: ['manualDrafts'] });
+                navigate('/orders/drafts');
+            } else {
+                setError(saveBdManualDraft.message);
+            }
+        } catch {
+            setError(m.errors.generic);
+        } finally {
+            setSavingDraft(false);
+        }
+    };
+    const prefillUnavailable = [
+        ...(fromDraft.data?.unavailable ?? []),
+        ...(fromDuplicate.data?.unavailable ?? []),
+    ];
+
     return (
         <Page width="wide">
             <PageHeader title={o.title} description={o.description} />
+            {(fromDraft.data || fromDuplicate.data) && (
+                <div className="mb-4 space-y-2">
+                    <Alert>
+                        {fromDraft.data
+                            ? d.fromDraft
+                            : d.fromDuplicate(m.orders.number(fromDuplicate.data!.number))}
+                    </Alert>
+                    {prefillUnavailable.length > 0 && (
+                        <Alert tone="warning">{o.unavailable(prefillUnavailable.join(', '))}</Alert>
+                    )}
+                </div>
+            )}
             {fromIncomplete.data && (
                 <div className="mb-4 space-y-2">
                     <Alert>{o.fromIncomplete}</Alert>
@@ -465,6 +640,22 @@ export function PhoneOrderPage() {
                                         )}
                                     </Field>
                                 )}
+                                <Field
+                                    label={m.coupons.order.field}
+                                    hint={m.coupons.order.fieldHint}
+                                    optional
+                                >
+                                    {control => (
+                                        <Input
+                                            {...control}
+                                            maxLength={40}
+                                            autoCapitalize="characters"
+                                            autoComplete="off"
+                                            value={couponCode}
+                                            onChange={e => setCouponCode(e.target.value)}
+                                        />
+                                    )}
+                                </Field>
                                 <Field label={o.paymentType}>
                                     {control => (
                                         <Select
@@ -571,9 +762,19 @@ export function PhoneOrderPage() {
                             {quoteError && <Alert tone="warning">{quoteError}</Alert>}
                             {totals && (
                                 <dl className="space-y-1 text-sm">
-                                    <Row label={o.subtotal}>
-                                        {format.money(totals.subTotal + totals.discount)}
-                                    </Row>
+                                    <Row label={o.subtotal}>{format.money(totals.itemsTotal)}</Row>
+                                    {totals.promotions.map((promotion, index) => (
+                                        <Row
+                                            key={index}
+                                            label={
+                                                promotion.name === totals.couponCode
+                                                    ? m.coupons.order.coupon(promotion.name)
+                                                    : promotion.name
+                                            }
+                                        >
+                                            {format.money(promotion.amount)}
+                                        </Row>
+                                    ))}
                                     {totals.discount > 0 && (
                                         <Row label={o.discount}>-{format.money(totals.discount)}</Row>
                                     )}
@@ -605,6 +806,15 @@ export function PhoneOrderPage() {
                                 onClick={() => void submit()}
                             >
                                 {o.create}
+                            </Button>
+                            <Button
+                                className="w-full"
+                                variant="secondary"
+                                loading={savingDraft}
+                                disabled={busy || (!lines.length && !name.trim() && !phone.trim())}
+                                onClick={() => void saveDraft()}
+                            >
+                                {d.save}
                             </Button>
                         </CardBody>
                     </Card>

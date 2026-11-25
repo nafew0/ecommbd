@@ -132,14 +132,14 @@ function liveness(res) {
 }
 
 /**
- * The path for the log: no query string, and keys masked: tracking tokens (`/t/<token>/`), payment
+ * The path for the log: no query string, and keys masked: tracking and review tokens (`/t/<token>/`, `/r/<token>/`), payment
  * attempt keys and tracking tokens under `/bd-pay/` (phase 18), courier webhook secrets (phase 19),
  * the SMS delivery-report secret (phase 23).
  */
 function logPath(url) {
     const pathname = url.split('?')[0];
     return pathname
-        .replace(/^((?:\/(?:en|bn))?\/t\/)[^/]+/, '$1…')
+        .replace(/^((?:\/(?:en|bn))?\/[tr]\/)[^/]+/, '$1…')
         .replace(/^(\/bd-pay\/(?:start|again|sslcommerz\/return|bkash\/callback)\/)[^/]+/, '$1…')
         .replace(/^(\/bd-courier\/webhook\/[a-z]+\/)[^/]+/, '$1…')
         .replace(/^(\/bd-sms\/delivery-report\/)[^/]+/, '$1…');

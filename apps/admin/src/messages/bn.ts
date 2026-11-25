@@ -1,8 +1,11 @@
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
 import type { Messages } from './en';
+import { couponsBn } from './coupons';
 import { couriers2Bn } from './couriers2';
+import { merchandisingBn } from './merchandising';
 import { migrationBn } from './migration';
 import { returnsBn } from './returns';
+import { quantityOffersBn, reviewsBn } from './reviews';
 import { staffBn } from './staff';
 
 /** Bangla strings. Terms follow docs/glossary.md; to be reviewed by merchants in phase 45. */
@@ -13,6 +16,10 @@ const n2 = (value: string) => asciiToBanglaDigits(value);
 export const bn: Messages = {
     migration: migrationBn,
     staff: staffBn,
+    coupons: couponsBn,
+    reviews: reviewsBn,
+    quantityOffers: quantityOffersBn,
+    merchandising: merchandisingBn,
     couriers2: couriers2Bn,
     returns: returnsBn,
     appName: 'স্টোর অ্যাডমিন',
@@ -114,6 +121,10 @@ export const bn: Messages = {
         pages: 'পেজ',
         marketing: 'মার্কেটিং',
         coupons: 'কুপন',
+        quantityOffers: 'পরিমাণ অফার',
+        bulkEdit: 'বাল্ক এডিট',
+        importExport: 'ইমপোর্ট ও এক্সপোর্ট',
+        customScripts: 'কাস্টম স্ক্রিপ্ট',
         tracking: 'ট্র্যাকিং',
         settings: 'সেটিংস',
         migration: 'WooCommerce মাইগ্রেশন',
@@ -144,6 +155,7 @@ export const bn: Messages = {
         myTasks: 'আমার কাজ',
         staffReport: 'স্টাফ রিপোর্ট',
         returnedParcels: 'ফেরত আসা পার্সেল',
+        draftOrders: 'ড্রাফট অর্ডার',
         reconciliation: 'COD রিকনসিলিয়েশন',
         reconciliationSettings: 'রিকনসিলিয়েশন',
         activityLog: 'কার্যক্রমের লগ',
@@ -280,6 +292,11 @@ export const bn: Messages = {
         notFound: 'এটি আর নেই। আবার বেছে নিন।',
         reserved: 'এই ঠিকানাটি ওয়েবসাইট নিজে ব্যবহার করে। অন্য ঠিকানা দিন।',
         taken: 'অন্য একটি পেজের এই ঠিকানা আছে।',
+        duplicate: 'এটি একবারের বেশি ব্যবহার হয়েছে।',
+        beforeStart: 'শেষ হওয়ার সময় শুরুর পরে হতে হবে।',
+        chooseProduct: 'একটি পণ্য বেছে নিন।',
+        chooseCategory: 'অন্তত একটি ক্যাটাগরি বেছে নিন।',
+        totalNeedsProduct: 'সবগুলো মিলিয়ে একটি দাম শুধু একটি পণ্যের জন্য চলে।',
         forbidden: 'আপনার রোলে এই কাজের অনুমতি নেই।',
         generic: 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
         network: 'সার্ভারের সাথে সংযোগ হচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
@@ -1441,7 +1458,7 @@ export const bn: Messages = {
         optionEn: 'ভ্যারিয়েশনের নাম (ইংরেজিতে)',
         isDefault: 'প্রথমে দেখাবে',
         variantEnabled: 'পাওয়া যাচ্ছে',
-        backorder: 'স্টক শেষ হলেও অর্ডার নিন (প্রি-অর্ডার)',
+        backorder: 'স্টক শেষ হলেও বিক্রি চালু রাখুন',
         variantImage: 'ছবি',
         removeVariant: 'সরান',
         addVariant: 'ভ্যারিয়েশন যোগ করুন',
@@ -1486,7 +1503,7 @@ export const bn: Messages = {
         empty: 'কিছু পাওয়া যায়নি।',
         columns: { product: 'পণ্য', available: 'বিক্রির জন্য আছে', onHand: 'দোকানে আছে' },
         low: 'কম',
-        preorder: 'প্রি-অর্ডার',
+        preorder: 'শেষ হলেও বিক্রি',
         reserved: (count: string) => `${count}টি অর্ডারে`,
         adjust: 'স্টক বদলান',
         adjustTitle: (name: string) => `স্টক বদলান: ${name}`,
@@ -1725,6 +1742,7 @@ export const bn: Messages = {
             paymentRejected: 'পেমেন্ট মেলেনি',
             otp: 'যাচাই কোড',
             incomplete: 'অসম্পূর্ণ অর্ডারের রিমাইন্ডার',
+            review: 'রিভিউ চাওয়া (ডেলিভারির পর)',
         },
         send: 'এই এসএমএস পাঠান',
         required: 'যারা এসএমএস বন্ধ করেছেন তাদেরও পাঠান',
@@ -1740,6 +1758,7 @@ export const bn: Messages = {
             storeName: 'দোকানের নাম',
             storePhone: 'দোকানের ফোন',
             code: 'যাচাই কোড',
+            reviewUrl: 'রিভিউ লিংক',
         },
         segments: (units: string, parts: string, cost: string) =>
             `${units} অক্ষর · ${parts}টি এসএমএস · প্রায় ${cost}`,

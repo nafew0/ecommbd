@@ -22,6 +22,7 @@ import {
 } from '@vendure/core';
 import { Brackets, In, type SelectQueryBuilder } from 'typeorm';
 import { canSeeContacts } from '../bd-core';
+import { tagPattern } from '../bd-tags/tag-pattern';
 
 export interface OrderListFilters {
     status?: string | null;
@@ -37,6 +38,10 @@ export interface OrderListFilters {
     campaign?: string | null;
     /** The sales page an order came from (phase 16). */
     salesPageId?: string | null;
+    /** An order tag, exactly (phase 26). */
+    tag?: string | null;
+    /** A tag of the order's customer: fraud, new, regular, vip or a custom one. */
+    customerTag?: string | null;
     /** newest (default), oldest, totalHigh or totalLow. */
     sort?: string | null;
 }
@@ -406,6 +411,15 @@ export class OrderListService {
             qb.andWhere('order.customFields.salesPageId = :salesPageId', {
                 salesPageId: String(filters.salesPageId),
             });
+        }
+        if (filters.tag) {
+            qb.andWhere('order.customFields.tags LIKE :tag', { tag: tagPattern(filters.tag) });
+        }
+        if (filters.customerTag) {
+            qb.andWhere(
+                `order.customerId IN (SELECT c."id" FROM "customer" c WHERE c."customFieldsTags" LIKE :customerTag)`,
+                { customerTag: tagPattern(filters.customerTag) },
+            );
         }
         if (filters.paymentType === 'cod') {
             qb.andWhere(`${SETTLED} = 0`);

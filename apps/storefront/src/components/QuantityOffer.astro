@@ -1,0 +1,96 @@
+---
+import { quantityOfferPrice, type QuantityPriceType } from '@ecommbd/shared/quantity-offers';
+import { pageContext } from '../lib/page';
+
+/**
+ * The product page's quantity offer (roadmap phase 26): "1 piece / 2 pieces / 4 pieces", each with
+ * its price, in place of the quantity box. Plain radio buttons named `quantity`, so the form posts
+ * to the cart as it always did and works without JavaScript. With variations, an option for more
+ * than one piece lets the shopper pick each further piece (`piece-<quantity>-<n>`); the first is
+ * the variation chosen above. The core works out the price again from the cart (bd-quantity-offers):
+ * nothing here is sent as a price.
+ */
+interface Props {
+    offer: {
+        priceType: string;
+        options: Array<{ quantity: number; value: number; label: string; isDefault: boolean }>;
+    };
+    variants: Array<{ id: string; priceWithTax: number; stockLevel: string; label: string }>;
+    /** The variation chosen when the page opens: its price is the one the options are worked out from. */
+    chosenId: string | undefined;
+    disabled: boolean;
+}
+
+/** More pieces than this in one option: every piece is the variation chosen above. */
+const MAX_PIECE_CHOICES = 6;
+
+const { offer, variants, chosenId, disabled } = Astro.props;
+const { s, format } = pageContext(Astro);
+const priceType = offer.priceType as QuantityPriceType;
+const unit = (variants.find(variant => variant.id === chosenId) ?? variants[0])?.priceWithTax ?? 0;
+// A percentage of different prices is a different amount for each variation: say the percentage.
+const pricesDiffer = new Set(variants.map(variant => variant.priceWithTax)).size > 1;
+const available = variants.filter(variant => variant.stockLevel !== 'OUT_OF_STOCK');
+const options = offer.options.map(option => {
+    const normal = unit * option.quantity;
+    const price = quantityOfferPrice(priceType, option, unit);
+    return {
+        ...option,
+        price,
+        // The saving depends on the variation when their prices differ: then only the price is said.
+        saving: pricesDiffer ? 0 : normal - price,
+        normal,
+        showPercent: priceType === 'percent' && pricesDiffer,
+        pieces:
+            variants.length > 1 && option.quantity > 1 && option.quantity <= MAX_PIECE_CHOICES
+                ? Array.from({ length: option.quantity - 1 }, (_, index) => index + 2)
+                : [],
+    };
+});
+---
+
+<fieldset class="quantity-offer" disabled={disabled}>
+    <legend>{s.offerLegend}</legend>
+    <div class="choice-list">
+        {
+            options.map(option => (
+                <div class="choice-block offer-option">
+                    <label class="choice">
+                        <input type="radio" name="quantity" value={option.quantity} checked={option.isDefault} />
+                        <span class="offer-name">
+                            {s.pieces(format.number(option.quantity), option.quantity === 1)}
+                            {option.label && <span class="offer-label">{option.label}</span>}
+                        </span>
+                        {option.showPercent ? (
+                            <span class="offer-price">{option.value > 0 ? s.offerPercent(format.number(option.value)) : ''}</span>
+                        ) : (
+                            <span class="offer-price">
+                                {format.price(option.price)}
+                                {option.saving > 0 && <s class="price-old">{format.price(option.normal)}</s>}
+                            </span>
+                        )}
+                        {!option.showPercent && option.saving > 0 && (
+                            <span class="muted">{s.offerSave(format.price(option.saving))}</span>
+                        )}
+                    </label>
+                    {option.pieces.length > 0 && (
+                        <div class="choice-panel offer-pieces">
+                            <p class="field-hint">{s.offerPieces}</p>
+                            {option.pieces.map(n => (
+                                <label class="offer-piece">
+                                    <span>{s.pieceNumber(format.number(n))}</span>
+                                    <select name={`piece-${option.quantity}-${n}`}>
+                                        <option value="">{s.sameAsFirst}</option>
+                                        {available.map(variant => (
+                                            <option value={variant.id}>{variant.label}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ))
+        }
+    </div>
+</fieldset>

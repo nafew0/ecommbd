@@ -27,6 +27,7 @@ describe('menu', () => {
             '/orders/campaigns',
             '/orders/unmapped-addresses',
             '/orders/returns',
+            '/orders/drafts',
             '/orders/woocommerce',
             '/orders/staff-report',
         ]);
@@ -42,6 +43,8 @@ describe('menu', () => {
             true,
             // Returned parcels: daily work for a COD shop.
             false,
+            // Draft orders (phase 26).
+            true,
             true,
             true,
         ]);
@@ -49,6 +52,11 @@ describe('menu', () => {
             '/products',
             '/products/categories',
             '/products/stock',
+            // Product reviews (phase 26): a queue to read, so not under "More".
+            '/products/reviews',
+            // Bulk edit and import/export (phase 26): occasional work, under "More".
+            '/products/bulk',
+            '/products/import',
             '/products/brands',
             '/products/purchases',
             '/products/suppliers',
@@ -74,7 +82,12 @@ describe('menu', () => {
             true,
             false,
         ]);
-        expect(menu[5]!.children!.map(child => child.to)).toEqual(['/marketing/tracking']);
+        expect(menu[5]!.children!.map(child => child.to)).toEqual([
+            '/marketing/tracking',
+            '/marketing/coupons',
+            '/marketing/quantity-offers',
+            '/marketing/scripts',
+        ]);
         // Online store lands on its overview (the editors are full screen, with no menu), and
         // holds the sales pages.
         expect(menu[6]!.area).toBe('store');
@@ -145,6 +158,10 @@ describe('menu', () => {
                     'ReadStaffReport',
                     'UpdateOrder',
                     'ReadFinance',
+                    'ReadPromotion',
+                    // Phase 26: bulk edit and custom scripts.
+                    'UpdateProduct',
+                    'ManageTracking',
                 ].includes(permission),
         );
         expect(menu.map(group => group.label)).toEqual(['home']);

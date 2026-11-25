@@ -31,6 +31,7 @@ import { WooRestConnector } from '../../src/plugins/woo-import/rest-connector';
 import { WooHelperService, chunkSignature, HELPER_STAGES } from '../../src/plugins/woo-import/helper.service';
 import { WooRedirectService } from '../../src/plugins/woo-import/redirect.service';
 import { WooOpenOrderService } from '../../src/plugins/woo-import/open-order.service';
+import { readRules } from '../../src/plugins/bd-coupons';
 import { LegacyOrder, WooIssue, WooRun, WooSource } from '../../src/plugins/woo-import/entities';
 import { WooChunk, WooExtra, WooLegacyAuth, WooPairing } from '../../src/plugins/woo-import/helper-entities';
 import { WooRecord } from '../../src/plugins/woo-import/helpers';
@@ -563,12 +564,10 @@ describe('M5 WooCommerce phases 21 and 22', () => {
             usage_limit: 10,
             usage_count: 3,
         });
-        expect(
-            await raw().getRepository(Promotion).findOneByOrFail({ couponCode: 'used3of10' }),
-        ).toMatchObject({
-            enabled: true,
-            usageLimit: 7,
-        });
+        // Kept in the store's own coupon rules (phase 26), which count uses by phone.
+        const used = await raw().getRepository(Promotion).findOneByOrFail({ couponCode: 'used3of10' });
+        expect(used).toMatchObject({ enabled: true, usageLimit: null });
+        expect(readRules(used)).toMatchObject({ type: 'percent', totalLimit: 7 });
         await extras.apply(ctx, source, latestRun, 'coupons', {
             ...fixture.coupons[0],
             id: 1002,

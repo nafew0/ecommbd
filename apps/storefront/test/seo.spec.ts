@@ -52,6 +52,65 @@ describe('JSON-LD', () => {
         ]);
     });
 
+    it('has a rating only from approved reviews by real customers (phase 26)', () => {
+        const base = { name: 'Panjabi', url: 'u', description: '', images: [], variants: [], brand: 'b' };
+        // No reviews, or none passed: no rating at all, not an empty one.
+        for (const data of [
+            product(base),
+            product({ ...base, reviews: { count: 0, average: 0, items: [] } }),
+        ]) {
+            expect(data).not.toHaveProperty('aggregateRating');
+            expect(data).not.toHaveProperty('review');
+        }
+        const data = product({
+            ...base,
+            reviews: {
+                count: 12,
+                average: 4.5,
+                items: [
+                    {
+                        name: 'করিম',
+                        rating: 5,
+                        text: 'ভালো </script><script>alert(1)</script>',
+                        reviewedAt: '2026-11-25T09:30:00.000Z',
+                    },
+                    { name: 'Salma', rating: 4, text: '', reviewedAt: '2024-03-05T10:20:30.000Z' },
+                ],
+            },
+        });
+        expect(data).toMatchObject({
+            aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: '4.5',
+                reviewCount: 12,
+                bestRating: 5,
+                worstRating: 1,
+            },
+            review: [
+                {
+                    '@type': 'Review',
+                    author: { '@type': 'Person', name: 'করিম' },
+                    datePublished: '2026-11-25',
+                    reviewRating: { '@type': 'Rating', ratingValue: 5, bestRating: 5, worstRating: 1 },
+                    reviewBody: 'ভালো </script><script>alert(1)</script>',
+                },
+                {
+                    '@type': 'Review',
+                    author: { '@type': 'Person', name: 'Salma' },
+                    datePublished: '2024-03-05',
+                    reviewRating: { '@type': 'Rating', ratingValue: 4, bestRating: 5, worstRating: 1 },
+                },
+            ],
+        });
+        expect(data.review![1]).not.toHaveProperty('reviewBody');
+        // A review's text can't end the script element it is printed in.
+        expect(jsonLd(data)).not.toContain('</script>');
+        // The count without the reviews on this page (a later page of reviews): still a rating.
+        const later = product({ ...base, reviews: { count: 12, average: 4.5, items: [] } });
+        expect(later).toHaveProperty('aggregateRating');
+        expect(later).not.toHaveProperty('review');
+    });
+
     it('leaves out the image and description when there are none', () => {
         const data = product({
             name: 'Lungi',

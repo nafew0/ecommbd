@@ -73,6 +73,7 @@ export const ASSIGNABLE_PERMISSIONS: ReadonlyArray<{
             'ManageBranch',
             'ReadPurchase',
             'ManagePurchase',
+            'ImportProducts',
         ],
     },
     {

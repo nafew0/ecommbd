@@ -1,6 +1,9 @@
+import { couponsEn } from './coupons';
 import { couriers2En } from './couriers2';
+import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
 import { returnsEn } from './returns';
+import { quantityOffersEn, reviewsEn } from './reviews';
 import { staffEn } from './staff';
 
 /**
@@ -10,6 +13,10 @@ import { staffEn } from './staff';
 export const en = {
     migration: migrationEn,
     staff: staffEn,
+    coupons: couponsEn,
+    reviews: reviewsEn,
+    quantityOffers: quantityOffersEn,
+    merchandising: merchandisingEn,
     couriers2: couriers2En,
     returns: returnsEn,
     appName: 'Store admin',
@@ -111,6 +118,10 @@ export const en = {
         pages: 'Pages',
         marketing: 'Marketing',
         coupons: 'Coupons',
+        quantityOffers: 'Quantity offers',
+        bulkEdit: 'Bulk edit',
+        importExport: 'Import and export',
+        customScripts: 'Custom scripts',
         tracking: 'Tracking',
         settings: 'Settings',
         migration: 'WooCommerce migration',
@@ -141,6 +152,7 @@ export const en = {
         myTasks: 'My tasks',
         staffReport: 'Staff report',
         returnedParcels: 'Returned parcels',
+        draftOrders: 'Draft orders',
         reconciliation: 'COD reconciliation',
         reconciliationSettings: 'Reconciliation',
         activityLog: 'Activity log',
@@ -277,6 +289,11 @@ export const en = {
         notFound: 'This no longer exists. Choose it again.',
         reserved: 'This address is used by the website itself. Choose another.',
         taken: 'Another page already has this address.',
+        duplicate: 'This is used more than once.',
+        beforeStart: 'The end must be after the start.',
+        chooseProduct: 'Choose a product.',
+        chooseCategory: 'Choose at least one category.',
+        totalNeedsProduct: 'A price for the pieces together works for one product only.',
         forbidden: 'Your role doesn’t allow this.',
         generic: 'Something went wrong. Please try again.',
         network: 'Can’t reach the server. Check your internet connection and try again.',
@@ -1443,7 +1460,7 @@ export const en = {
         optionEn: 'Variation name in English',
         isDefault: 'Shown first',
         variantEnabled: 'Available',
-        backorder: 'Take orders when out of stock (pre-order)',
+        backorder: 'Continue selling when out of stock',
         variantImage: 'Photo',
         removeVariant: 'Remove',
         addVariant: 'Add a variation',
@@ -1488,7 +1505,7 @@ export const en = {
         empty: 'Nothing found.',
         columns: { product: 'Product', available: 'Available', onHand: 'In the shop' },
         low: 'Low',
-        preorder: 'Pre-order',
+        preorder: 'Sells when out',
         reserved: (count: string) => `${count} in orders`,
         adjust: 'Change stock',
         adjustTitle: (name: string) => `Change stock: ${name}`,
@@ -1729,6 +1746,7 @@ export const en = {
             paymentRejected: 'Payment not matched',
             otp: 'Verification code',
             incomplete: 'Incomplete order reminder',
+            review: 'Ask for a review (after delivery)',
         },
         send: 'Send this SMS',
         required: 'Send even to customers who turned SMS off',
@@ -1744,6 +1762,7 @@ export const en = {
             storeName: 'store name',
             storePhone: 'store phone',
             code: 'verification code',
+            reviewUrl: 'review link',
         },
         segments: (units: string, parts: string, cost: string) =>
             `${units} characters · ${parts} SMS · about ${cost}`,

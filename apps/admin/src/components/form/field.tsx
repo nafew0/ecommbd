@@ -13,6 +13,8 @@ interface FieldProps {
     hint?: string;
     /** An error code (`required`, `invalidPhone`…), translated here. */
     error?: string;
+    /** The screen's own sentence for the error, already translated: shown as it is, before `error`. */
+    errorMessage?: string;
     optional?: boolean;
     badge?: ReactNode;
     children(control: ControlProps): ReactNode;
@@ -25,12 +27,12 @@ export function errorText(m: Messages, code: string | undefined): string | undef
 }
 
 /** Label, control, hint and error, wired together for screen readers. */
-export function Field({ label, hint, error, optional, badge, children }: FieldProps) {
+export function Field({ label, hint, error, errorMessage, optional, badge, children }: FieldProps) {
     const m = useMessages();
     const id = useId();
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
-    const message = errorText(m, error);
+    const message = errorMessage || errorText(m, error);
     const describedBy = [hint && hintId, message && errorId].filter(Boolean).join(' ') || undefined;
     return (
         <div className="space-y-1.5" data-field-error={message ? 'true' : undefined}>

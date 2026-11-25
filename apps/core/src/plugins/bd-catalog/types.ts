@@ -19,6 +19,8 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
         lengthCm?: number | null;
         widthCm?: number | null;
         heightCm?: number | null;
+        /** Phase 26: low at this many or fewer available. Null uses the store's alert quantity. */
+        stockAlertQuantity?: number | null;
     }
     interface CustomCollectionFields {
         bdCategory?: boolean;

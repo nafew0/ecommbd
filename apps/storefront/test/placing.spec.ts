@@ -51,6 +51,8 @@ class FakeCore {
             shippingLines: [],
             surcharges: [],
             discounts: [],
+            couponCodes: [],
+            bdCoupon: null,
             payments: [],
             lines: this.lines.map(line => ({
                 id: line.id,

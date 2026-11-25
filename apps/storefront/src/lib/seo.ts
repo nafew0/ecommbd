@@ -89,12 +89,26 @@ export interface ProductLdInput {
     description: string;
     /** Absolute image URLs; none gives no `image` at all (not an empty value). */
     images: string[];
-    variants: Array<{ sku: string; priceWithTax: number; stockLevel: string }>;
+    /** `bdOnOrder`: sold when out of stock, and none in stock now (phase 26). */
+    variants: Array<{ sku: string; priceWithTax: number; stockLevel: string; bdOnOrder?: boolean }>;
     brand: string;
+    /**
+     * Approved reviews by real customers (phase 26): their number and average, and the ones on this
+     * page. Reviews staff typed in are never passed here. Left out, or a count of 0: no rating at all.
+     */
+    reviews?: {
+        count: number;
+        average: number;
+        items: Array<{ name: string; rating: number; text: string; reviewedAt: string }>;
+    };
 }
 
-const availability = (stockLevel: string) =>
-    stockLevel === 'OUT_OF_STOCK' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock';
+const availability = (stockLevel: string, onOrder = false) =>
+    stockLevel === 'OUT_OF_STOCK'
+        ? 'https://schema.org/OutOfStock'
+        : onOrder
+          ? 'https://schema.org/BackOrder'
+          : 'https://schema.org/InStock';
 
 /** Product with one Offer per variant: price in taka (BDT), availability and condition. */
 export function product(input: ProductLdInput) {
@@ -107,13 +121,40 @@ export function product(input: ProductLdInput) {
         ...(input.images.length ? { image: input.images } : {}),
         ...(input.variants[0]?.sku ? { sku: input.variants[0].sku } : {}),
         brand: { '@type': 'Brand', name: input.brand },
+        ...(input.reviews && input.reviews.count > 0
+            ? {
+                  aggregateRating: {
+                      '@type': 'AggregateRating',
+                      ratingValue: input.reviews.average.toFixed(1),
+                      reviewCount: input.reviews.count,
+                      bestRating: 5,
+                      worstRating: 1,
+                  },
+                  ...(input.reviews.items.length
+                      ? {
+                            review: input.reviews.items.map(review => ({
+                                '@type': 'Review',
+                                author: { '@type': 'Person', name: review.name },
+                                datePublished: review.reviewedAt.slice(0, 10),
+                                reviewRating: {
+                                    '@type': 'Rating',
+                                    ratingValue: review.rating,
+                                    bestRating: 5,
+                                    worstRating: 1,
+                                },
+                                ...(review.text ? { reviewBody: review.text } : {}),
+                            })),
+                        }
+                      : {}),
+              }
+            : {}),
         offers: input.variants.map(variant => ({
             '@type': 'Offer',
             url: input.url,
             ...(variant.sku ? { sku: variant.sku } : {}),
             priceCurrency: 'BDT',
             price: (variant.priceWithTax / 100).toFixed(2),
-            availability: availability(variant.stockLevel),
+            availability: availability(variant.stockLevel, variant.bdOnOrder),
             itemCondition: 'https://schema.org/NewCondition',
         })),
     };

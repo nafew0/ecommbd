@@ -122,25 +122,38 @@ export const variantCatalogCustomFields: CustomFieldConfig[] = [
         public: true,
         label: text('Shown first', 'প্রথমে দেখাবে'),
     },
+    // Phase 26: the variation's own stock alert quantity; empty uses the store's.
+    {
+        name: 'stockAlertQuantity',
+        type: 'int',
+        nullable: true,
+        public: false,
+        label: text('Stock alert quantity', 'স্টক অ্যালার্টের পরিমাণ'),
+        validate: (value: unknown) =>
+            value == null ||
+            (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 10_000)
+                ? undefined
+                : 'Enter a whole number',
+    },
     // Phase 55: parcel size next to the weight, whole centimetres.
-    ...(['length', 'width', 'height'] as const).map(
-        (side): CustomFieldConfig => ({
-            name: `${side}Cm`,
-            type: 'int',
-            nullable: true,
-            public: false,
-            label: {
-                length: text('Length (cm)', 'দৈর্ঘ্য (সেমি)'),
-                width: text('Width (cm)', 'প্রস্থ (সেমি)'),
-                height: text('Height (cm)', 'উচ্চতা (সেমি)'),
-            }[side],
-            validate: (value: unknown) =>
-                value == null ||
-                (Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= CATALOG_LIMITS.maxCm)
-                    ? undefined
-                    : 'Enter whole centimetres',
-        }),
-    ),
+    ...(['length', 'width', 'height'] as const).map((side): CustomFieldConfig => ({
+        name: `${side}Cm`,
+        type: 'int',
+        nullable: true,
+        public: false,
+        label: {
+            length: text('Length (cm)', 'দৈর্ঘ্য (সেমি)'),
+            width: text('Width (cm)', 'প্রস্থ (সেমি)'),
+            height: text('Height (cm)', 'উচ্চতা (সেমি)'),
+        }[side],
+        validate: (value: unknown) =>
+            value == null ||
+            (Number.isSafeInteger(value) &&
+                (value as number) > 0 &&
+                (value as number) <= CATALOG_LIMITS.maxCm)
+                ? undefined
+                : 'Enter whole centimetres',
+    })),
 ];
 
 /** Our categories are collections marked with this, filled by the products' category field. */

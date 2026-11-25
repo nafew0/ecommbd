@@ -2,7 +2,8 @@ import { env } from '../env';
 import { DataCache } from './cache';
 import { type ResultOf, shopQuery } from './core';
 import type { Lang } from './i18n';
-import { MENUS, META_CONFIG, SETTINGS, TOP_COLLECTIONS } from './queries';
+import { type CustomScriptsConfig, NO_CUSTOM_SCRIPTS } from './custom-scripts';
+import { CUSTOM_SCRIPTS, MENUS, META_CONFIG, SETTINGS, TOP_COLLECTIONS } from './queries';
 
 /** Store-wide data every page needs, through the data cache (see cache.ts). */
 
@@ -51,6 +52,20 @@ export function getMetaConfig(): Promise<MetaConfig> {
             purchaseTrigger: 'confirmed',
             purchaseValue: 'withoutDelivery',
         }));
+}
+
+/**
+ * Custom scripts (phase 26), with the store's settings in the data cache: a save purges it. None
+ * when the core can't say: a merchant's script never stops a page.
+ */
+export function getCustomScripts(): Promise<CustomScriptsConfig> {
+    return dataCache()
+        .get(
+            'custom-scripts',
+            ['settings'],
+            async () => (await shopQuery(CUSTOM_SCRIPTS, {}, 'bn')).bdCustomScripts,
+        )
+        .catch(() => NO_CUSTOM_SCRIPTS);
 }
 
 export function getMenus(lang: Lang): Promise<Menus> {

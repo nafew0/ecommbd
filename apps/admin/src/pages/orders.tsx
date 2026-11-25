@@ -1,4 +1,5 @@
 import { BD_ORDER_STATUSES, type BdOrderStatus } from '@ecommbd/shared/order-status';
+import { CUSTOMER_TAGS } from '@ecommbd/shared/promotions';
 import { PRINT_DOCUMENTS, type PrintDocument } from '@ecommbd/shared/print-settings';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Eye, Plus, Printer, ShoppingBag, Truck } from 'lucide-react';
@@ -9,6 +10,7 @@ import { BulkBookingProgress, type BulkRun, bulkStart } from '../components/cour
 import { DistrictName } from '../components/address/place-name';
 import { type Column, ListPage, type ListTab } from '../components/list-page';
 import { RiskBadge } from '../components/orders/risk-badge';
+import { TagBadges, useTagLabel, useTags } from '../components/tags';
 import { PaymentBadge, StatusBadge } from '../components/orders/status';
 import { Button } from '../components/ui/button';
 import { Dialog } from '../components/ui/dialog';
@@ -41,14 +43,17 @@ const PROFITS = `
 
 const ORDERS = `
     query Orders($status: String, $search: String, $dateFrom: String, $dateTo: String, $districtId: String,
-        $paymentType: String, $campaign: String, $salesPageId: ID, $sort: String, $skip: Int, $take: Int) {
+        $paymentType: String, $campaign: String, $salesPageId: ID, $tag: String, $customerTag: String,
+        $sort: String, $skip: Int, $take: Int) {
         bdOrders(status: $status, search: $search, dateFrom: $dateFrom, dateTo: $dateTo, districtId: $districtId,
-            paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId, sort: $sort, skip: $skip, take: $take) {
+            paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId, tag: $tag,
+            customerTag: $customerTag, sort: $sort, skip: $skip, take: $take) {
             totalItems
             items { ...BdOrderRow bdPrint { invoicePrintedAt slipPrintedAt stickerPrintedAt } }
         }
         bdOrderCounts(search: $search, dateFrom: $dateFrom, dateTo: $dateTo, districtId: $districtId,
-            paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId) { status count }
+            paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId, tag: $tag,
+            customerTag: $customerTag) { status count }
     }
     ${ORDER_FIELDS}
 `;
@@ -74,6 +79,9 @@ interface Filters {
     /** utm_campaign, exactly (phase 16). */
     campaign: string;
     salesPageId: string;
+    /** An order tag, and a tag of the order's customer (phase 26). */
+    tag: string;
+    customerTag: string;
 }
 
 const NO_FILTERS: Filters = {
@@ -83,6 +91,8 @@ const NO_FILTERS: Filters = {
     paymentType: '',
     campaign: '',
     salesPageId: '',
+    tag: '',
+    customerTag: '',
 };
 
 /** All orders (roadmap phase 04): status tabs with counts, search, Dhaka-date and other filters. */
@@ -100,6 +110,9 @@ export function OrdersPage() {
         campaign: params.get('campaign') ?? '',
         salesPageId: params.get('salesPageId') ?? '',
     }));
+    const tags = useTags();
+    const tagLabel = useTagLabel();
+    const customerTagOptions = [...new Set([...CUSTOMER_TAGS, ...(tags.data?.customer ?? [])])];
     const salesPages = useQuery({
         queryKey: ['salesPages', 'filter'],
         queryFn: () => fetchSalesPages('', 0, 100),
@@ -160,6 +173,8 @@ export function OrdersPage() {
                 paymentType: filters.paymentType || null,
                 campaign: filters.campaign.trim() || null,
                 salesPageId: filters.salesPageId || null,
+                tag: filters.tag || null,
+                customerTag: filters.customerTag || null,
                 sort,
                 skip: (page - 1) * pageSize,
                 take: pageSize,
@@ -220,8 +235,9 @@ export function OrdersPage() {
             key: 'customer',
             header: c.customer,
             cell: row => (
-                <span className="break-words">
+                <span className="inline-flex flex-wrap items-center gap-1.5 break-words">
                     {row.shippingAddress?.fullName ?? row.customer?.firstName}
+                    <TagBadges tags={row.customer?.customFields.tags} />
                 </span>
             ),
         },
@@ -250,6 +266,7 @@ export function OrdersPage() {
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={row.bd.status} />
                     <RiskBadge risk={row.bdRisk} otpStatus={row.bdOtpStatus} />
+                    <TagBadges tags={row.customFields.tags} />
                 </span>
             ),
         },
@@ -326,6 +343,11 @@ export function OrdersPage() {
                             {m.finder.createOrder}
                         </Button>
                     )
+                }
+                menu={
+                    can('CreateManualOrder')
+                        ? [{ label: m.coupons.drafts.open, onSelect: () => void navigate('/orders/drafts') }]
+                        : undefined
                 }
             />
             {/* Orders imported from WooCommerce are history kept on their own page: say where. */}
@@ -460,6 +482,38 @@ export function OrdersPage() {
                                         {salesPages.data!.items.map(item => (
                                             <option key={item.id} value={item.id}>
                                                 {item.title}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </label>
+                            )}
+                            <label className="text-sm">
+                                <span className="block text-ink-muted">{m.coupons.tags.filterCustomer}</span>
+                                <Select
+                                    value={filters.customerTag}
+                                    onChange={event => setFilter('customerTag', event.target.value)}
+                                    className="w-40"
+                                >
+                                    <option value="">{m.coupons.tags.any}</option>
+                                    {customerTagOptions.map(option => (
+                                        <option key={option} value={option}>
+                                            {tagLabel(option)}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </label>
+                            {(tags.data?.order.length ?? 0) > 0 && (
+                                <label className="text-sm">
+                                    <span className="block text-ink-muted">{m.coupons.tags.filterOrder}</span>
+                                    <Select
+                                        value={filters.tag}
+                                        onChange={event => setFilter('tag', event.target.value)}
+                                        className="w-40"
+                                    >
+                                        <option value="">{m.coupons.tags.any}</option>
+                                        {tags.data!.order.map(option => (
+                                            <option key={option} value={option}>
+                                                {option}
                                             </option>
                                         ))}
                                     </Select>

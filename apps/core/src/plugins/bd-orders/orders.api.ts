@@ -202,6 +202,10 @@ export const ordersAdminApiExtensions = gql`
             campaign: String
             "The sales page the orders came from"
             salesPageId: ID
+            "An order tag, exactly"
+            tag: String
+            "A tag of the order's customer (fraud, new, regular, vip or a custom one)"
+            customerTag: String
             "newest (default), oldest, totalHigh or totalLow"
             sort: String
             skip: Int
@@ -216,6 +220,8 @@ export const ordersAdminApiExtensions = gql`
             paymentType: String
             campaign: String
             salesPageId: ID
+            tag: String
+            customerTag: String
         ): [BdOrderStatusCount!]!
         "New orders to call, oldest first; snoozed: only those set to call later. Orders other staff picked are left out, except for managers (ReadStaffReport)"
         bdConfirmationQueue(snoozed: Boolean, skip: Int, take: Int): OrderList!

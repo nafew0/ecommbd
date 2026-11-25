@@ -74,6 +74,25 @@ export function formInteger(value: FormDataEntryValue | null, min: number, max: 
 
 const MAX_QUANTITY = 99;
 
+/**
+ * How many of each variation an "add" asks for. Normally all of one. A quantity offer on a product
+ * with variations (phase 26) lets the shopper choose each further piece: `piece-<quantity>-<n>` for
+ * pieces 2 to `quantity`; an empty or missing one is the variation chosen for the first piece.
+ */
+export function piecesByVariant(
+    variantId: string,
+    quantity: number,
+    /** A form field's value when it is an ID, else null. */
+    id: (name: string) => string | null,
+): Map<string, number> {
+    const counts = new Map<string, number>([[variantId, 1]]);
+    for (let piece = 2; piece <= quantity; piece += 1) {
+        const chosen = id(`piece-${quantity}-${piece}`) ?? variantId;
+        counts.set(chosen, (counts.get(chosen) ?? 0) + 1);
+    }
+    return counts;
+}
+
 /** Carries out one cart change from a form. */
 export async function cartAction(
     shopper: ShopperContext,
@@ -94,8 +113,13 @@ export async function cartAction(
         const variantId = id('variantId');
         const quantity = formInteger(form.get('quantity'), 1, MAX_QUANTITY) ?? 1;
         if (!variantId) return { intent, order: await activeOrder(shopper), message: s.chooseOption };
-        result = (await shopQuery(ADD_TO_CART, { variantId, quantity }, shopper.lang, shopper))
-            .addItemToOrder;
+        // One request per variation; the first refusal (stock, the cart's limit) ends it.
+        for (const [piece, count] of piecesByVariant(variantId, quantity, id)) {
+            result = (
+                await shopQuery(ADD_TO_CART, { variantId: piece, quantity: count }, shopper.lang, shopper)
+            ).addItemToOrder;
+            if (result.__typename !== 'Order') break;
+        }
     } else if (intent === 'update' || intent === 'remove') {
         const lineId = id('lineId');
         const quantity = intent === 'remove' ? 0 : formInteger(form.get('quantity'), 0, MAX_QUANTITY);

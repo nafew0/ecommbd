@@ -16,8 +16,8 @@ export const ORDER_FIELDS = `
         totalWithTax
         subTotalWithTax
         shippingWithTax
-        customFields { orderNumber customerNote }
-        customer { id firstName lastName customFields { phone } }
+        customFields { orderNumber customerNote tags }
+        customer { id firstName lastName customFields { phone tags } }
         shippingAddress {
             fullName
             phoneNumber
@@ -62,12 +62,12 @@ export interface OrderRow {
     totalWithTax: number;
     subTotalWithTax: number;
     shippingWithTax: number;
-    customFields: { orderNumber: string | null; customerNote: string | null };
+    customFields: { orderNumber: string | null; customerNote: string | null; tags: string[] | null };
     customer: {
         id: string;
         firstName: string;
         lastName: string;
-        customFields: { phone: string | null };
+        customFields: { phone: string | null; tags: string[] | null };
     } | null;
     shippingAddress: {
         fullName: string | null;

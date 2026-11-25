@@ -59,6 +59,10 @@ export const manualOrdersAdminApiExtensions = gql`
         saveAddress: Boolean
         lines: [BdManualLineInput!]!
         discount: Money
+        "A coupon code, checked like the shop's (by this customer's phone)"
+        couponCode: String
+        "The saved draft this order is made from: deleted once the order is placed"
+        draftId: ID
         deliveryCharge: Money
         shippingMethodId: ID
         payment: BdManualPaymentInput!
@@ -75,8 +79,19 @@ export const manualOrdersAdminApiExtensions = gql`
         price: Money!
     }
 
+    type BdQuotePromotion {
+        name: String!
+        "Negative"
+        amount: Money!
+    }
+
     type BdManualOrderQuote {
         subTotal: Money!
+        "The items at their own prices, before coupons, offers and the staff discount"
+        itemsTotal: Money!
+        "The coupon and automatic promotions on the order"
+        promotions: [BdQuotePromotion!]!
+        couponCode: String
         delivery: Money!
         discount: Money!
         codFee: Money!
@@ -111,13 +126,71 @@ export const manualOrdersAdminApiExtensions = gql`
         note: String
     }
 
+    type BdOrderEditQuote {
+        previousTotal: Money!
+        total: Money!
+        "Coupon codes the edit takes off, because they no longer qualify on the changed order"
+        couponsRemoved: [String!]!
+    }
+
+    union BdOrderEditQuoteResult = BdOrderEditQuote | BdManualOrderError
+
+    type BdPrefillLine {
+        variantId: ID!
+        name: String!
+        quantity: Int!
+        unitPrice: Money
+    }
+
+    "What the phone-order form starts with: a saved draft, or an order being duplicated"
+    type BdOrderPrefill {
+        name: String
+        phone: String
+        alternatePhone: String
+        districtId: String
+        thanaId: String
+        area: String
+        streetLine1: String
+        landmark: String
+        lines: [BdPrefillLine!]!
+    }
+
+    "A phone order saved before it was finished. Deleted 7 days after it was last saved."
+    type BdManualDraft {
+        id: ID!
+        updatedAt: DateTime!
+        expiresAt: DateTime!
+        itemCount: Int!
+        "The items at today's prices"
+        subTotal: Money!
+        prefill: BdOrderPrefill!
+        "The rest of the form: discount, couponCode, deliveryCharge, payment, source, note, sendSms, confirm, saveAddress"
+        rest: JSON!
+    }
+
+    type BdManualDraftList {
+        items: [BdManualDraft!]!
+        totalItems: Int!
+    }
+
+    union BdManualDraftResult = BdManualDraft | BdManualOrderError
+
     extend type Query {
         "What a manual order will cost (nothing is saved)"
         bdManualOrderQuote(input: BdManualOrderInput!): BdManualOrderQuoteResult!
+        "What an edit would cost, and whether the order's coupon survives it (nothing is saved)"
+        bdOrderEditQuote(input: BdEditOrderInput!): BdOrderEditQuoteResult!
+        bdManualDrafts(skip: Int, take: Int): BdManualDraftList!
+        bdManualDraft(id: ID!): BdManualDraft
+        "A placed order's customer, address and items, to start a new phone order from"
+        bdOrderDuplicate(orderId: ID!): BdOrderPrefill
     }
 
     extend type Mutation {
         createBdManualOrder(input: BdManualOrderInput!): BdManualOrderResult!
         editBdOrder(input: BdEditOrderInput!): BdManualOrderResult!
+        "Saves the form as a draft (nothing is checked yet). draftId: the draft it replaces."
+        saveBdManualDraft(input: BdManualOrderInput!, draftId: ID): BdManualDraftResult!
+        deleteBdManualDraft(id: ID!): Boolean!
     }
 `;

@@ -1,6 +1,8 @@
+import { TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, PostgresInitializer, registerInitializer } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BdReview } from '../../src/plugins/bd-reviews';
 import { ADD_ITEM, DHAKA, MIRPUR, placePhoneOrder } from '../support/checkout';
 import {
     type Answer,
@@ -56,14 +58,32 @@ const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell]> = {
     'list customers':                         [YES,   YES,     YES,    NO,     NO],
     'export the activity log':                [YES,   NO,      NO,     NO,     NO],
     'export transactions':                    [YES,   NO,      NO,     NO,     NO],
+    'export products':                        [YES,   NO,      NO,     NO,     NO],
+    'export customers':                       [YES,   NO,      NO,     NO,     NO],
+    'import products':                        [YES,   YES,     NO,     NO,     NO],
+    'bulk edit prices and stock':             [YES,   YES,     NO,     NO,     NO],
+    'undo the last bulk edit':                [YES,   YES,     NO,     NO,     NO],
     'edit a product or its price':            [YES,   YES,     NO,     NO,     NO],
     'adjust stock':                           [YES,   YES,     NO,     NO,     NO],
     'read cost and profit':                   [YES,   YES,     NO,     NO,     NO],
     'change store settings':                  [YES,   NO,      NO,     NO,     NO],
     'change tracking settings':               [YES,   YES,     NO,     NO,     YES],
+    'change custom scripts':                  [YES,   YES,     NO,     NO,     YES],
+    'allow custom scripts on the checkout':   [YES,   NO,      NO,     NO,     NO],
+    'change the stock alert settings':        [YES,   YES,     NO,     NO,     NO],
     'edit pages and menus':                   [YES,   YES,     NO,     NO,     YES],
     'edit the storefront design':             [YES,   YES,     NO,     NO,     YES],
     'manage coupons':                         [YES,   YES,     NO,     NO,     YES],
+    'create or change a coupon':              [YES,   YES,     NO,     NO,     YES],
+    'see the coupon list':                    [YES,   YES,     YES,    NO,     YES],
+    'manage quantity offers':                 [YES,   YES,     NO,     NO,     YES],
+    'see the quantity offers':                [YES,   YES,     YES,    NO,     YES],
+    'moderate reviews':                       [YES,   YES,     NO,     NO,     YES],
+    "a reviewer's phone in the review queue": [FULL,  FULL,    NO,     NO,     MASKED],
+    'tag a customer':                         [YES,   YES,     YES,    NO,     NO],
+    'tag an order':                           [YES,   YES,     YES,    YES,    NO],
+    'save and list draft orders':             [YES,   YES,     YES,    NO,     NO],
+    'duplicate an order':                     [YES,   YES,     YES,    NO,     NO],
     'manage staff':                           [YES,   NO,      NO,     NO,     NO],
     'invite staff':                           [YES,   NO,      NO,     NO,     NO],
     'read the activity log':                  [YES,   YES,     NO,     NO,     NO],
@@ -193,6 +213,17 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
         allowedUnlessForbidden(await as(role, '{ customers(options: { take: 1 }) { totalItems } }')),
     'export the activity log': async role => allowedUnlessForbidden(await as(role, '{ bdActivityLogCsv }')),
     'export transactions': async role => allowedUnlessForbidden(await as(role, '{ bdTransactionsCsv }')),
+    // Phase 26: ExportData on top of the screen's own permission; ImportProducts; the bulk grid.
+    'export products': async role => allowedUnlessForbidden(await as(role, '{ bdProductsCsv }')),
+    'export customers': async role => allowedUnlessForbidden(await as(role, '{ bdCustomersCsv }')),
+    'import products': async role =>
+        allowedUnlessForbidden(await as(role, '{ bdProductImport(id: "T_999999") { id } }')),
+    'bulk edit prices and stock': async role =>
+        allowedUnlessForbidden(
+            await as(role, 'mutation { applyBdBulkEdit(changes: []) { errors { code } } }'),
+        ),
+    'undo the last bulk edit': async role =>
+        allowedUnlessForbidden(await as(role, 'mutation { undoBdBulkEdit(id: "T_999999") { restored } }')),
     'edit a product or its price': async role =>
         allowedUnlessForbidden(
             await as(role, 'mutation { saveBdProduct(input: {}) { errors { path code } } }'),
@@ -213,11 +244,107 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
         allowedUnlessForbidden(
             await as(role, 'mutation { updateBdMetaSettings(input: {}) { errors { path code } } }'),
         ),
+    'change custom scripts': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                'mutation ($input: JSON!) { saveBdCustomScripts(input: $input) { errors { code } } }',
+                {
+                    input: { domains: ['not a domain'] },
+                },
+            ),
+        ),
+    // The owner turns it on (and off again, so the next role starts from "off" too).
+    'allow custom scripts on the checkout': async role => {
+        const save = (allowCheckout: boolean) =>
+            as(role, 'mutation ($input: JSON!) { saveBdCustomScripts(input: $input) { errors { code } } }', {
+                input: { allowCheckout, domains: [], keep: [], add: [] },
+            });
+        const cell = allowedUnlessForbidden(await save(true));
+        if (cell === YES) await save(false);
+        return cell;
+    },
+    'change the stock alert settings': async role =>
+        allowedUnlessForbidden(
+            await as(role, 'mutation { updateBdLowStockSettings(input: {}) { errors { path code } } }'),
+        ),
     'edit pages and menus': async role =>
         allowedUnlessForbidden(await as(role, 'mutation { saveBdPage(input: {}) { errors { path code } } }')),
     'edit the storefront design': async role => allowedUnlessForbidden(await as(role, '{ bdThemeSettings }')),
     'manage coupons': async role =>
         allowedUnlessForbidden(await as(role, 'mutation { deletePromotion(id: "T_999999") { result } }')),
+    // Phase 26. Our own coupon calls check the same Vendure promotion permissions.
+    'create or change a coupon': async role => {
+        const answer = await as(
+            role,
+            'mutation { saveBdCoupon(input: { automatic: false, code: "", type: "fixed", value: 100 }) { errors { path code } } deleteBdCoupon(id: "T_999999") setBdCouponEnabled(id: "T_999999", enabled: false) { id } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.data.saveBdCoupon.errors[0]).toEqual({ path: 'code', code: 'required' });
+        return YES;
+    },
+    'see the coupon list': async role =>
+        allowedUnlessForbidden(await as(role, '{ bdCoupons { totalItems } }')),
+    // Phase 26, part B. Quantity offers are promotions too; reviews need ManageContent.
+    'manage quantity offers': async role => {
+        const answer = await as(
+            role,
+            'mutation { saveBdQuantityOffer(input: { name: "", scope: "all", priceType: "percent", options: [] }) { errors { path code } } deleteBdQuantityOffer(id: "T_999999") setBdQuantityOfferEnabled(id: "T_999999", enabled: false) { id } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.data.saveBdQuantityOffer.errors[0]).toEqual({ path: 'name', code: 'required' });
+        return YES;
+    },
+    'see the quantity offers': async role =>
+        allowedUnlessForbidden(await as(role, '{ bdQuantityOffers { id } }')),
+    'moderate reviews': async role => {
+        const answer = await as(
+            role,
+            'mutation { setBdReviewStatus(ids: ["T_999999"], status: "approved") createBdReview(input: { productId: "T_999999", rating: 5, name: "x" }) { errors { path code } } updateBdReviewSettings(input: { autoPublishVerified: false, blockedWords: [] }) { errors { code } } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.data.setBdReviewStatus).toBe(0);
+        expect(answer.data.createBdReview.errors).toEqual([{ path: 'productId', code: 'notFound' }]);
+        return YES;
+    },
+    "a reviewer's phone in the review queue": async role => {
+        const answer = await as(
+            role,
+            '{ bdReviews(take: 100) { items { phone } } bdReviewCounts { pending } }',
+        );
+        if (forbidden(answer)) return NO;
+        const phones = (answer.data.bdReviews.items as Array<{ phone: string }>).map(item => item.phone);
+        expect(phones).toHaveLength(1);
+        if (phones[0] === CUSTOMER_PHONE) return FULL;
+        expect(phones[0]).toBe('01******111');
+        return MASKED;
+    },
+    'tag a customer': async role => {
+        const answer = await as(
+            role,
+            'mutation { setBdCustomerTags(customerId: "T_999999", tags: ["vip"]) { id } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.errors?.[0]?.message).toMatch(/No Customer/);
+        return YES;
+    },
+    'tag an order': async role => {
+        const answer = await as(role, 'mutation { setBdOrderTags(orderId: "T_999999", tags: ["x"]) { id } }');
+        if (forbidden(answer)) return NO;
+        expect(answer.errors?.[0]?.message).toMatch(/No Order/);
+        return YES;
+    },
+    'save and list draft orders': async role => {
+        const listed = await as(role, '{ bdManualDrafts { totalItems } }');
+        const saved = await as(
+            role,
+            'mutation { saveBdManualDraft(input: { customer: { name: "", phone: "" }, address: { districtId: "", thanaId: "", streetLine1: "" }, lines: [], payment: { type: "cod" }, source: "phone" }) { ... on BdManualOrderError { reason } } deleteBdManualDraft(id: "T_999999") }',
+        );
+        expect(forbidden(listed)).toBe(forbidden(saved));
+        return allowedUnlessForbidden(saved);
+    },
+    'duplicate an order': async role =>
+        allowedUnlessForbidden(await as(role, '{ bdOrderDuplicate(orderId: "T_999999") { name } }')),
     'manage staff': async role => allowedUnlessForbidden(await as(role, '{ bdStaff { administratorId } }')),
     'invite staff': async role => {
         const answer = await as(
@@ -316,6 +443,27 @@ beforeAll(async () => {
             })
         ).id as string;
     sharedOrderId = await place(CUSTOMER_PHONE);
+    // A review with that customer's phone, for the review queue's cells (phase 26).
+    await server.app
+        .get(TransactionalConnection)
+        .rawConnection.getRepository(BdReview)
+        .save(
+            new BdReview({
+                productId: 1,
+                orderId: null,
+                rating: 5,
+                text: 'ভালো',
+                name: 'রহিম',
+                phone: CUSTOMER_PHONE,
+                status: 'pending',
+                holdReasons: [],
+                verified: true,
+                source: 'sms',
+                sourceKey: null,
+                assetIds: [],
+                reviewedAt: new Date(),
+            }),
+        );
     for (const role of DEFAULT_ROLES) {
         orders.confirm[role] = await place();
         orders.cancel[role] = await place();

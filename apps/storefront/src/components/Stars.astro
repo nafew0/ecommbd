@@ -1,0 +1,21 @@
+---
+import { fullStars } from '../lib/reviews';
+import Icon from './Icon.astro';
+
+/**
+ * A rating as five of our own star icons (phase 26): full ones for the rating, outlined for the
+ * rest. Read out as its label ("4.5 out of 5"); the number is written beside it where it matters.
+ */
+interface Props {
+    rating: number;
+    label: string;
+    size?: number;
+}
+
+const { rating, label, size = 16 } = Astro.props;
+const full = fullStars(rating);
+---
+
+<span class="rating-stars" role="img" aria-label={label}>
+    {[1, 2, 3, 4, 5].map(n => <Icon name={n <= full ? 'star-filled' : 'star'} size={size} />)}
+</span>

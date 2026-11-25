@@ -1,8 +1,8 @@
 import { STOCK_REASONS, type StockReason } from '@ecommbd/shared/catalog';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Boxes } from 'lucide-react';
-import { useState } from 'react';
+import { BellRing, Boxes } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Field } from '../components/form/field';
 import { useDigits } from '../components/form/inputs';
@@ -23,7 +23,7 @@ import { useDebounced } from '../lib/use-debounced';
 const STOCK = `
     query Stock($search: String, $lowOnly: Boolean, $branchId: ID) {
         bdStock(search: $search, lowOnly: $lowOnly, branchId: $branchId, take: 200) {
-            variantId productId name sku preview stockOnHand allocated available backorder low
+            variantId productId name sku preview stockOnHand allocated available backorder low alertQuantity
         }
     }
 `;
@@ -47,6 +47,7 @@ interface StockRow {
     available: number;
     backorder: boolean;
     low: boolean;
+    alertQuantity: number;
 }
 
 interface Adjustment {
@@ -63,6 +64,8 @@ interface Adjustment {
 export function StockPage() {
     const { messages: m } = useI18n();
     const s = m.stock;
+    const a = m.merchandising.stockAlerts;
+    const [alertsOpen, setAlertsOpen] = useState(false);
     const { can } = useAuth();
     const toast = useToast();
     const digits = useDigits();
@@ -164,7 +167,11 @@ export function StockPage() {
                     <span className={row.low ? 'font-semibold text-danger' : 'font-medium'}>
                         {digits(row.available)}
                     </span>
-                    {row.low && <Badge tone="red">{s.low}</Badge>}
+                    {row.low && (
+                        <Badge tone="red" title={a.alertAt(digits(row.alertQuantity))}>
+                            {s.low}
+                        </Badge>
+                    )}
                     {row.backorder && <Badge tone="sky">{s.preorder}</Badge>}
                 </span>
             ),
@@ -198,7 +205,16 @@ export function StockPage() {
 
     return (
         <Page width="full">
-            <PageHeader title={s.title} description={s.description} />
+            <PageHeader
+                title={s.title}
+                description={s.description}
+                actions={
+                    <Button variant="secondary" onClick={() => setAlertsOpen(true)}>
+                        <BellRing className="size-4" aria-hidden /> {a.button}
+                    </Button>
+                }
+            />
+            <StockAlertsDialog open={alertsOpen} onClose={() => setAlertsOpen(false)} />
             <ListPage
                 rows={query.data ?? []}
                 rowId={row => row.variantId}
@@ -262,7 +278,9 @@ export function StockPage() {
                                 value={reason}
                                 onChange={e => setReason(e.target.value as StockReason)}
                             >
-                                {STOCK_REASONS.filter(code => code !== 'purchase' && code !== 'purchaseReturn').map(code => (
+                                {STOCK_REASONS.filter(
+                                    code => code !== 'purchase' && code !== 'purchaseReturn',
+                                ).map(code => (
                                     <option key={code} value={code}>
                                         {s.reasons[code]}
                                     </option>
@@ -306,5 +324,122 @@ export function StockPage() {
                 </div>
             </Dialog>
         </Page>
+    );
+}
+
+interface LowStockSettings {
+    threshold: number;
+    digest: 'off' | 'sms' | 'email' | 'both';
+}
+
+/** The store's stock alert quantity and where the daily digest goes (roadmap phase 26). */
+function StockAlertsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+    const { messages: m } = useI18n();
+    const a = m.merchandising.stockAlerts;
+    const { can } = useAuth();
+    const toast = useToast();
+    const digits = useDigits();
+    const queryClient = useQueryClient();
+    const canEdit = can('UpdateProduct') || can('UpdateCatalog');
+    const query = useQuery({
+        queryKey: ['lowStockSettings'],
+        queryFn: () =>
+            adminApi<{ bdLowStockSettings: LowStockSettings }>('{ bdLowStockSettings }').then(
+                result => result.bdLowStockSettings,
+            ),
+    });
+    const [threshold, setThreshold] = useState('');
+    const [digest, setDigest] = useState<LowStockSettings['digest']>('off');
+    const [error, setError] = useState<string | undefined>();
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+        if (open && query.data) {
+            setThreshold(digits(query.data.threshold));
+            setDigest(query.data.digest);
+            setError(undefined);
+        }
+    }, [open, query.data]);
+    const save = async () => {
+        const value = Number(banglaToAsciiDigits(threshold.trim()));
+        if (threshold.trim() === '' || !Number.isInteger(value) || value < 0) {
+            setError('invalid');
+            return;
+        }
+        setBusy(true);
+        try {
+            const result = await adminApi<{
+                updateBdLowStockSettings: {
+                    settings: LowStockSettings | null;
+                    errors: Array<{ path: string; code: string }>;
+                };
+            }>(
+                `mutation ($input: JSON!) { updateBdLowStockSettings(input: $input) { settings errors { path code } } }`,
+                { input: { threshold: value, digest } },
+            );
+            if (!result.updateBdLowStockSettings.settings) {
+                setError(result.updateBdLowStockSettings.errors[0]?.code ?? 'invalid');
+                return;
+            }
+            toast.success(a.saved);
+            void queryClient.invalidateQueries({ queryKey: ['lowStockSettings'] });
+            void queryClient.invalidateQueries({ queryKey: ['stock'] });
+            void queryClient.invalidateQueries({ queryKey: ['lowStock'] });
+            onClose();
+        } catch (caught) {
+            toast.error(caught instanceof ApiError ? caught.message : m.errors.generic);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            dismissible={!busy}
+            title={a.title}
+            description={a.description}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose} disabled={busy}>
+                        {m.common.cancel}
+                    </Button>
+                    {canEdit && (
+                        <Button loading={busy} onClick={() => void save()}>
+                            {m.common.save}
+                        </Button>
+                    )}
+                </>
+            }
+        >
+            <div className="space-y-4">
+                <Field label={a.threshold} hint={a.thresholdHint} error={error}>
+                    {control => (
+                        <Input
+                            {...control}
+                            inputMode="numeric"
+                            disabled={!canEdit}
+                            value={threshold}
+                            onChange={event => setThreshold(event.target.value)}
+                        />
+                    )}
+                </Field>
+                <Field label={a.digest} hint={a.digestHint}>
+                    {control => (
+                        <Select
+                            {...control}
+                            disabled={!canEdit}
+                            value={digest}
+                            onChange={event => setDigest(event.target.value as LowStockSettings['digest'])}
+                        >
+                            {(['off', 'sms', 'email', 'both'] as const).map(code => (
+                                <option key={code} value={code}>
+                                    {a.digests[code]}
+                                </option>
+                            ))}
+                        </Select>
+                    )}
+                </Field>
+            </div>
+        </Dialog>
     );
 }

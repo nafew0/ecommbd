@@ -20,6 +20,7 @@ import { lockAndCheckStock } from '../bd-catalog';
 import { CostSnapshotService } from '../bd-cost/cost-snapshot.service';
 import { channelPrice } from '../bd-catalog/product-form.service';
 import { BdAddressError, normalizeAddressInput } from '../bd-core';
+import { CouponApplyService } from '../bd-coupons';
 import { settledAmount } from '../bd-orders';
 import { COD_METHOD_CODE, EDIT_REFUND_REASON, PaymentRulesService } from '../payments-bd';
 import {
@@ -50,6 +51,21 @@ export interface EditOrderInput {
     /** undefined: unchanged; 0: no discount. */
     discount?: number | null;
     note?: string | null;
+}
+
+/** What an edit would do, before it is saved. */
+export interface EditQuote {
+    previousTotal: number;
+    total: number;
+    /** Coupon codes the edit takes off, because they no longer qualify. */
+    couponsRemoved: string[];
+}
+
+/** Thrown to roll a quote's transaction back; carries the quote out. */
+class EditQuoteDone extends Error {
+    constructor(readonly quote: EditQuote) {
+        super('quote');
+    }
 }
 
 interface Snapshot {
@@ -94,6 +110,27 @@ export class OrderEditService {
         }
     }
 
+    /**
+     * What the edit would cost and whether the order's coupon survives it, without saving anything:
+     * the same steps as `edit` up to Vendure's dry run, then everything is rolled back.
+     */
+    async quote(ctx: RequestContext, input: EditOrderInput): Promise<EditQuote | BdManualOrderError> {
+        const invalid = this.check(ctx, input);
+        if (invalid) return invalid;
+        try {
+            await this.connection.withTransaction(ctx, txCtx => this.apply(txCtx, input, true));
+        } catch (error) {
+            if (error instanceof EditQuoteDone) return error.quote;
+            if (error instanceof Refusal) return error.error;
+            throw error;
+        }
+        throw new Error('Quote did not finish');
+    }
+
+    private get coupons() {
+        return this.moduleRef.get(CouponApplyService, { strict: false });
+    }
+
     private check(ctx: RequestContext, input: EditOrderInput): BdManualOrderError | null {
         const can = (permission: string) => ctx.userHasPermissions([permission as never]);
         for (const line of input.lines) {
@@ -127,7 +164,7 @@ export class OrderEditService {
         return null;
     }
 
-    private async apply(ctx: RequestContext, input: EditOrderInput): Promise<ID> {
+    private async apply(ctx: RequestContext, input: EditOrderInput, quoteOnly = false): Promise<ID> {
         const [locked] = await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
@@ -300,6 +337,13 @@ export class OrderEditService {
         const dry = await this.orderService.modifyOrder(ctx, { ...modification, dryRun: true } as never);
         await raw.query('ROLLBACK TO SAVEPOINT bd_edit_dry_run');
         if (isGraphQlErrorResult(dry)) throw refuse('NOT_EDITABLE', [dry.message]);
+        if (quoteOnly) {
+            throw new EditQuoteDone({
+                previousTotal: current.totalWithTax,
+                total: dry.totalWithTax,
+                couponsRemoved: this.coupons.unqualified(dry),
+            });
+        }
         const drop = current.totalWithTax - dry.totalWithTax;
         const modified = await this.orderService.modifyOrder(ctx, {
             ...modification,
@@ -321,6 +365,9 @@ export class OrderEditService {
                 throw refuse('DISCOUNT_TOO_LARGE', [String(Math.min(cap, modified.subTotalWithTax))]);
             }
         }
+        // A coupon that gives nothing on the changed order (below its minimum now, its product
+        // removed, or over since) comes off, with its own note in the history (phase 26).
+        const couponsRemoved = await this.coupons.dropUnqualified(ctx, order.id);
         await this.moduleRef.get(CostSnapshotService, { strict: false }).snapshotAdded(ctx, order.id);
         await this.dropNotCollected(ctx, order.id);
         const synced = await this.rules.syncCodFee(ctx, modified);
@@ -347,7 +394,12 @@ export class OrderEditService {
             ctx,
             orderId: order.id,
             type: ORDER_EDIT_HISTORY_TYPE,
-            data: { before, after, note: cleanText(input.note ?? '').slice(0, 500) },
+            data: {
+                before,
+                after,
+                note: cleanText(input.note ?? '').slice(0, 500),
+                ...(couponsRemoved.length ? { couponsRemoved } : {}),
+            },
         });
         return order.id;
     }

@@ -219,6 +219,7 @@ export class ProductFormService {
                         enabled: variant.enabled,
                         allowBackorder:
                             !variant.useGlobalOutOfStockThreshold && variant.outOfStockThreshold < 0,
+                        stockAlert: variant.customFields.stockAlertQuantity ?? null,
                         weightGrams: variant.customFields.weightGrams ?? null,
                         lengthCm: variant.customFields.lengthCm ?? null,
                         widthCm: variant.customFields.widthCm ?? null,
@@ -453,6 +454,7 @@ export class ProductFormService {
                 customFields: {
                     oldPrice: variant.oldPrice,
                     isDefault: variant.isDefault,
+                    stockAlertQuantity: variant.stockAlert,
                     weightGrams: variant.weightGrams,
                     lengthCm: variant.lengthCm,
                     widthCm: variant.widthCm,

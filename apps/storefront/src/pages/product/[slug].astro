@@ -4,7 +4,10 @@ import Icon from '../../components/Icon.astro';
 import Image from '../../components/Image.astro';
 import Missing from '../../components/Missing.astro';
 import Price from '../../components/Price.astro';
+import ProductReviews from '../../components/ProductReviews.astro';
+import QuantityOffer from '../../components/QuantityOffer.astro';
 import RichText from '../../components/RichText.astro';
+import Stars from '../../components/Stars.astro';
 import Layout from '../../layouts/Layout.astro';
 import { shopQuery } from '../../lib/core';
 import type { Lang } from '../../lib/i18n';
@@ -12,6 +15,7 @@ import { imageAttributes, largestImageUrl } from '../../lib/images';
 import { alternates, canonicalRedirect, pageContext } from '../../lib/page';
 import { NEW_PRODUCTS, PRODUCT, SLUG_LOOKUP } from '../../lib/queries';
 import { viewContentEvent } from '../../lib/meta';
+import { reviewPage, REVIEWS_PER_PAGE } from '../../lib/reviews';
 import { breadcrumbList, metaDescription, product as productLd } from '../../lib/seo';
 import { addAreaTags, loadArea } from '../../lib/sections';
 import { storeName } from '../../lib/store';
@@ -19,7 +23,13 @@ import { brandPath, categoryPath, lookupSlug, productPath } from '../../lib/urls
 
 const { lang, settings, s, href, absolute, format } = pageContext(Astro);
 const slug = lookupSlug(Astro.params.slug ?? '');
-const { product } = await shopQuery(PRODUCT, { slug }, lang);
+// Reviews (phase 26): ten a page, `?reviews=2` for the next ten.
+const reviewsPage = reviewPage(Astro.url.searchParams);
+const { product } = await shopQuery(
+    PRODUCT,
+    { slug, reviewSkip: (reviewsPage - 1) * REVIEWS_PER_PAGE, reviewTake: REVIEWS_PER_PAGE },
+    lang,
+);
 
 let missing: 'not-found' | 'gone' | null = null;
 if (!product) {
@@ -32,7 +42,17 @@ if (!product) {
 } else {
     const redirect = canonicalRedirect(Astro, productPath(product.slug));
     if (redirect) return redirect;
+    // A page of reviews that doesn't exist (an old link, a typed number): back to the product.
+    if (reviewsPage > 1 && product.bdReviews.items.length === 0) {
+        return Astro.redirect(href(productPath(product.slug)), 302);
+    }
 }
+const reviewSummary = product?.bdReviewSummary;
+const reviews = product?.bdReviews.items ?? [];
+const averageText = format.number(Number((reviewSummary?.average ?? 0).toFixed(1)));
+const reviewPages = Math.ceil((product?.bdReviews.totalItems ?? 0) / REVIEWS_PER_PAGE);
+// The quantity offer that is on for this product (phase 26), in place of the quantity box.
+const offer = product?.bdQuantityOffer?.options.length ? product.bdQuantityOffer : null;
 const suggestions =
     missing === 'gone' ? (await shopQuery(NEW_PRODUCTS, { take: 4 }, lang)).products.items : [];
 
@@ -59,6 +79,8 @@ const tags = (product?.facetValues ?? []).filter(value => value.facet.code === '
 const brand = (product?.facetValues ?? []).find(value => value.facet.code === 'brand');
 const soldOut = !!product && product.variants.every(variant => variant.stockLevel === 'OUT_OF_STOCK');
 const lowStock = !!product && !soldOut && product.variants.some(variant => variant.stockLevel === 'LOW_STOCK');
+// "Continue selling when out of stock" (phase 26): nothing is on the shelf, and the page says so.
+const onOrder = !!product && !soldOut && inStock.every(variant => variant.bdOnOrder);
 
 // The deepest category the product is in, for the breadcrumb.
 const trail = (product?.collections ?? [])
@@ -110,6 +132,7 @@ if (!Astro.locals.preview) {
             title={product.customFields?.seoTitle || product.name}
             description={metaDescription(product.customFields?.seoDescription, product.description)}
             canonicalPath={productPath(product.slug)}
+            noindex={reviewsPage > 1}
             alternates={alternates(Astro, paths)}
             ogType="product"
             image={images[0]}
@@ -124,6 +147,12 @@ if (!Astro.locals.preview) {
                     images,
                     variants: product.variants,
                     brand: brand?.name ?? storeName(settings, lang),
+                    // Only approved reviews by real customers: never one staff typed in.
+                    reviews: {
+                        count: reviewSummary!.realCount,
+                        average: reviewSummary!.realAverage,
+                        items: reviews.filter(review => review.real),
+                    },
                 }),
                 breadcrumbList(crumbs.map(crumb => ({ name: crumb.name, url: absolute(crumb.href) }))),
             ]}
@@ -150,6 +179,13 @@ if (!Astro.locals.preview) {
                         </p>
                     )}
                     <h1>{product.name}</h1>
+                    {reviewSummary!.count > 0 && (
+                        <a class="rating-summary" href="#reviews">
+                            <Stars rating={reviewSummary!.average} label={s.ratingOutOf(averageText)} />
+                            <span aria-hidden="true">{averageText}</span>
+                            <span class="muted">({s.reviewsCount(format.number(reviewSummary!.count), reviewSummary!.count === 1)})</span>
+                        </a>
+                    )}
                     {prices.length > 0 && (
                         <Price
                             min={Math.min(...prices)}
@@ -160,8 +196,8 @@ if (!Astro.locals.preview) {
                             large
                         />
                     )}
-                    <p class:list={['stock', { 'stock-out': soldOut, 'stock-low': lowStock }]}>
-                        {soldOut ? s.outOfStock : lowStock ? s.lowStock : s.inStock}
+                    <p class:list={['stock', { 'stock-out': soldOut, 'stock-low': lowStock && !onOrder }]}>
+                        {soldOut ? s.outOfStock : onOrder ? s.onOrder : lowStock ? s.lowStock : s.inStock}
                     </p>
                     {product.customFields?.shortDescription && (
                         <p class="product-short">{product.customFields.shortDescription}</p>
@@ -191,11 +227,21 @@ if (!Astro.locals.preview) {
                             ) : (
                                 <input type="hidden" name="variantId" value={product.variants[0]!.id} />
                             )}
-                            <div class="buy-row">
-                                <label class="quantity-field">
-                                    <span class="visually-hidden">{s.quantity}</span>
-                                    <input type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric" />
-                                </label>
+                            {offer && (
+                                <QuantityOffer
+                                    offer={offer}
+                                    variants={product.variants.map(variant => ({ ...variant, label: optionLabel(variant) }))}
+                                    chosenId={chosenId}
+                                    disabled={soldOut}
+                                />
+                            )}
+                            <div class:list={['buy-row', { 'buy-row-offer': offer }]}>
+                                {!offer && (
+                                    <label class="quantity-field">
+                                        <span class="visually-hidden">{s.quantity}</span>
+                                        <input type="number" name="quantity" value="1" min="1" max="99" inputmode="numeric" />
+                                    </label>
+                                )}
                                 <button class="button button-secondary" name="intent" value="add" disabled={soldOut}>
                                     {s.addToCart}
                                 </button>
@@ -231,6 +277,15 @@ if (!Astro.locals.preview) {
                     )}
                 </div>
             </article>
+            {reviewSummary!.count > 0 && (
+                <ProductReviews
+                    summary={reviewSummary!}
+                    reviews={reviews}
+                    page={reviewsPage}
+                    pages={reviewPages}
+                    path={href(productPath(product.slug))}
+                />
+            )}
         </Layout>
     ) : (
         <Layout title={missing === 'gone' ? s.goneTitle : s.notFoundTitle} noindex>

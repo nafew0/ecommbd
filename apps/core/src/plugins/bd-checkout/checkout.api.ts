@@ -83,7 +83,7 @@ export const checkoutAdminApiExtensions = gql`
 
     extend type Query {
         "Newest first. search: phone digits (any part; Bangla digits are fine), a full number, or part of a name or email. (Plain arguments: Vendure replaces an options argument on list queries with its own type.)"
-        bdCustomers(search: String, skip: Int, take: Int): CustomerList!
+        bdCustomers(search: String, tag: String, skip: Int, take: Int): CustomerList!
         "CheckoutSettings from @ecommbd/shared"
         bdCheckoutSettings: JSON!
     }

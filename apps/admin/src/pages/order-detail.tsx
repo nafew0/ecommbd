@@ -7,10 +7,11 @@ import {
 } from '@ecommbd/shared/order-status';
 import { EDITABLE_STATUSES } from '@ecommbd/shared/manual-orders';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, Phone, Printer } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Phone, Printer } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EditOrderDialog } from '../components/orders/edit-order-dialog';
+import { TagBadges, TagEditor } from '../components/tags';
 import { PlaceName } from '../components/address/place-name';
 import { CallLaterDialog, CancelDialog, StockDialog } from '../components/orders/order-dialogs';
 import { useOrderReturns } from '../components/orders/order-returns';
@@ -55,7 +56,10 @@ const ORDER = `
         order(id: $id) {
             ...BdOrderRow
             ${ORDER_PAYMENT_FIELDS}
-            surcharges { sku priceWithTax }
+            surcharges { sku description priceWithTax }
+            discounts { description amountWithTax }
+            shippingLines { priceWithTax }
+            bdCoupon { code discount }
             bdAttribution {
                 salesPage { id title slug }
                 source medium campaign content term fbclid gclid ttclid referrer at
@@ -134,7 +138,10 @@ interface OrderData {
         | (OrderRow & {
               history: { items: HistoryItem[] };
               payments: OrderPayment[];
-              surcharges: Array<{ sku: string; priceWithTax: number }>;
+              surcharges: Array<{ sku: string; description: string; priceWithTax: number }>;
+              discounts: Array<{ description: string; amountWithTax: number }>;
+              shippingLines: Array<{ priceWithTax: number }>;
+              bdCoupon: { code: string; discount: number } | null;
               bdAttribution: Attribution;
           })
         | null;
@@ -144,6 +151,7 @@ interface OrderData {
 /** One order (roadmap phase 04): what was ordered, who, where, money, history and the next actions. */
 export function OrderDetailPage() {
     const { id = '' } = useParams();
+    const navigate = useNavigate();
     const { messages: m } = useI18n();
     const format = useFormat();
     const ago = useAgo();
@@ -249,6 +257,15 @@ export function OrderDetailPage() {
               }))
             : []),
         ...returns.items,
+        ...(can('CreateManualOrder')
+            ? [
+                  {
+                      label: m.coupons.drafts.duplicate,
+                      icon: <Copy className="size-4" aria-hidden />,
+                      onSelect: () => void navigate(`/orders/phone?duplicate=${order.id}`),
+                  },
+              ]
+            : []),
         ...(actions.includes('cancel') && can(ACTION_PERMISSIONS.cancel)
             ? [
                   {
@@ -349,8 +366,48 @@ export function OrderDetailPage() {
                                         ))}
                                 </ul>
                                 <dl className="space-y-1 border-t border-line pt-3 text-sm">
-                                    <Row label={m.orders.subtotal}>{format.money(order.subTotalWithTax)}</Row>
-                                    <Row label={m.orders.delivery}>{format.money(order.shippingWithTax)}</Row>
+                                    {/* Each row is one thing, and they add up to the total: the products
+                                        at their own prices, then what came off, then delivery (before a
+                                        free-delivery offer, which is one of the rows above it). */}
+                                    <Row label={m.orders.subtotal}>
+                                        {format.money(
+                                            order.lines.reduce((sum, line) => sum + line.linePriceWithTax, 0),
+                                        )}
+                                    </Row>
+                                    {order.discounts.map((discount, index) => (
+                                        <Row
+                                            key={`discount-${index}`}
+                                            label={
+                                                order.bdCoupon && discount.description === order.bdCoupon.code
+                                                    ? m.coupons.order.coupon(order.bdCoupon.code)
+                                                    : discount.description
+                                            }
+                                        >
+                                            {format.money(discount.amountWithTax)}
+                                        </Row>
+                                    ))}
+                                    {order.surcharges
+                                        .filter(surcharge => surcharge.sku !== 'BD-COD-FEE')
+                                        .map((surcharge, index) => (
+                                            <Row
+                                                key={`surcharge-${index}`}
+                                                label={
+                                                    surcharge.sku === 'BD-MANUAL-DISCOUNT'
+                                                        ? m.editOrder.discount
+                                                        : surcharge.description
+                                                }
+                                            >
+                                                {format.money(surcharge.priceWithTax)}
+                                            </Row>
+                                        ))}
+                                    <Row label={m.orders.delivery}>
+                                        {format.money(
+                                            order.shippingLines.reduce(
+                                                (sum, line) => sum + line.priceWithTax,
+                                                0,
+                                            ),
+                                        )}
+                                    </Row>
                                     {order.surcharges
                                         .filter(surcharge => surcharge.sku === 'BD-COD-FEE')
                                         .map((surcharge, index) => (
@@ -453,6 +510,7 @@ export function OrderDetailPage() {
                                         </a>
                                     </p>
                                 )}
+                                <TagBadges tags={order.customer?.customFields.tags} />
                                 {order.customer && (
                                     <Link
                                         to={`/customers/${order.customer.id}`}
@@ -495,6 +553,23 @@ export function OrderDetailPage() {
                                         </p>
                                     </div>
                                 )}
+                            </CardBody>
+                        </Card>
+                        <Card>
+                            <CardHeader title={m.coupons.tags.orderTags} />
+                            <CardBody>
+                                <TagEditor
+                                    kind="order"
+                                    tags={order.customFields.tags ?? []}
+                                    disabled={!can('UpdateOrder')}
+                                    onSave={async tags => {
+                                        await adminApi(
+                                            'mutation ($orderId: ID!, $tags: [String!]!) { setBdOrderTags(orderId: $orderId, tags: $tags) { id } }',
+                                            { orderId: order.id, tags },
+                                        );
+                                        await query.refetch();
+                                    }}
+                                />
                             </CardBody>
                         </Card>
                         <AttributionCard attribution={order.bdAttribution} />
@@ -662,6 +737,11 @@ function historyText(
             );
         case 'ORDER_NOTE':
             return data.note ? m.orders.historyEvents.note(data.note) : null;
+        case 'ORDER_COUPON_REMOVED':
+            // Only the removal by an order edit is worth a line; a shopper changing codes in the cart isn't.
+            return data.couponCode && data.reason === 'no-longer-qualifies'
+                ? m.coupons.order.removedNote(data.couponCode)
+                : null;
         default:
             return null;
     }

@@ -1,4 +1,5 @@
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
+import { useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '../../lib/api';
@@ -6,12 +7,14 @@ import { useAuth } from '../../lib/auth';
 import { useFormat } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
 import { useToast } from '../../lib/toast';
+import { useDebounced } from '../../lib/use-debounced';
 import { DistrictThanaPicker } from '../address/district-thana-picker';
 import { Field } from '../form/field';
 import { TakaInput } from '../form/inputs';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
 import { Input, Textarea } from '../ui/input';
+import { Alert } from '../ui/misc';
 import { Switch } from '../ui/switch';
 import { type PickedVariant, ProductPicker } from './product-picker';
 
@@ -20,6 +23,15 @@ const EDIT = `
         editBdOrder(input: $input) {
             ... on Order { id }
             ... on BdManualOrderError { reason message details }
+        }
+    }
+`;
+
+const QUOTE = `
+    query EditQuote($input: BdEditOrderInput!) {
+        bdOrderEditQuote(input: $input) {
+            ... on BdOrderEditQuote { previousTotal total couponsRemoved }
+            ... on BdManualOrderError { reason }
         }
     }
 `;
@@ -116,31 +128,49 @@ export function EditOrderDialog({
                   ],
         );
 
+    const buildInput = () => {
+        const input: Record<string, unknown> = {
+            orderId: order.id,
+            expectedStatus: order.status,
+            lines: lines.map(line => ({
+                orderLineId: line.orderLineId,
+                variantId: line.orderLineId ? null : line.variantId,
+                quantity: line.quantity,
+                ...(line.newPrice !== null ? { unitPrice: line.newPrice } : {}),
+            })),
+            note: note || null,
+        };
+        if (deliveryCharge !== undefined) input.deliveryCharge = deliveryCharge;
+        if (discount !== undefined) input.discount = discount ?? 0;
+        if (changeAddress) {
+            input.address = {
+                districtId: place.districtId,
+                thanaId: place.thanaId,
+                streetLine1: street,
+                area: area || null,
+            };
+        }
+        return input;
+    };
+    // What the edit would do, before it is saved (phase 26): the new total, and a coupon that the
+    // changed order no longer qualifies for. Nothing is shown while nothing is changed.
+    const quoteInput = useDebounced(open ? JSON.stringify({ ...buildInput(), note: null }) : '', 400);
+    const quote = useQuery({
+        queryKey: ['orderEditQuote', quoteInput],
+        enabled: open && !!quoteInput && lines.some(line => line.quantity > 0),
+        queryFn: () =>
+            adminApi<{
+                bdOrderEditQuote:
+                    { previousTotal: number; total: number; couponsRemoved: string[] } | { reason: string };
+            }>(QUOTE, { input: JSON.parse(quoteInput) }).then(result => result.bdOrderEditQuote),
+    });
+    const preview = quote.data && 'total' in quote.data ? quote.data : null;
+
     const save = async () => {
         setBusy(true);
         setError(null);
         try {
-            const input: Record<string, unknown> = {
-                orderId: order.id,
-                expectedStatus: order.status,
-                lines: lines.map(line => ({
-                    orderLineId: line.orderLineId,
-                    variantId: line.orderLineId ? null : line.variantId,
-                    quantity: line.quantity,
-                    ...(line.newPrice !== null ? { unitPrice: line.newPrice } : {}),
-                })),
-                note: note || null,
-            };
-            if (deliveryCharge !== undefined) input.deliveryCharge = deliveryCharge;
-            if (discount !== undefined) input.discount = discount ?? 0;
-            if (changeAddress) {
-                input.address = {
-                    districtId: place.districtId,
-                    thanaId: place.thanaId,
-                    streetLine1: street,
-                    area: area || null,
-                };
-            }
+            const input = buildInput();
             const { editBdOrder } = await adminApi<{
                 editBdOrder: { id: string } | { reason: string; message: string; details: string[] };
             }>(EDIT, { input });
@@ -310,6 +340,21 @@ export function EditOrderDialog({
                         />
                     )}
                 </Field>
+                {preview && (
+                    <div className="space-y-2" data-edit-quote>
+                        <p className="text-sm font-semibold tabular-nums">
+                            {m.coupons.order.editTotal(
+                                format.money(preview.previousTotal),
+                                format.money(preview.total),
+                            )}
+                        </p>
+                        {preview.couponsRemoved.map(code => (
+                            <Alert key={code} tone="warning">
+                                {m.coupons.order.editRemoves(code)}
+                            </Alert>
+                        ))}
+                    </div>
+                )}
                 {error && (
                     <p role="alert" className="text-sm text-danger">
                         {error}

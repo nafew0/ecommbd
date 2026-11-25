@@ -56,7 +56,7 @@ export function privateRequest(request: Request): boolean {
         return true;
     }
     const personalRoute =
-        /^\/(?:admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|health)(?:\/|[?.]|$)/;
+        /^\/(?:admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|r|health)(?:\/|[?.]|$)/;
     const personalQuery = /^(preview|token|auth|session|code|password|email|phone)$/i;
     const sessionCookie = /(?:^|;\s*)[^=;]*(?:session|admin|auth|csrf)[^=;]*=/i;
     return (

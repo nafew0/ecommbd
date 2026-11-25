@@ -33,6 +33,7 @@ export function HomePage() {
             <PageHeader title={m.home.greeting(user?.name ?? '')} description={m.home.intro} />
             {can('ReadOrder') && <OrderWidgets />}
             {can('ReadOrder') && <CourierWidgets />}
+            {(can('ReadProduct') || can('ReadCatalog')) && <LowStockWidget />}
             {can('ReadOrder') && <Dashboard />}
             {can('ReadSettings') && (
                 <Card className="max-w-xl">
@@ -139,5 +140,67 @@ function CourierWidgets() {
                 />
             </div>
         </section>
+    );
+}
+
+const LOW_STOCK = `{ bdLowStock(take: 5) { total items { variantId productId name sku available } } }`;
+
+/** Low stock (roadmap phase 26): how many products are low, and the lowest five. Needs ReadProduct. */
+function LowStockWidget() {
+    const { messages: m } = useI18n();
+    const a = m.merchandising.stockAlerts;
+    const query = useQuery({
+        queryKey: ['lowStock'],
+        queryFn: () =>
+            adminApi<{
+                bdLowStock: {
+                    total: number;
+                    items: Array<{
+                        variantId: string;
+                        productId: string;
+                        name: string;
+                        sku: string;
+                        available: number;
+                    }>;
+                };
+            }>(LOW_STOCK).then(result => result.bdLowStock),
+        refetchInterval: 5 * 60_000,
+    });
+    const low = query.data;
+    // Nothing low: no card at all, like the courier tiles before a store books a courier.
+    if (!low || low.total === 0) return null;
+    return (
+        <Card className="mb-6 max-w-xl" data-testid="low-stock-widget">
+            <CardHeader title={a.widgetTitle} description={a.widgetCount(low.total)} />
+            <CardBody>
+                <ul className="divide-y divide-line">
+                    {low.items.map(item => (
+                        <li
+                            key={item.variantId}
+                            className="flex items-center justify-between gap-3 py-2 text-sm"
+                        >
+                            <Link
+                                to={`/products/${item.productId}`}
+                                className="min-w-0 truncate font-medium text-accent hover:underline"
+                            >
+                                {item.name}
+                            </Link>
+                            <span
+                                className={
+                                    item.available <= 0
+                                        ? 'shrink-0 font-semibold text-danger'
+                                        : 'shrink-0 text-ink-muted'
+                                }
+                            >
+                                {a.left(m.common.number(item.available))}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+                <Link to="/products/stock" className="text-sm font-semibold text-accent hover:underline">
+                    {a.seeAll}
+                </Link>
+            </CardBody>
+        </Card>
     );
 }

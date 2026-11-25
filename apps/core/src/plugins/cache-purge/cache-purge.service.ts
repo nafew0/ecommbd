@@ -44,7 +44,7 @@ import { collectionPath, MenuService } from '../bd-content/menu.service';
 import { BdSearchService } from '../bd-search/search.service';
 import { isWooImportContext, WooImportCompletedEvent } from '../woo-import/context';
 import { CachePurgeRequest, CacheStockState } from './entities';
-import { StorefrontChangedEvent } from './events';
+import { BulkImportFinishedEvent, StorefrontChangedEvent } from './events';
 import { CACHE_OPTIONS, type CachePurgeOptions } from './options';
 import {
     cleanTags,
@@ -348,6 +348,16 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
                 .getRepository(e.ctx, CachePurgeRequest)
                 .delete({ channelId: Number(e.ctx.channelId), boundary: IMPORT_CATCHUP });
             await this.enqueue(e.ctx, [STORE_TAG], { all: true });
+        });
+
+        // The same for the product CSV import (phase 26). Its search index updates are still
+        // running in the worker, so the listings get their follow-up purge too.
+        this.on<BulkImportFinishedEvent>('cache-bulk-import-complete', [BulkImportFinishedEvent], async e => {
+            await this.redis.del(this.importKey(e.ctx.channelId)).catch(() => undefined);
+            await this.db
+                .getRepository(e.ctx, CachePurgeRequest)
+                .delete({ channelId: Number(e.ctx.channelId), boundary: IMPORT_CATCHUP });
+            await this.enqueue(e.ctx, [STORE_TAG], { all: true, settle: true });
         });
     }
 

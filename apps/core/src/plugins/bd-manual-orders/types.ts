@@ -2,6 +2,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomOrderFields {
         source?: string;
         sendSms?: boolean;
+        draftInput?: string | null;
     }
     interface CustomOrderLineFields {
         priceOverride?: number | null;
@@ -15,6 +16,7 @@ declare module '@vendure/core/dist/service/services/history.service' {
             before: unknown;
             after: unknown;
             note: string;
+            couponsRemoved?: string[];
         };
     }
 }

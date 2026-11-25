@@ -109,7 +109,7 @@ sub pass_private {
         return (pass);
     }
     # Personal routes, by path prefix, never by file extension: `/account/x.css` is still private.
-    if (req.url ~ "(?i)^/(en/|bn/)?(admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|health)(/|[?.]|$)") {
+    if (req.url ~ "(?i)^/(en/|bn/)?(admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|r|health)(/|[?.]|$)") {
         return (pass);
     }
     # A sales page's order form and its thank-you page.
@@ -140,6 +140,7 @@ sub pass_private {
 # then gets exactly the address the entry is stored under, so two different pages can never share
 # one entry. What each route reads (grep `searchParams` in apps/storefront/src):
 #   categories: filter.<key>, page, sort (lib/filters.ts; `q` is for search only)
+#   products: reviews (the page of reviews shown, phase 26; digits only)
 #   search suggestions: q
 #   /theme.css: v (the theme's version)
 #   every other cacheable page: nothing (previews, tokens and old links were passed above).
@@ -161,6 +162,8 @@ sub normalize_query {
     # replaced by its separator alone, and the separators are tidied below.
     if (req.url ~ "^/(en/|bn/)?product-category/") {
         set req.url = regsuball(req.url, "([?&])(?!(filter\.[^=&]+|page|sort)=)[^&]*", "\1");
+    } elsif (req.url ~ "^/(en/|bn/)?product/") {
+        set req.url = regsuball(req.url, "([?&])(?!reviews=[0-9]{1,3}(&|$))[^&]*", "\1");
     } elsif (req.url ~ "^/(en/|bn/)?search/suggest/?\?") {
         set req.url = regsuball(req.url, "([?&])(?!q=)[^&]*", "\1");
     } elsif (req.url ~ "^/theme\.css\?") {

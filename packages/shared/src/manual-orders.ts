@@ -47,6 +47,8 @@ export const MANUAL_ORDER_ERROR_CODES = [
     'ALREADY_CHANGED',
     'COURIER_BOOKED',
     'NOTHING_CHANGED',
+    'COUPON_NOT_VALID',
+    'DRAFT_NOT_FOUND',
 ] as const;
 export type ManualOrderErrorCode = (typeof MANUAL_ORDER_ERROR_CODES)[number];
 

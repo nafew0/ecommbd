@@ -6,6 +6,17 @@ import { RequestContext, VendureEvent } from '@vendure/core';
  * writes it to its outbox in the same transaction. Server code only: no HTTP request or header can
  * ask for a purge or prevent one.
  */
+/**
+ * A bulk import other than WooCommerce's has finished (the product CSV import, phase 26). Its
+ * changes were made quiet with `markWooImportContext`; this asks for the one purge in their place.
+ * Listings are refreshed again once the search index has caught up.
+ */
+export class BulkImportFinishedEvent extends VendureEvent {
+    constructor(public ctx: RequestContext) {
+        super();
+    }
+}
+
 export class StorefrontChangedEvent extends VendureEvent {
     constructor(
         public ctx: RequestContext,

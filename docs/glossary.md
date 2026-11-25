@@ -132,3 +132,35 @@ One word per idea everywhere: storefront, Dashboard, SMS, help articles. Banglad
 | Length / Width / Height | দৈর্ঘ্য / প্রস্থ / উচ্চতা |
 | Preview | প্রিভিউ |
 | Page editor | পেজ এডিটর |
+| Coupon code | কুপন কোড |
+| Automatic offer (automatic promotion) | অটোমেটিক অফার |
+| Minimum order | সর্বনিম্ন অর্ডার |
+| Free delivery | ফ্রি ডেলিভারি |
+| Tag | ট্যাগ |
+| Fraud / New / Regular / VIP (customer tags) | ফ্রড / নতুন / নিয়মিত / ভিআইপি |
+| Draft order | ড্রাফট অর্ডার |
+| Duplicate order | অর্ডার ডুপ্লিকেট করুন |
+| Needs review | দেখে নিতে হবে |
+| Review (product review) | রিভিউ |
+| Rating | রেটিং |
+| Verified purchase | যাচাইকৃত ক্রেতা |
+| Waiting (a review not yet read) | অপেক্ষায় |
+| Approve / Reject (a review) | অনুমোদন করুন / বাতিল করুন |
+| Spam | স্প্যাম |
+| Blocked words | নিষিদ্ধ শব্দ |
+| Quantity offer | পরিমাণ অফার |
+| Piece / pieces (2 pieces) | টি (২টি) |
+| Save (৳200 saved) | সাশ্রয় |
+| Bulk edit | বাল্ক এডিট |
+| Undo last change | শেষ পরিবর্তন ফিরিয়ে নিন |
+| Import / Export | ইমপোর্ট / এক্সপোর্ট |
+| Preview (of an import) | প্রিভিউ |
+| New / Update / No change / Problem (import lines) | নতুন / আপডেট / পরিবর্তন নেই / সমস্যা |
+| Stock alert | স্টক অ্যালার্ট |
+| Stock alert quantity | স্টক অ্যালার্টের পরিমাণ |
+| Low stock | স্টক কম |
+| Continue selling when out of stock (was: Pre-order) | স্টক শেষ হলেও বিক্রি চালু রাখুন |
+| Available on order (storefront) | অর্ডারে পাওয়া যায় |
+| Custom scripts | কাস্টম স্ক্রিপ্ট |
+| Safe mode | সেফ মোড |
+| Allowed domains | অনুমোদিত ডোমেইন |

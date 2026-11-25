@@ -170,12 +170,42 @@ export const NEW_PRODUCTS = graphql(
 
 export const PRODUCT = graphql(
     `
-        query Product($slug: String!) {
+        query Product($slug: String!, $reviewSkip: Int, $reviewTake: Int) {
             product(slug: $slug) {
                 id
                 name
                 slug
                 bdUnit
+                bdReviewSummary {
+                    count
+                    average
+                    realCount
+                    realAverage
+                }
+                bdReviews(skip: $reviewSkip, take: $reviewTake) {
+                    totalItems
+                    items {
+                        id
+                        rating
+                        text
+                        name
+                        verified
+                        real
+                        reviewedAt
+                        photos {
+                            ...AssetFields
+                        }
+                    }
+                }
+                bdQuantityOffer {
+                    priceType
+                    options {
+                        quantity
+                        value
+                        label
+                        isDefault
+                    }
+                }
                 description
                 updatedAt
                 customFields {
@@ -210,6 +240,7 @@ export const PRODUCT = graphql(
                     sku
                     priceWithTax
                     stockLevel
+                    bdOnOrder
                     options {
                         name
                     }
@@ -581,6 +612,18 @@ export const FEATURED_PRODUCTS = graphql(
 );
 
 /** Meta tracking (phase 20): the Pixels, whether Meta's own script loads, and the Purchase trigger. */
+/** The merchant's custom scripts and the domains their CSP allows (phase 26). */
+export const CUSTOM_SCRIPTS = graphql(`
+    query CustomScripts {
+        bdCustomScripts {
+            active
+            checkout
+            domains
+            entries
+        }
+    }
+`);
+
 export const META_CONFIG = graphql(`
     query MetaConfig {
         bdMetaConfig {

@@ -187,6 +187,42 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'orders/drafts',
+                            lazy: () =>
+                                import('./pages/draft-orders').then(module => ({
+                                    Component: module.DraftOrdersPage,
+                                })),
+                        },
+                        {
+                            path: 'products/reviews',
+                            lazy: () =>
+                                import('./pages/reviews').then(module => ({ Component: module.ReviewsPage })),
+                        },
+                        {
+                            path: 'marketing/quantity-offers',
+                            lazy: () =>
+                                import('./pages/quantity-offers').then(module => ({
+                                    Component: module.QuantityOffersPage,
+                                })),
+                        },
+                        {
+                            path: 'marketing/quantity-offers/:id',
+                            lazy: () =>
+                                import('./pages/quantity-offer').then(module => ({
+                                    Component: module.QuantityOfferPage,
+                                })),
+                        },
+                        {
+                            path: 'marketing/coupons',
+                            lazy: () =>
+                                import('./pages/coupons').then(module => ({ Component: module.CouponsPage })),
+                        },
+                        {
+                            path: 'marketing/coupons/:id',
+                            lazy: () =>
+                                import('./pages/coupon').then(module => ({ Component: module.CouponPage })),
+                        },
+                        {
                             path: 'orders/phone',
                             lazy: () =>
                                 import('./pages/phone-order').then(module => ({
@@ -205,6 +241,27 @@ const router = createBrowserRouter(
                             lazy: () =>
                                 import('./pages/categories').then(module => ({
                                     Component: module.CategoriesPage,
+                                })),
+                        },
+                        {
+                            path: 'products/bulk',
+                            lazy: () =>
+                                import('./pages/bulk-edit').then(module => ({
+                                    Component: module.BulkEditPage,
+                                })),
+                        },
+                        {
+                            path: 'products/import',
+                            lazy: () =>
+                                import('./pages/import-export').then(module => ({
+                                    Component: module.ImportExportPage,
+                                })),
+                        },
+                        {
+                            path: 'marketing/scripts',
+                            lazy: () =>
+                                import('./pages/custom-scripts').then(module => ({
+                                    Component: module.CustomScriptsPage,
                                 })),
                         },
                         {

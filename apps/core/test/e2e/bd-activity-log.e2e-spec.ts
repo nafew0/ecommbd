@@ -419,7 +419,8 @@ describe('what is recorded', () => {
     it('covers every kind of action in the list', async () => {
         await settled();
         const seen = new Set((await table().find({ select: { action: true } })).map(row => row.action));
-        // Asserted in their own suites: invitations, roles and transfers in bd-staff, picks in call-queue.
+        // Asserted in their own suites: invitations, roles and transfers in bd-staff, picks in call-queue,
+        // bulk edit, exports and the import in merchandising-tools.
         const elsewhere = [
             'order.picked',
             'order.unpicked',
@@ -433,6 +434,12 @@ describe('what is recorded', () => {
             'staff.transferAccepted',
             'staff.transferCancelled',
             'staff.transferCompleted',
+            // Phase 26: asserted in merchandising-tools.e2e-spec.ts.
+            'product.bulkEdit',
+            'product.bulkUndo',
+            'export.products',
+            'export.customers',
+            'import.products',
         ];
         const missing = ACTIVITY_ACTIONS.filter(action => !seen.has(action) && !elsewhere.includes(action));
         expect(missing).toEqual([]);

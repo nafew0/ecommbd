@@ -6,7 +6,12 @@ import {
     VARIATION_TYPES,
     type VariationType,
 } from '@ecommbd/shared/catalog';
-import { allUnits, PRODUCT_STATUSES, type ProductSettings, type ProductStatus } from '@ecommbd/shared/product-settings';
+import {
+    allUnits,
+    PRODUCT_STATUSES,
+    type ProductSettings,
+    type ProductStatus,
+} from '@ecommbd/shared/product-settings';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -117,6 +122,13 @@ export function ProductFormPage() {
         queryFn: () =>
             adminApi<{ bdProductSettings: ProductSettings }>(PRODUCT_SETTINGS).then(r => r.bdProductSettings),
     });
+    const lowStock = useQuery({
+        queryKey: ['lowStockSettings'],
+        queryFn: () =>
+            adminApi<{ bdLowStockSettings: { threshold: number } }>('{ bdLowStockSettings }').then(
+                result => result.bdLowStockSettings,
+            ),
+    });
     const units = allUnits(productSettings.data ?? { customUnits: [] });
     const shippingClasses = productSettings.data?.shippingClasses ?? [];
     const [draft, setDraftState] = useState<ProductForm | null>(isNew ? emptyProductForm() : null);
@@ -188,7 +200,8 @@ export function ProductFormPage() {
         draft.delivery.outsideDhaka !== null ||
         draft.delivery.surcharge > 0;
     const first = draft.variants[0]!;
-    const sameCost = canCost && !splitCost && draft.variants.every(variant => variant.unitCost === first.unitCost);
+    const sameCost =
+        canCost && !splitCost && draft.variants.every(variant => variant.unitCost === first.unitCost);
     const below = (price: number, cost: number | null) => cost != null && price > 0 && price < cost;
     const changeType = (type: VariationType) =>
         set({
@@ -868,6 +881,10 @@ export function ProductFormPage() {
                                                         />
                                                         <Switch
                                                             label={f.backorder}
+                                                            description={
+                                                                m.merchandising.stockAlerts
+                                                                    .continueSellingHint
+                                                            }
                                                             checked={variant.allowBackorder}
                                                             disabled={!canEdit}
                                                             onChange={allowBackorder =>
@@ -947,7 +964,9 @@ export function ProductFormPage() {
                             <CollapsibleCard
                                 title={f.more}
                                 forceOpen={Object.keys(errors).some(
-                                    key => key.startsWith('seo.') || /(weightGrams|lengthCm|widthCm|heightCm)$/.test(key),
+                                    key =>
+                                        key.startsWith('seo.') ||
+                                        /(weightGrams|lengthCm|widthCm|heightCm|stockAlert)$/.test(key),
                                 )}
                             >
                                 <div className="space-y-4">
@@ -1000,6 +1019,35 @@ export function ProductFormPage() {
                                                     />
                                                 )}
                                             </Field>
+                                            <div className="hidden sm:block" />
+                                            <div className="sm:col-span-2">
+                                                <Field
+                                                    label={m.merchandising.stockAlerts.formLabel}
+                                                    hint={m.merchandising.stockAlerts.formHint(
+                                                        digits(lowStock.data?.threshold ?? 5),
+                                                    )}
+                                                    error={errors[`variants.${index}.stockAlert`]}
+                                                    optional
+                                                >
+                                                    {control => (
+                                                        <Input
+                                                            {...control}
+                                                            inputMode="numeric"
+                                                            value={
+                                                                variant.stockAlert == null
+                                                                    ? ''
+                                                                    : digits(variant.stockAlert)
+                                                            }
+                                                            disabled={!canEdit}
+                                                            onChange={e =>
+                                                                setVariant(index, {
+                                                                    stockAlert: number(e.target.value),
+                                                                })
+                                                            }
+                                                        />
+                                                    )}
+                                                </Field>
+                                            </div>
                                             <div className="grid grid-cols-3 gap-3 sm:col-span-3">
                                                 {(['lengthCm', 'widthCm', 'heightCm'] as const).map(side => (
                                                     <Field
@@ -1012,10 +1060,16 @@ export function ProductFormPage() {
                                                             <Input
                                                                 {...control}
                                                                 inputMode="numeric"
-                                                                value={variant[side] === null ? '' : digits(variant[side])}
+                                                                value={
+                                                                    variant[side] === null
+                                                                        ? ''
+                                                                        : digits(variant[side])
+                                                                }
                                                                 disabled={!canEdit}
                                                                 onChange={e =>
-                                                                    setVariant(index, { [side]: number(e.target.value) })
+                                                                    setVariant(index, {
+                                                                        [side]: number(e.target.value),
+                                                                    })
                                                                 }
                                                             />
                                                         )}
@@ -1027,6 +1081,7 @@ export function ProductFormPage() {
                                     {single && (
                                         <Switch
                                             label={f.backorder}
+                                            description={m.merchandising.stockAlerts.continueSellingHint}
                                             checked={first.allowBackorder}
                                             disabled={!canEdit}
                                             onChange={allowBackorder => setVariant(0, { allowBackorder })}
@@ -1116,7 +1171,10 @@ export function ProductFormPage() {
                                             disabled={!canEdit}
                                             onChange={isNew => set({ isNew })}
                                         />
-                                        <Field label={f.status} hint={f.statusHints[draft.status as ProductStatus]}>
+                                        <Field
+                                            label={f.status}
+                                            hint={f.statusHints[draft.status as ProductStatus]}
+                                        >
                                             {control => (
                                                 <Select
                                                     {...control}

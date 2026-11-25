@@ -1,0 +1,173 @@
+---
+import Image from '../../components/Image.astro';
+import Layout from '../../layouts/Layout.astro';
+import { REVIEW_REQUEST } from '../../lib/checkout-queries';
+import { clientIpOf, RateLimitedError, shopQuery } from '../../lib/core';
+import { isSameSite } from '../../lib/csrf';
+import { canonicalRedirect, pageContext, privatePage } from '../../lib/page';
+import { readReviewForm, submitReviews } from '../../lib/reviews';
+import { productPath } from '../../lib/urls';
+import { REVIEW_LIMITS } from '@ecommbd/shared/reviews';
+
+/**
+ * The review link in the SMS sent after delivery (roadmap phase 26): `/r/<token>/`. A short form
+ * for the order's products, no sign-in. It posts to this same address as a plain form (with the
+ * photos), so it works without JavaScript; the core keeps only the token's hash, lets it be used
+ * once, and limits how often an address may try. Never cached, never indexed.
+ */
+const token = encodeURIComponent(Astro.params.token ?? '');
+const redirect = canonicalRedirect(Astro, `/r/${token}/`);
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, s, href, format } = pageContext(Astro);
+const clientIp = clientIpOf(Astro.request, () => Astro.clientAddress);
+const posting = Astro.request.method === 'POST';
+if (posting && !isSameSite(Astro.request)) return new Response(null, { status: 403 });
+
+const LINK_MESSAGES: Record<string, string> = { used: s.reviewLinkUsed, expired: s.reviewLinkExpired };
+const FORM_MESSAGES: Record<string, string> = {
+    rating: s.reviewNeedRating,
+    photo: s.reviewPhotoProblem,
+    used: s.reviewLinkUsed,
+    expired: s.reviewLinkExpired,
+    invalid: s.reviewLinkInvalid,
+};
+
+let request = null;
+/** A link that can't be used (or too many tries): the page says why and shows no form. */
+let closed: string | null = null;
+/** Something to fix in the form. */
+let problem: string | null = null;
+let done: { published: number } | null = null;
+let typedName = '';
+try {
+    request = (await shopQuery(REVIEW_REQUEST, { token: decodeURIComponent(token) }, lang, { clientIp }))
+        .bdReviewRequest;
+    if (!request) closed = s.reviewLinkInvalid;
+    else if (request.status !== 'ok') closed = LINK_MESSAGES[request.status] ?? s.reviewLinkInvalid;
+    if (request && !closed && posting) {
+        const form = await Astro.request.formData();
+        const name = form.get('name');
+        typedName = typeof name === 'string' ? name.slice(0, REVIEW_LIMITS.name * 4) : '';
+        // A robot filled the box people can't see: it's told all went well, and nothing is saved.
+        if (form.get('website')) {
+            done = { published: 0 };
+        } else {
+            const reviews = readReviewForm(
+                form,
+                request.products.map(product => product.id),
+            );
+            if (reviews === 'photo') problem = s.reviewPhotoProblem;
+            else if (!reviews.length) problem = s.reviewNeedRating;
+            else {
+                const result = await submitReviews(
+                    { token: decodeURIComponent(token), name: typedName, reviews },
+                    lang,
+                    clientIp,
+                );
+                if (!result.error) done = { published: result.published };
+                else if (result.error === 'rating' || result.error === 'photo') problem = FORM_MESSAGES[result.error]!;
+                else closed = FORM_MESSAGES[result.error] ?? s.reviewLinkInvalid;
+            }
+        }
+    }
+} catch (error) {
+    if (!(error instanceof RateLimitedError)) throw error;
+    closed = s.trackTooMany;
+    Astro.response.status = 429;
+}
+if (closed && Astro.response.status === 200) Astro.response.status = request ? 410 : 404;
+if (problem) Astro.response.status = 422;
+const title = done ? s.reviewThanksTitle : s.reviewFormTitle;
+const RATINGS = [5, 4, 3, 2, 1];
+---
+
+<Layout title={title} noindex>
+    <section class="review-page">
+        <h1>{title}</h1>
+        {
+            done ? (
+                <>
+                    <p>{done.published > 0 ? s.reviewThanksPublished : s.reviewThanksPending}</p>
+                    <p>
+                        <a class="button button-secondary" href={href('/')}>
+                            {s.continueShopping}
+                        </a>
+                    </p>
+                </>
+            ) : closed ? (
+                <>
+                    <p class="form-alert" role="alert">
+                        {closed}
+                    </p>
+                    <p>
+                        <a class="button button-secondary" href={href('/')}>
+                            {s.goHome}
+                        </a>
+                    </p>
+                </>
+            ) : (
+                <form method="post" action={href(`/r/${token}/`)} enctype="multipart/form-data" class="review-form">
+                    <p>{s.reviewFormIntro}</p>
+                    {problem && (
+                        <p class="form-alert" role="alert">
+                            {problem}
+                        </p>
+                    )}
+                    <div class="honeypot" aria-hidden="true">
+                        <label>
+                            Website <input type="text" name="website" tabindex="-1" autocomplete="off" />
+                        </label>
+                    </div>
+                    {request!.products.map(product => (
+                        <fieldset class="review-product">
+                            <legend class="visually-hidden">{product.name}</legend>
+                            <div class="review-product-head" aria-hidden="true">
+                                <a class="review-product-media" href={href(productPath(product.slug))} tabindex="-1">
+                                    <Image asset={product.featuredAsset} alt="" lang={lang} sizes="64px" preferredWidth={160} />
+                                </a>
+                                <span>{product.name}</span>
+                            </div>
+                            <div class="field">
+                                <span class="field-label" id={`rating-label-${product.id}`}>
+                                    {s.reviewRating}
+                                </span>
+                                <div class="rating-options" role="radiogroup" aria-labelledby={`rating-label-${product.id}`}>
+                                    {RATINGS.map(rating => (
+                                        <label class="variant-option">
+                                            <input type="radio" name={`rating-${product.id}`} value={rating} />
+                                            <span>
+                                                {format.number(rating)} · {s.reviewRatingWords[rating - 1]}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for={`text-${product.id}`}>{s.reviewText}</label>
+                                <textarea id={`text-${product.id}`} name={`text-${product.id}`} rows="3" maxlength={REVIEW_LIMITS.text} />
+                            </div>
+                            <div class="field">
+                                <label for={`photos-${product.id}`}>{s.reviewPhotos}</label>
+                                <input
+                                    id={`photos-${product.id}`}
+                                    type="file"
+                                    name={`photos-${product.id}`}
+                                    accept="image/jpeg,image/png,image/webp"
+                                    multiple
+                                />
+                            </div>
+                        </fieldset>
+                    ))}
+                    {request!.products.length > 1 && <p class="field-hint">{s.reviewSkipHint}</p>}
+                    <div class="field">
+                        <label for="review-name">{s.reviewYourName}</label>
+                        <input id="review-name" name="name" value={typedName || request!.name} maxlength={REVIEW_LIMITS.name} autocomplete="name" />
+                        <p class="field-hint">{s.reviewYourNameHint}</p>
+                    </div>
+                    <button class="button">{s.reviewSubmit}</button>
+                </form>
+            )
+        }
+    </section>
+</Layout>

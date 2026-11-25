@@ -1,4 +1,4 @@
-import { cleanText, STOCK_REASONS, type StockReason } from '@ecommbd/shared';
+import { cleanText, isLowStock, lowStockThreshold, STOCK_REASONS, type StockReason } from '@ecommbd/shared';
 import { Injectable } from '@nestjs/common';
 import {
     ConfigService,
@@ -12,13 +12,12 @@ import {
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
+import { In } from 'typeorm';
 import { BdActivityEvent } from '../bd-core';
 import { assetUrl } from './asset-url';
+import { LowStockSettingsService } from './low-stock-settings.service';
 import { channelPrice } from './product-form.service';
 import { BdStockAdjustment } from './stock-adjustment.entity';
-
-/** Variants at or below this many units are highlighted in the stock list (alerts come in phase 26). */
-export const LOW_STOCK_AT = 5;
 
 /** Stock adjustments with a reason (phase 05), and the stock list. */
 @Injectable()
@@ -30,6 +29,7 @@ export class StockService {
         private movements: StockMovementService,
         private config: ConfigService,
         private events: EventBus,
+        private lowStockSettings: LowStockSettingsService,
     ) {}
 
     /**
@@ -164,6 +164,7 @@ export class StockService {
             });
         }
         const variants = await qb.orderBy('variant.id', 'ASC').take(500).getMany();
+        const settings = await this.lowStockSettings.get(ctx);
         const rows = await Promise.all(
             variants.map(async variant => {
                 const { stockOnHand, stockAllocated } = options.branchId
@@ -185,7 +186,15 @@ export class StockService {
                     available: stockOnHand - stockAllocated,
                     price: channelPrice(ctx, variant),
                     backorder,
-                    low: !backorder && stockOnHand - stockAllocated <= LOW_STOCK_AT,
+                    alertQuantity: lowStockThreshold(variant.customFields.stockAlertQuantity, settings),
+                    low: isLowStock(
+                        {
+                            available: stockOnHand - stockAllocated,
+                            continueSelling: backorder,
+                            alertQuantity: variant.customFields.stockAlertQuantity,
+                        },
+                        settings,
+                    ),
                 };
             }),
         );
@@ -193,6 +202,88 @@ export class StockService {
         return filtered
             .sort((a, b) => a.available - b.available)
             .slice(0, Math.min(options.take ?? 100, 500));
+    }
+
+    /**
+     * Every variation on sale that is low (phase 26), lowest first: available across all branches
+     * at or under its own alert quantity, or the store's. Variations that keep selling when out of
+     * stock, and products that are off, in the trash or deleted, are left out. Names in the
+     * request's language for the first `take`; `total` counts them all.
+     */
+    async lowStock(
+        ctx: RequestContext,
+        take = 5,
+    ): Promise<{
+        total: number;
+        threshold: number;
+        items: Array<{
+            variantId: ID;
+            productId: ID;
+            name: string;
+            sku: string;
+            available: number;
+            alertQuantity: number;
+        }>;
+    }> {
+        const settings = await this.lowStockSettings.get(ctx);
+        const rows = await this.lowStockRows(ctx);
+        const first = rows.slice(0, Math.max(0, Math.min(take, 200)));
+        const names = await this.variantNames(
+            ctx,
+            first.map(row => row.id),
+        );
+        return {
+            total: rows.length,
+            threshold: settings.threshold,
+            items: first.map(row => ({
+                variantId: row.id,
+                productId: row.productId,
+                name: names.get(String(row.id)) ?? row.sku,
+                sku: row.sku,
+                available: row.available,
+                alertQuantity: lowStockThreshold(row.alert, settings),
+            })),
+        };
+    }
+
+    /** Variation names in the request's language (falling back to any), by ID. */
+    async variantNames(ctx: RequestContext, ids: ID[]): Promise<Map<string, string>> {
+        const names = new Map<string, string>();
+        if (!ids.length) return names;
+        const variants = await this.connection
+            .getRepository(ctx, ProductVariant)
+            .find({ where: { id: In(ids) }, relations: { translations: true } });
+        for (const variant of variants) {
+            const name =
+                variant.translations.find(t => t.languageCode === ctx.languageCode)?.name ??
+                variant.translations[0]?.name;
+            if (name) names.set(String(variant.id), name);
+        }
+        return names;
+    }
+
+    /** Every low variation on sale, lowest first, without names (the digest names only a few). */
+    async lowStockRows(
+        ctx: RequestContext,
+    ): Promise<Array<{ id: ID; sku: string; productId: ID; alert: number | null; available: number }>> {
+        const settings = await this.lowStockSettings.get(ctx);
+        const rows = (await this.connection.getRepository(ctx, ProductVariant).query(
+            `SELECT v.id, v.sku, v."productId", v."customFieldsStockalertquantity" AS alert,
+                    COALESCE(SUM(sl."stockOnHand" - sl."stockAllocated"), 0)::int AS available
+             FROM product_variant v
+             JOIN product p ON p.id = v."productId"
+             JOIN product_variant_channels_channel c
+               ON c."productVariantId" = v.id AND c."channelId" = $1
+             LEFT JOIN stock_level sl ON sl."productVariantId" = v.id
+             WHERE v."deletedAt" IS NULL AND p."deletedAt" IS NULL AND v.enabled AND p.enabled
+               AND NOT (v."useGlobalOutOfStockThreshold" = false AND v."outOfStockThreshold" < 0)
+             GROUP BY v.id
+             HAVING COALESCE(SUM(sl."stockOnHand" - sl."stockAllocated"), 0)
+                    <= COALESCE(v."customFieldsStockalertquantity", $2)
+             ORDER BY available ASC, v.id ASC`,
+            [ctx.channelId, settings.threshold],
+        )) as Array<{ id: ID; sku: string; productId: ID; alert: number | null; available: number }>;
+        return rows.map(row => ({ ...row, available: Number(row.available) }));
     }
 
     private async staffName(ctx: RequestContext): Promise<string> {

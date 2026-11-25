@@ -22,6 +22,8 @@ declare namespace App {
         >;
         /** The header and footer layouts (phase 60), loaded by the middleware. */
         chrome?: import('./lib/sections').Chrome;
+        /** The merchant's custom scripts this page carries (phase 26); absent or null for none. */
+        customScripts?: import('./lib/custom-scripts').PageScripts | null;
         /** SHA-256 hashes of the page's generated <style> (phase 16's Design options), for the CSP. */
         styleHashes?: string[];
     }

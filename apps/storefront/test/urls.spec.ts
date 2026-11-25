@@ -23,6 +23,8 @@ describe('normalizePath', () => {
 
     it('keeps the case of a tracking token, and only that', () => {
         expect(normalizePath('/T/LYnHXnW3hzq1p8Cvpsy9bQ')).toBe('/t/LYnHXnW3hzq1p8Cvpsy9bQ/');
+        // A review link's token (phase 26) keeps its case too.
+        expect(normalizePath('/R/gjgu66VJMid_sfDrwDedpw')).toBe('/r/gjgu66VJMid_sfDrwDedpw/');
         expect(normalizePath('/en/T/AbC')).toBe('/en/t/abc/');
         expect(normalizePath('/Product/AbC/')).toBe('/product/abc/');
     });

@@ -20,6 +20,9 @@ describe('which requests stay private', () => {
             '/account/x.css',
             '/%61ccount/x.css',
             '/t/secret',
+            // A review link (phase 26).
+            '/r/secret/',
+            '/en/r/secret/',
             '/s/honey/order/',
             '/s/honey/thank-you/',
             '/?pre%76iew=abc',

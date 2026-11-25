@@ -28,6 +28,8 @@ export const ACTIVITY_ACTIONS = [
     'product.deleted',
     'product.price',
     'product.stock',
+    'product.bulkEdit',
+    'product.bulkUndo',
     'settings.changed',
     'staff.invited',
     'staff.inviteResent',
@@ -51,4 +53,7 @@ export const ACTIVITY_ACTIONS = [
     'login.sessionsEnded',
     'export.activityLog',
     'export.transactions',
+    'export.products',
+    'export.customers',
+    'import.products',
 ] as const;

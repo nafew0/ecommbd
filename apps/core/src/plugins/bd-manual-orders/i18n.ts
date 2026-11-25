@@ -24,6 +24,8 @@ const en: Record<ManualOrderErrorCode, string> = {
     ALREADY_CHANGED: 'Someone else changed this order. Open it again to see the changes.',
     COURIER_BOOKED: 'Cancel the courier booking first, then edit the order.',
     NOTHING_CHANGED: 'Nothing was changed.',
+    COUPON_NOT_VALID: 'This coupon can’t be used on this order.',
+    DRAFT_NOT_FOUND: 'This draft no longer exists.',
 };
 
 const bn: Record<ManualOrderErrorCode, string> = {
@@ -49,6 +51,8 @@ const bn: Record<ManualOrderErrorCode, string> = {
     ALREADY_CHANGED: 'অন্য কেউ অর্ডারটি বদলেছেন। পরিবর্তন দেখতে আবার খুলুন।',
     COURIER_BOOKED: 'আগে কুরিয়ার বুকিং বাতিল করুন, তারপর অর্ডার এডিট করুন।',
     NOTHING_CHANGED: 'কিছু বদলানো হয়নি।',
+    COUPON_NOT_VALID: 'এই অর্ডারে কুপনটি ব্যবহার করা যাচ্ছে না।',
+    DRAFT_NOT_FOUND: 'এই ড্রাফটটি আর নেই।',
 };
 
 export const manualOrderTranslations = {

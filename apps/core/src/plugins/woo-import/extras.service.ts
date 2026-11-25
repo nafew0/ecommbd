@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
     CollectionService,
     Customer,
@@ -15,6 +16,8 @@ import {
 import { encodeSlug, encryptSecret, isPlaceholderEmail, POLICY_SLUGS } from '@ecommbd/shared';
 import { randomBytes } from 'node:crypto';
 import { BdPageTranslation } from '../bd-content';
+import { NO_RULES, toOperations } from '../bd-coupons/coupon-rules.service';
+import { ReviewService } from '../bd-reviews/review.service';
 import { WooExtra, WooLegacyAuth } from './helper-entities';
 import { WooMapping, WooRun, WooSource } from './entities';
 import {
@@ -45,6 +48,7 @@ export class WooExtrasService {
         private collections: CollectionService,
         private users: UserService,
         private promotions: PromotionService,
+        private moduleRef: ModuleRef,
     ) {}
     async apply(ctx: RequestContext, source: WooSource, run: WooRun, kind: string, row: WooRecord) {
         if (source.settings.transport !== 'helper') return;
@@ -140,6 +144,12 @@ export class WooExtrasService {
                 new WooExtra({ ...old, sourceId: Number(source.id), kind, sourceKey: String(row.id), data }),
             );
             if (kind === 'coupons') await this.coupon(ctx, source, run, row);
+            // Phase 26: an approved review shows on the product page, with its original date.
+            if (kind === 'reviews') {
+                await this.moduleRef
+                    .get(ReviewService, { strict: false })
+                    .importWoo(ctx, source.id, data as Record<string, unknown>);
+            }
             if (kind === 'settings') {
                 for (const feature of row.warnings ?? [])
                     await this.mapper.issue(ctx, run, 'settings', '1', text(feature, 64));
@@ -246,6 +256,10 @@ export class WooExtrasService {
         );
     }
     private async coupon(ctx: RequestContext, source: WooSource, run: WooRun, row: WooRecord) {
+        // A coupon the merchant reviewed and saved in the admin (phase 26) is theirs now: an import
+        // never changes or disables it.
+        const reviewed = await this.mapper.mapping(ctx, source, 'coupons', String(row.id));
+        if (reviewed?.metadata.reviewed) return;
         const unsupported =
             source.settings.currency !== 'BDT' ||
             !['percent', 'fixed_cart'].includes(row.discount_type) ||
@@ -301,30 +315,18 @@ export class WooExtrasService {
             enabled: remaining !== 0,
             couponCode: text(row.code, 100),
             name: text(row.code, 100),
-            perCustomerUsageLimit: row.usage_limit_per_user || undefined,
-            usageLimit: remaining || undefined,
             endsAt: gmt(row.date_expires_gmt),
-            conditions:
-                Number(row.minimum_amount) > 0
-                    ? [
-                          {
-                              code: 'minimum_order_amount',
-                              arguments: [
-                                  { name: 'amount', value: String(catalogPrice(row.minimum_amount)) },
-                                  { name: 'taxInclusive', value: 'true' },
-                              ],
-                          },
-                      ]
-                    : [],
-            actions: [
-                {
-                    code:
-                        row.discount_type === 'percent'
-                            ? 'order_percentage_discount'
-                            : 'order_fixed_discount',
-                    arguments: [{ name: 'discount', value: String(amount) }],
-                },
-            ],
+            usageLimit: null as unknown as undefined,
+            perCustomerUsageLimit: null as unknown as undefined,
+            // The store's own coupon rules (phase 26): whole-taka discounts, limits counted by phone.
+            ...toOperations({
+                ...NO_RULES,
+                type: row.discount_type === 'percent' ? 'percent' : 'fixed',
+                value: amount,
+                minimumOrder: Number(row.minimum_amount) > 0 ? catalogPrice(row.minimum_amount) : 0,
+                perPhoneLimit: Number(row.usage_limit_per_user) > 0 ? Number(row.usage_limit_per_user) : 0,
+                totalLimit: remaining ?? 0,
+            }),
             translations: [
                 {
                     languageCode: LanguageCode.en,

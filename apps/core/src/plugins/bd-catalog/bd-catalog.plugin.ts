@@ -10,7 +10,11 @@ import {
 } from '@vendure/core';
 import { ShippingBdPlugin } from '../shipping-bd';
 import { catalogAdminApiExtensions, catalogShopApiExtensions } from './catalog.api';
-import { CatalogAdminResolver, CatalogShopProductResolver } from './catalog.resolver';
+import {
+    CatalogAdminResolver,
+    CatalogShopProductResolver,
+    CatalogShopVariantResolver,
+} from './catalog.resolver';
 import { CatalogService } from './catalog.service';
 import { categoryCollectionFilter } from './category-filter';
 import {
@@ -19,6 +23,7 @@ import {
     variantCatalogCustomFields,
 } from './custom-fields';
 import { catalogTranslations } from './i18n';
+import { LowStockSettingsService } from './low-stock-settings.service';
 import { ProductFormService } from './product-form.service';
 import { ProductSettingsService } from './product-settings.service';
 import { ProductStatusService } from './product-status.service';
@@ -51,10 +56,28 @@ export const emptyProductTrashTask = new ScheduledTask({
 @VendurePlugin({
     imports: [PluginCommonModule, ShippingBdPlugin],
     entities: [BdStockAdjustment],
-    providers: [CatalogService, ProductFormService, StockService, ProductSettingsService, ProductStatusService],
-    exports: [StockService, ProductSettingsService],
+    providers: [
+        CatalogService,
+        ProductFormService,
+        StockService,
+        ProductSettingsService,
+        ProductStatusService,
+        LowStockSettingsService,
+    ],
+    exports: [
+        StockService,
+        ProductSettingsService,
+        // Phase 26: bulk edit and the CSV import save through the product form's own path.
+        ProductFormService,
+        ProductStatusService,
+        CatalogService,
+        LowStockSettingsService,
+    ],
     adminApiExtensions: { schema: catalogAdminApiExtensions, resolvers: [CatalogAdminResolver] },
-    shopApiExtensions: { schema: catalogShopApiExtensions, resolvers: [CatalogShopProductResolver] },
+    shopApiExtensions: {
+        schema: catalogShopApiExtensions,
+        resolvers: [CatalogShopProductResolver, CatalogShopVariantResolver],
+    },
     configuration: config => {
         config.customFields.Product = [...(config.customFields.Product ?? []), ...productCatalogCustomFields];
         config.customFields.ProductVariant = [
@@ -76,6 +99,11 @@ export const emptyProductTrashTask = new ScheduledTask({
             bdCatalog: [
                 {
                     name: 'productSettings',
+                    readonly: true,
+                    requiresPermission: { read: Permission.ReadCatalog, write: Permission.UpdateCatalog },
+                },
+                {
+                    name: 'lowStock',
                     readonly: true,
                     requiresPermission: { read: Permission.ReadCatalog, write: Permission.UpdateCatalog },
                 },

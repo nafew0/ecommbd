@@ -32,6 +32,7 @@ import { lockAndCheckStock } from '../bd-catalog';
 import { channelPrice } from '../bd-catalog/product-form.service';
 import { PhoneCustomerService } from '../bd-checkout';
 import { BdAddressError, normalizeAddressInput } from '../bd-core';
+import { CouponApplyService } from '../bd-coupons';
 import { OrderActionsService } from '../bd-orders';
 import { MFS_METHOD_CODES, PaymentRulesService, STAFF_METHOD_CODE } from '../payments-bd';
 import {
@@ -65,6 +66,10 @@ export interface ManualOrderInput {
     lines: ManualOrderLineInput[];
     /** A fixed discount on the order (ApplyManualDiscount). */
     discount?: number | null;
+    /** A coupon code (phase 26): checked like the shop's, by this customer's phone. */
+    couponCode?: string | null;
+    /** The saved draft this order was made from: deleted once the order is placed. */
+    draftId?: ID | null;
     /** A delivery charge staff set; omitted: the delivery rules. */
     deliveryCharge?: number | null;
     shippingMethodId?: ID | null;
@@ -83,6 +88,12 @@ export interface ManualOrderInput {
 
 export interface ManualOrderQuote {
     subTotal: number;
+    /** The items at their own prices, before coupons, offers and the staff discount. */
+    itemsTotal: number;
+    /** The coupon and automatic promotions on the order, by name; amounts are negative. */
+    promotions: Array<{ name: string; amount: number }>;
+    /** The coupon as applied; null without one. */
+    couponCode: string | null;
     delivery: number;
     discount: number;
     codFee: number;
@@ -135,6 +146,10 @@ export class ManualOrderService {
         return this.moduleRef.get(PaymentRulesService, { strict: false });
     }
 
+    private get coupons() {
+        return this.moduleRef.get(CouponApplyService, { strict: false });
+    }
+
     async create(ctx: RequestContext, input: ManualOrderInput): Promise<Order | BdManualOrderError> {
         const checked = this.check(ctx, input);
         if (checked) return checked;
@@ -147,6 +162,7 @@ export class ManualOrderService {
                 if (input.saveAddress) {
                     await this.customerService.createAddress(txCtx, customer.id, this.addressInput(input));
                 }
+                if (input.draftId) await this.deleteDraft(txCtx, input.draftId);
                 return order.id;
             });
             if (input.confirm) {
@@ -188,7 +204,18 @@ export class ManualOrderService {
                 const eligible = await this.orderService.getEligibleShippingMethods(txCtx, order.id);
                 throw new QuoteDone({
                     subTotal: order.subTotalWithTax,
-                    delivery: order.shippingWithTax,
+                    itemsTotal: order.lines.reduce((sum, line) => sum + line.linePriceWithTax, 0),
+                    promotions: order.discounts.map(d => ({ name: d.description, amount: d.amountWithTax })),
+                    couponCode:
+                        this.coupons.applied(
+                            (await this.orderService.findOne(txCtx, order.id, [
+                                'promotions',
+                                'lines',
+                                'shippingLines',
+                            ]))!,
+                        )?.code ?? null,
+                    // Before a free-delivery offer: that offer is one of `promotions`.
+                    delivery: order.shippingLines.reduce((sum, line) => sum + line.priceWithTax, 0),
                     discount,
                     codFee: input.payment.type === 'paid' ? 0 : options.codFee,
                     total: order.totalWithTax,
@@ -363,13 +390,22 @@ export class ManualOrderService {
         if (!method) throw refuse('NO_DELIVERY');
         const shipped = await this.orderService.setShippingMethod(ctx, draft.id, [method.id]);
         if (isGraphQlErrorResult(shipped)) throw refuse('NO_DELIVERY', [shipped.message]);
+        let priced = shipped;
+        if (cleanText(input.couponCode ?? '')) {
+            // After the customer and delivery are set, so the per-phone rules and free delivery count.
+            const applied = await this.coupons.apply(ctx, shipped, input.couponCode!);
+            if (typeof applied === 'string') {
+                throw refuse('COUPON_NOT_VALID', [ctx.translate(`message.bd-coupon.${applied}`)]);
+            }
+            priced = applied;
+        }
         if (input.discount) {
             const cap = maxManualDiscount(
-                shipped.subTotalWithTax,
+                priced.subTotalWithTax,
                 ctx.userHasPermissions([unlimitedDiscountPermission.Permission as never]),
             );
-            if (input.discount > cap || input.discount > shipped.subTotalWithTax) {
-                throw refuse('DISCOUNT_TOO_LARGE', [String(Math.min(cap, shipped.subTotalWithTax))]);
+            if (input.discount > cap || input.discount > priced.subTotalWithTax) {
+                throw refuse('DISCOUNT_TOO_LARGE', [String(Math.min(cap, priced.subTotalWithTax))]);
             }
             await this.orderService.addSurchargeToOrder(ctx, draft.id, {
                 description: 'ছাড় / Discount',
@@ -381,6 +417,14 @@ export class ManualOrderService {
         }
         const order = (await this.orderService.findOne(ctx, draft.id))!;
         return this.rules.syncCodFee(ctx, order);
+    }
+
+    /** A draft made by `ManualDraftService` (never any other order). */
+    private async deleteDraft(ctx: RequestContext, draftId: ID) {
+        const draft = await this.connection.getRepository(ctx, Order).findOne({ where: { id: draftId } });
+        if (draft?.state === 'Draft' && draft.customFields.draftInput != null) {
+            await this.orderService.deleteOrder(ctx, draft.id);
+        }
     }
 
     private async pay(ctx: RequestContext, order: Order, input: ManualOrderInput) {

@@ -65,6 +65,8 @@ const UNIQUE_VIOLATION = '23505';
 export const SECURITY_EVENT = 'security';
 /** The event name of a staff invitation (phase 24): its link is hidden once the SMS is finished with. */
 export const INVITE_EVENT = 'invite';
+/** The event name of the daily low-stock digest to the owner (phase 26). */
+export const STOCK_ALERT_EVENT = 'stockAlert';
 /** The event name of a test SMS sent from Settings → SMS (phase 23). */
 export const TEST_EVENT = 'test';
 const TEST_TEXT: Record<SmsLanguage, string> = {
@@ -412,7 +414,7 @@ export class SmsService implements OnModuleInit {
             text: string;
             language: SmsLanguage;
             key: string;
-            event?: typeof SECURITY_EVENT | typeof INVITE_EVENT;
+            event?: typeof SECURITY_EVENT | typeof INVITE_EVENT | typeof STOCK_ALERT_EVENT;
         },
     ): Promise<BdSmsMessage | null> {
         try {

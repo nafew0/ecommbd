@@ -1,0 +1,85 @@
+---
+import { formatDhaka } from '@ecommbd/shared/time';
+import type { AssetData } from '../lib/images';
+import { largestImageUrl } from '../lib/images';
+import { pageContext } from '../lib/page';
+import Icon from './Icon.astro';
+import Image from './Image.astro';
+import Pagination from './Pagination.astro';
+import Stars from './Stars.astro';
+
+/**
+ * A product's approved reviews (roadmap phase 26): the average, then each review with its stars,
+ * name, date (Dhaka time), "verified purchase" as words, the text and its photos. The text is
+ * plain text: Astro escapes it, and line breaks show through CSS, never through HTML. More pages
+ * are plain links (`?reviews=2`), so nothing here needs a script.
+ */
+interface Props {
+    summary: { count: number; average: number };
+    reviews: Array<{
+        id: string;
+        rating: number;
+        text: string;
+        name: string;
+        verified: boolean;
+        reviewedAt: string;
+        photos: AssetData[];
+    }>;
+    page: number;
+    pages: number;
+    /** The product page's own address, for the page links. */
+    path: string;
+}
+
+const { summary, reviews, page, pages, path } = Astro.props;
+const { lang, settings, s, format } = pageContext(Astro);
+const banglaDigits = lang === 'bn' && settings.locale.banglaDigits;
+// Digits as the store shows them everywhere else (prices, counts).
+const rating = (value: number) => format.number(Number(value.toFixed(1)));
+const hrefFor = (n: number) => `${path}${n > 1 ? `?reviews=${n}` : ''}#reviews`;
+---
+
+<section class="product-reviews" id="reviews" aria-labelledby="reviews-title">
+    <header class="product-reviews-head">
+        <h2 id="reviews-title">{s.reviewsTitle}</h2>
+        <p class="product-reviews-average">
+            <Stars rating={summary.average} label={s.ratingOutOf(rating(summary.average))} size={20} />
+            <span class="product-reviews-number" aria-hidden="true">{rating(summary.average)}</span>
+            <span class="muted">{s.reviewsCount(format.number(summary.count), summary.count === 1)}</span>
+        </p>
+    </header>
+    <ul class="product-review-list">
+        {
+            reviews.map(review => (
+                <li class="product-review">
+                    <p class="product-review-meta">
+                        <Stars rating={review.rating} label={s.ratingOutOf(rating(review.rating))} />
+                        <span class="product-review-name">{review.name}</span>
+                        {review.verified && (
+                            <span class="product-review-verified">
+                                <Icon name="check" size={14} />
+                                {s.verifiedPurchase}
+                            </span>
+                        )}
+                        <time class="muted" datetime={review.reviewedAt}>
+                            {formatDhaka(new Date(review.reviewedAt), { banglaDigits })}
+                        </time>
+                    </p>
+                    {review.text && <p class="product-review-text">{review.text}</p>}
+                    {review.photos.length > 0 && (
+                        <ul class="product-review-photos">
+                            {review.photos.map(photo => (
+                                <li>
+                                    <a href={largestImageUrl(photo)}>
+                                        <Image asset={photo} alt={s.reviewPhotoOf(review.name)} lang={lang} sizes="96px" preferredWidth={160} />
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </li>
+            ))
+        }
+    </ul>
+    <Pagination page={page} pages={pages} hrefFor={hrefFor} s={{ ...s, pagination: s.reviewPages }} format={format} />
+</section>

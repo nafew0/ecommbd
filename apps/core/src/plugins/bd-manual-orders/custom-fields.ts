@@ -28,6 +28,16 @@ export const orderManualCustomFields: CustomFieldConfig[] = [
         readonly: true,
         label: text('Send SMS to the customer', 'কাস্টমারকে SMS পাঠান'),
     },
+    {
+        // A manual order saved as a draft (phase 26): the form as staff left it, as JSON. Read and
+        // written only by our own draft calls.
+        name: 'draftInput',
+        type: 'text',
+        nullable: true,
+        public: false,
+        internal: true,
+        label: text('Draft order form', 'ড্রাফট অর্ডারের ফর্ম'),
+    },
 ];
 
 /**

@@ -223,11 +223,13 @@ describe('running the initializer again', () => {
             // Registered by later plugins (registerStoreDefaults), in the order their files load:
             'brand-facet',
             'delivery-methods',
+            'coupons-own-rules',
             'order-permissions',
             'payment-methods',
             'payment-permissions',
             'staff-payment-method',
             'manual-order-permissions',
+            'woo-reviews-as-reviews',
             'content-permissions',
             'content-menus',
             'slug-history-backfill',
@@ -247,6 +249,7 @@ describe('running the initializer again', () => {
             'sales-page-offer-promotion',
             'staff-auth-permissions',
             'staff-roles-v2',
+            'import-products-permission',
         ]);
         expect(await storeState()).toEqual(before);
     });

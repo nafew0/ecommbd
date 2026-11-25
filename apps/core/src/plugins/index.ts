@@ -4,6 +4,10 @@ import path from 'node:path';
 import { BdBrandsPlugin } from './bd-brands';
 import { BdCatalogPlugin } from './bd-catalog';
 import { BdManualOrdersPlugin } from './bd-manual-orders';
+import { BdCouponsPlugin, type CouponRateLimits } from './bd-coupons';
+import { BdTagsPlugin } from './bd-tags';
+import { BdQuantityOffersPlugin } from './bd-quantity-offers';
+import { BdReviewsPlugin, type ReviewRateLimits } from './bd-reviews';
 import { BdCheckoutPlugin, type BdCheckoutPluginOptions, type RedisConnectionOptions } from './bd-checkout';
 import { BdContentPlugin } from './bd-content';
 import { BdCorePlugin } from './bd-core';
@@ -36,6 +40,10 @@ import { CachePurgePlugin } from './cache-purge';
 import { BdStaffAuthPlugin, type LoginLimits } from './bd-staff-auth';
 import { BdActivityLogPlugin } from './bd-activity-log';
 import { BdStaffPlugin } from './bd-staff';
+// Phase 26 (part C): bulk edit and CSV, low-stock digest, custom scripts.
+import { BdBulkPlugin } from './bd-bulk';
+import { BdCustomScriptsPlugin } from './bd-custom-scripts';
+import { BdStockAlertsPlugin } from './bd-stock-alerts';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -112,6 +120,10 @@ export interface CustomPluginOptions {
      * `<STOREFRONT_URL>/admin`, which the storefront's server passes on to the core.
      */
     adminUrl?: string;
+    /** Rate limits for trying coupon codes (tests set low ones). */
+    couponRateLimits?: Partial<CouponRateLimits>;
+    /** Rate limits for the review form behind the SMS link (tests set low ones). */
+    reviewRateLimits?: Partial<ReviewRateLimits>;
     /** Limits against password guessing at staff sign-in (tests set low ones). */
     staffLoginLimits?: Partial<LoginLimits>;
 }
@@ -145,12 +157,22 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
         BdCatalogPlugin,
         BdBrandsPlugin,
         BdManualOrdersPlugin,
+        // After checkout (its rate limiter) and before the WooCommerce import, which saves coupons with its rules.
+        BdCouponsPlugin.init({ rateLimits: options.couponRateLimits }),
+        BdTagsPlugin,
         NotificationsPlugin.init({
             driver: options.smsDriver,
             storefrontUrl: options.storefrontUrl,
             keyring: options.secretsKeyring,
             webhookSecret: options.smsWebhookSecret,
             email: options.testEmail,
+        }),
+        // After coupons: its offers and the automatic promotions give way to each other.
+        BdQuantityOffersPlugin,
+        // After images and notifications (photos, the review SMS); before the import, which copies reviews.
+        BdReviewsPlugin.init({
+            storefrontUrl: options.storefrontUrl,
+            rateLimits: options.reviewRateLimits,
         }),
         FraudGuardPlugin,
         WooImportPlugin.init({ encryptionKeys: options.wooImportKeys, publicUrl: options.wooPublicUrl }),
@@ -180,6 +202,10 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             keyring: options.secretsKeyring,
             graphUrl: options.metaGraphUrl,
         }),
+        // After the catalog (they save through its product form and stock) and notifications.
+        BdBulkPlugin,
+        BdStockAlertsPlugin,
+        BdCustomScriptsPlugin,
         MerchantAdminPlugin.init({
             appDir: ADMIN_APP_DIR,
             imageOrigins: options.assetUrlPrefix ? [new URL(options.assetUrlPrefix).origin] : [],

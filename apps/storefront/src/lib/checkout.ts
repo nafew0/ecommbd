@@ -4,10 +4,12 @@ import { activeOrder, type CartOrder, type ShopperContext } from './cart';
 import {
     ADD_PAYMENT,
     ADJUST_LINE,
+    APPLY_COUPON,
     type CHECKOUT_SETTINGS,
     type DISTRICTS,
     ORDER_BY_CODE,
     PAYMENT_OPTIONS,
+    REMOVE_COUPON,
     SAVE_PROGRESS,
     SEND_OTP,
     SET_ADDRESS,
@@ -181,6 +183,43 @@ export async function quote(
     }
 }
 
+/**
+ * The coupon field (phase 26): puts the typed code on the cart, or says why not. The core gives
+ * one answer for every code that isn't valid for this shopper; the helpful ones (the minimum
+ * order, the wrong products) only come for a code that is. Returns the message to show, or null.
+ */
+export async function applyCoupon(
+    shopper: ShopperContext,
+    form: FormData,
+    s: Strings,
+    price: (amount: number) => string,
+): Promise<string | null> {
+    const typed = form.get('coupon');
+    const code = typeof typed === 'string' ? typed.trim().slice(0, 40) : '';
+    if (!code) return s.couponEnter;
+    const phone = form.get('phone');
+    try {
+        const { applyBdCoupon: result } = await shopQuery(
+            APPLY_COUPON,
+            { code, phone: typeof phone === 'string' && phone.trim() ? phone.trim().slice(0, 20) : null },
+            shopper.lang,
+            shopper,
+        );
+        if (result.__typename !== 'BdCouponError') return null;
+        if (result.reason === 'MINIMUM_NOT_REACHED' && result.minimumOrder) {
+            return s.couponMinimum(price(result.minimumOrder));
+        }
+        return result.message;
+    } catch (error) {
+        if (!(error instanceof CoreQueryError)) throw error;
+        return s.couponNotValid;
+    }
+}
+
+export async function removeCoupon(shopper: ShopperContext): Promise<void> {
+    await shopQuery(REMOVE_COUPON, {}, shopper.lang, shopper).catch(() => undefined);
+}
+
 /** Saves the checkout as the shopper types, for staff to follow up (phase 11). Never fails. */
 export async function saveProgress(shopper: ShopperContext, form: FormData, source: Record<string, string>) {
     const values = readValues(form);
@@ -336,6 +375,12 @@ async function placeOrder(shopper: ShopperContext, form: FormData, s: Strings): 
     const { bdPaymentOptions: options } = await ask(PAYMENT_OPTIONS, {});
     order = await activeOrder(shopper);
     if (!order || !options) return nothingToPlace(shopper);
+    // A coupon that stopped counting now that the phone is known (first order only, once per
+    // customer) or the cart changed: it comes off, and the shopper sees the new total first.
+    if (order.couponCodes.length && !order.bdCoupon) {
+        await removeCoupon(shopper);
+        return { kind: 'review', message: s.couponRemoved };
+    }
     // The shopper must have seen this exact total.
     if (expectedTotal(form) !== order.totalWithTax) return { kind: 'review', message: s.checkTotal };
 

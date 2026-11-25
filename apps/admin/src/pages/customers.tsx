@@ -1,9 +1,12 @@
 import { visibleEmail } from '@ecommbd/shared/placeholder-email';
+import { CUSTOMER_TAGS } from '@ecommbd/shared/promotions';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { type Column, ListPage } from '../components/list-page';
+import { TagBadges, useTagLabel, useTags } from '../components/tags';
+import { Select } from '../components/ui/input';
 import { Page } from '../components/ui/layout';
 import { EmptyState, PageHeader } from '../components/ui/misc';
 import { adminApi } from '../lib/api';
@@ -14,8 +17,8 @@ import { useDebounced } from '../lib/use-debounced';
 const PAGE_SIZE = 20;
 
 const CUSTOMERS = `
-    query Customers($search: String, $skip: Int, $take: Int) {
-        bdCustomers(search: $search, skip: $skip, take: $take) {
+    query Customers($search: String, $tag: String, $skip: Int, $take: Int) {
+        bdCustomers(search: $search, tag: $tag, skip: $skip, take: $take) {
             totalItems
             items {
                 id
@@ -24,6 +27,7 @@ const CUSTOMERS = `
                 emailAddress
                 customFields {
                     phone
+                    tags
                     orderCount
                     deliveredCount
                     returnedCount
@@ -42,6 +46,7 @@ export interface CustomerRow {
     emailAddress: string;
     customFields: {
         phone: string | null;
+        tags: string[] | null;
         orderCount: number;
         deliveredCount: number;
         returnedCount: number;
@@ -56,12 +61,17 @@ export function CustomersPage() {
     const format = useFormat();
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
+    const [tag, setTag] = useState('');
+    const tags = useTags();
+    const tagLabel = useTagLabel();
+    const tagOptions = [...new Set([...CUSTOMER_TAGS, ...(tags.data?.customer ?? [])])];
     const term = useDebounced(search.trim());
     const query = useQuery({
-        queryKey: ['customers', term, page],
+        queryKey: ['customers', term, tag, page],
         queryFn: () =>
             adminApi<{ bdCustomers: { totalItems: number; items: CustomerRow[] } }>(CUSTOMERS, {
                 search: term || null,
+                tag: tag || null,
                 skip: (page - 1) * PAGE_SIZE,
                 take: PAGE_SIZE,
             }).then(result => result.bdCustomers),
@@ -74,12 +84,15 @@ export function CustomersPage() {
             key: 'name',
             header: c.name,
             cell: row => (
-                <Link
-                    to={`/customers/${row.id}`}
-                    className="font-medium text-accent underline-offset-2 hover:underline"
-                >
-                    {`${row.firstName} ${row.lastName}`.trim() || m.customers.noName}
-                </Link>
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Link
+                        to={`/customers/${row.id}`}
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                    >
+                        {`${row.firstName} ${row.lastName}`.trim() || m.customers.noName}
+                    </Link>
+                    <TagBadges tags={row.customFields.tags} />
+                </span>
             ),
         },
         {
@@ -136,6 +149,25 @@ export function CustomersPage() {
                     },
                     placeholder: m.customers.searchPlaceholder,
                 }}
+                filters={
+                    <div className="w-44 shrink-0">
+                        <Select
+                            aria-label={m.coupons.tags.filterCustomer}
+                            value={tag}
+                            onChange={event => {
+                                setTag(event.target.value);
+                                setPage(1);
+                            }}
+                        >
+                            <option value="">{m.coupons.tags.any}</option>
+                            {tagOptions.map(option => (
+                                <option key={option} value={option}>
+                                    {tagLabel(option)}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+                }
                 pagination={{
                     page,
                     pageSize: PAGE_SIZE,
@@ -143,7 +175,7 @@ export function CustomersPage() {
                     onChange: setPage,
                 }}
                 empty={
-                    term ? (
+                    term || tag ? (
                         <p className="px-6 py-10 text-center text-ink-muted">{m.list.noResults}</p>
                     ) : (
                         <EmptyState

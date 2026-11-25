@@ -17,6 +17,8 @@ export const SMS_EVENTS = [
     'paymentRejected',
     'otp',
     'incomplete',
+    // Phase 26: after delivery, a link to review the products. Off until the merchant turns it on.
+    'review',
 ] as const;
 export type SmsEvent = (typeof SMS_EVENTS)[number];
 
@@ -28,6 +30,7 @@ export const SMS_VARIABLES = [
     'trackingUrl',
     'storeName',
     'storePhone',
+    'reviewUrl',
 ] as const;
 export type SmsVariable = (typeof SMS_VARIABLES)[number] | 'code';
 export type SmsLanguage = 'bn' | 'en';
@@ -175,6 +178,10 @@ const TEMPLATES: Record<SmsEvent, { bn: string; en: string }> = {
     paymentRejected: {
         bn: 'অর্ডার #{orderNumber} এর পেমেন্ট মেলেনি। দয়া করে কল করুন {storePhone}। {storeName}',
         en: 'We could not match the payment for order #{orderNumber}. Please call {storePhone}. {storeName}',
+    },
+    review: {
+        bn: '{name}, {storeName} থেকে কেনা পণ্য কেমন লাগল? রিভিউ দিন: {reviewUrl}',
+        en: '{name}, how was your order from {storeName}? Leave a review: {reviewUrl}',
     },
     otp: {
         bn: '{storeName}: আপনার কোড {code}। ৫ মিনিট কাজ করবে। কাউকে বলবেন না।',

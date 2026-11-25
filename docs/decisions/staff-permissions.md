@@ -20,14 +20,32 @@ Every store starts with five roles. A staff member has one role. The server chec
 | List customers | yes | yes | yes | no | no |
 | Export the activity log | yes | no | no | no | no |
 | Export transactions | yes | no | no | no | no |
+| Export products | yes | no | no | no | no |
+| Export customers | yes | no | no | no | no |
+| Import products | yes | yes | no | no | no |
+| Bulk edit prices and stock | yes | yes | no | no | no |
+| Undo the last bulk edit | yes | yes | no | no | no |
 | Edit a product or its price | yes | yes | no | no | no |
 | Adjust stock | yes | yes | no | no | no |
 | Read cost and profit | yes | yes | no | no | no |
 | Change store settings | yes | no | no | no | no |
 | Change tracking settings | yes | yes | no | no | yes |
+| Change custom scripts | yes | yes | no | no | yes |
+| Allow custom scripts on the checkout | yes | no | no | no | no |
+| Change the stock alert settings | yes | yes | no | no | no |
 | Edit pages and menus | yes | yes | no | no | yes |
 | Edit the storefront design | yes | yes | no | no | yes |
 | Manage coupons | yes | yes | no | no | yes |
+| Create or change a coupon | yes | yes | no | no | yes |
+| See the coupon list | yes | yes | yes | no | yes |
+| Manage quantity offers | yes | yes | no | no | yes |
+| See the quantity offers | yes | yes | yes | no | yes |
+| Moderate reviews | yes | yes | no | no | yes |
+| A reviewer's phone in the review queue | full | full | no | no | masked |
+| Tag a customer | yes | yes | yes | no | no |
+| Tag an order | yes | yes | yes | yes | no |
+| Save and list draft orders | yes | yes | yes | no | no |
+| Duplicate an order | yes | yes | yes | no | no |
 | Manage staff | yes | no | no | no | no |
 | Invite staff | yes | no | no | no | no |
 | Read the activity log | yes | yes | no | no | no |
@@ -63,12 +81,24 @@ Vendure's own permissions (read orders, edit products…) are in `bd-core/store-
 | **`ReadCustomerContact`** | yes | yes | yes | | |
 | **`ReadActivityLog`**, **`ReadStaffReport`** | yes | yes | | | |
 | `ReadFinance`, `ManageReconciliation` (phase 25) | yes | yes | | | |
+| `ImportProducts` (phase 26) | yes | yes | | | |
 | `UpdateStoreSettings`, `ManagePayments`, `ManageAccounts`, `RunMigration` | yes | | | | |
 | **`ManageStaff`**, **`ExportData`** | yes | | | | |
 
 Phase 24 also took `ReadCustomer` and `ReadCustomerGroup` away from Marketing.
 
 Phase 25 added `ReadFinance` (see courier payout statements, each order's payout, the discrepancies and the lost-parcel claims) and `ManageReconciliation` (upload a statement, dispute, resolve, write off, keep claims), both through the new store-defaults step `reconciliation-permissions`. Posting a payout into the accounts also needs `ManageAccounts`, so it stays with the owner. Receiving a returned parcel, recording a partial delivery and returning items after delivery use Vendure's `UpdateOrder`, the same permission as "mark delivered or returned": order staff and packers both hold it. An exchange order needs `CreateManualOrder`.
+
+Phase 26 (coupons, tags, drafts) added no permission of its own. The coupon screens check Vendure's promotion permissions (`ReadPromotion` to see the list, `CreatePromotion`, `UpdatePromotion` and `DeletePromotion` to change it): the owner, manager and marketing hold all four, and order staff hold `ReadPromotion` only (since phase 02), so they see the list read-only. Tagging a customer is Vendure's `UpdateCustomer`; tagging an order is `UpdateOrder` (so packers can, see the known limit below); draft orders and "duplicate" are `CreateManualOrder`; the coupon in a manual order needs nothing extra. Marketing sees customer tags on orders but can't set them, and phones stay masked.
+
+Phase 26 (reviews, quantity offers) added no permission either. The review queue, "add a review" and the review settings need `ManageContent` (owner, manager, marketing); the reviewer's phone there is masked for marketing like every other phone. Quantity offers are promotions: the same four Vendure permissions as coupons.
+
+Phase 26 (bulk edit, CSV, alerts, custom scripts) added one permission, **`ImportProducts`** (the product CSV import: upload, dry run, start, report), to the owner and manager through the new store-defaults step `import-products-permission`; it is on the list for custom roles. The rest reuse what exists:
+
+- **Bulk edit** (the grid, saving, undo) is Vendure's `UpdateProduct`, the same as the product form and the stock screen, so one role can't change a price in the grid that it couldn't change on the form.
+- **Product export** needs `ExportData` and `ReadProduct`; **customer export** needs `ExportData`, `ReadCustomer` and `ReadCustomerContact`. Both are written to the activity log.
+- **Stock alert settings** (the store's alert quantity, where the digest goes) are `UpdateProduct`, like the product settings; the home page's low-stock list is `ReadProduct`.
+- **Custom scripts** are `ManageTracking` or `UpdateStoreSettings`: the people who install tracking tags (owner, manager, marketing). **Turning them on for the cart and checkout pages needs `UpdateStoreSettings`** (the owner): those pages hold the customer's phone and address.
 
 ## Rules that hold for everyone
 
@@ -85,4 +115,4 @@ Phase 25 added `ReadFinance` (see courier payout statements, each order's payout
 - The Packer still holds Vendure's `UpdateOrder` (phases 02 and 04): it is what "mark shipped, delivered, returned" checks, and it also opens Vendure's own order calls (add a note, for example). The phase text says "packed state, slips and stickers only". Taking it away would stop packers marking parcels shipped and change phase 04's tested behaviour, so it is left for a decision.
 - The Manager can't change store settings (phase 02's decision), though the phase text says "all operations except billing, staff and exports".
 - Names and street addresses are not masked: only phone numbers and emails are.
-- There is no customer or order export yet (phase 26). When one is built it must check `ExportData` and publish a `BdActivityEvent`, like the two exports that exist.
+- There is no order export yet. When one is built it must check `ExportData` and publish a `BdActivityEvent`, like the four exports that exist (activity log, transactions, products, customers).

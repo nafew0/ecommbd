@@ -26,8 +26,9 @@ function decodeSegment(segment: string): string {
  */
 export function normalizePath(path: string): string {
     const parts = path.split('/').filter(Boolean);
-    // Tracking tokens (`/t/<token>/`, phase 14) are case-sensitive: only they keep their case.
-    const token = parts[0]?.toLowerCase() === 't' ? 1 : -1;
+    // Tracking and review tokens (`/t/<token>/`, phase 14; `/r/<token>/`, phase 26) are
+    // case-sensitive: only they keep their case.
+    const token = ['t', 'r'].includes(parts[0]?.toLowerCase() ?? '') ? 1 : -1;
     const segments = parts.map((segment, index) => {
         const text = decodeSegment(segment).normalize('NFC');
         return encodeURIComponent(index === token ? text : text.toLowerCase());

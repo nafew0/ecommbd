@@ -93,6 +93,8 @@ const htmlAttributes = { ...themeAttributes(theme), ...(sales?.font ? { 'data-fo
 const header = sales?.header ?? 'store';
 // The header and footer layouts (phase 60), loaded by the middleware so their styles are in the CSP.
 const chrome = Astro.locals.chrome;
+// The merchant's custom scripts for this page (phase 26), decided by the middleware with the CSP.
+const custom = Astro.locals.customScripts ?? null;
 const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.css, !sales && chrome?.footer?.css].filter(
     (css): css is string => !!css,
 );
@@ -141,6 +143,8 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
         {description && <meta name="twitter:description" content={description} />}
         {image && <meta name="twitter:image" content={absolute(image)} />}
         {structuredData.map(data => <script type="application/ld+json" set:html={jsonLd(data)} />)}
+        {/* Custom <meta> tags (phase 26): checked attributes only, written by Astro (escaped). */}
+        {custom?.metas.map(attrs => <meta {...attrs} />)}
         <slot name="head" />
     </head>
     <body
@@ -150,6 +154,7 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
         data-meta-pixels={trackMeta ? Astro.locals.meta.pixelIds.join(',') : undefined}
         data-meta-browser={trackMeta && Astro.locals.meta.browserPixel ? '1' : undefined}
         data-meta-events={trackMeta && metaEvents.length ? JSON.stringify(metaEvents) : undefined}
+        data-custom-scripts={custom?.scripts.length ? JSON.stringify(custom.scripts) : undefined}
     >
         <a class="skip-link" href="#main">{s.skipToContent}</a>
         {
@@ -214,7 +219,25 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
 
             recordVisit();
             if (document.body.dataset.metaPixels) void import('../scripts/meta').then(meta => meta.initMeta());
+            // The merchant's custom scripts (phase 26): a file of its own, loaded only by pages that
+            // carry any, and run only once the page is idle or touched.
+            if (document.body.dataset.customScripts)
+                void import('../scripts/custom-scripts').then(custom => custom.runCustomScripts());
         </script>
+        {
+            /* Custom <noscript> pixels (phase 26), for visitors without JavaScript. */
+            custom?.noscripts.map(items => (
+                <noscript>
+                    {items.map(item =>
+                        item.tag === 'img' ? (
+                            <img {...item.attrs} alt={item.attrs.alt ?? ''} hidden />
+                        ) : (
+                            <iframe {...item.attrs} title={item.attrs.title ?? ''} hidden />
+                        ),
+                    )}
+                </noscript>
+            ))
+        }
         {/* The sampled speed beacon (phase 17); nothing at all when it's off. */}
         <Vitals />
     </body>

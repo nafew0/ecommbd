@@ -162,6 +162,13 @@ Buying one only to study its features and screens is fine. Don't copy its code.
 | `bd-activity-log` | The append-only activity log with a hash chain: who, what, before and after, when, from where. Other plugins record by publishing `BdActivityEvent` (phase 24) |
 | `bd-accounts` | Cash, bank, wallet and courier-balance accounts, expenses, the ledger, and a profit and loss report for a Dhaka date range. Only the owner has ManageAccounts |
 | `bd-returns` | Return records received by scan (restocked at the branch the sale left, or damaged), partial deliveries, returns after delivery with a pending refund, exchange orders. Stock moves when a parcel is received, not when the order is marked returned |
+| `bd-coupons` | Coupons and automatic promotions on Vendure promotions: one condition holding every rule (minimum order, products or categories, first order, total and per-phone limits, Dhaka dates), whole-taka actions, rate-limited coupon entry, coupons in manual orders and order edits (phase 26) |
+| `bd-tags` | Customer tags and order tags as custom fields, with filters (phase 26) |
+| `bd-reviews` | Product reviews: the SMS link after delivery, the single-use form token, moderation with automatic holds, verified purchase, photos, the rating in the Shop API, WooCommerce reviews (phase 26) |
+| `bd-quantity-offers` | Quantity offers on the product page ("1 / 2 / 4 pieces"): a promotion with our condition, pack price or percent, scope and dates (phase 26) |
+| `bd-bulk` | Bulk edit of price, old price, stock and status with batches and undo; product and customer CSV export; the product CSV import (dry run, background job, report). Saves through bd-catalog's product form. `ImportProducts` (phase 26) |
+| `bd-stock-alerts` | The daily low-stock digest to the owner by SMS and/or email; the alert quantities and the home list live in `bd-catalog` (phase 26) |
+| `bd-custom-scripts` | Custom head/footer scripts: strictly parsed `<script>`, `<noscript>` and `<meta>` kept as structured entries, the domains for the storefront's CSP, safe mode, "also on the checkout" (phase 26) |
 | `bd-reconciliation` | Courier payout statements (CSV, checked strictly), matching to bookings by consignment ID, per-order payout and net revenue, the discrepancies queue, posting to the ledger, lost-parcel claims. ReadFinance and ManageReconciliation |
 | `bd-print` | Print data, printed marks and print settings for invoices, packing slips, receipts and courier stickers; the print views are pages of the merchant admin, printed by the browser |
 | `bd-content` | Storefront pages and header/footer menus, slug history (old URLs redirect, deleted products answer 410), SEO fields on products and categories, sanitized descriptions |

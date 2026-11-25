@@ -1,7 +1,18 @@
 import { type ProductListStatus, unitName } from '@ecommbd/shared';
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
-import { Allow, Ctx, type ID, Permission, Product, RequestContext, Transaction } from '@vendure/core';
+import {
+    Allow,
+    Ctx,
+    type ID,
+    Permission,
+    Product,
+    ProductVariant,
+    RequestContext,
+    StockLevelService,
+    Transaction,
+} from '@vendure/core';
 import { type CategoryInput, CatalogService } from './catalog.service';
+import { LowStockSettingsService } from './low-stock-settings.service';
 import { ProductFormService } from './product-form.service';
 import { ProductSettingsService } from './product-settings.service';
 import { ProductStatusService } from './product-status.service';
@@ -15,7 +26,26 @@ export class CatalogAdminResolver {
         private stock: StockService,
         private status: ProductStatusService,
         private productSettings: ProductSettingsService,
+        private lowStockSettings: LowStockSettingsService,
     ) {}
+
+    @Query()
+    @Allow(Permission.ReadProduct, Permission.ReadCatalog)
+    bdLowStock(@Ctx() ctx: RequestContext, @Args() args: { take?: number | null }) {
+        return this.stock.lowStock(ctx, args.take ?? 5);
+    }
+
+    @Query()
+    @Allow(Permission.ReadProduct, Permission.ReadCatalog)
+    bdLowStockSettings(@Ctx() ctx: RequestContext) {
+        return this.lowStockSettings.get(ctx);
+    }
+
+    @Mutation()
+    @Allow(Permission.UpdateProduct, Permission.UpdateCatalog)
+    updateBdLowStockSettings(@Ctx() ctx: RequestContext, @Args() args: { input: unknown }) {
+        return this.lowStockSettings.update(ctx, args.input);
+    }
 
     @Query()
     @Allow(Permission.ReadProduct, Permission.ReadCatalog)
@@ -31,7 +61,8 @@ export class CatalogAdminResolver {
         },
     ) {
         const statuses = ['published', 'draft', 'archived', 'trash'];
-        const status = args.status && statuses.includes(args.status) ? (args.status as ProductListStatus) : null;
+        const status =
+            args.status && statuses.includes(args.status) ? (args.status as ProductListStatus) : null;
         return this.catalog.products(ctx, { ...args, status });
     }
 
@@ -163,5 +194,18 @@ export class CatalogShopProductResolver {
         if (!code) return null;
         const settings = await this.productSettings.get(ctx);
         return unitName(code, settings, ctx.languageCode === 'en' ? 'en' : 'bn');
+    }
+}
+
+/** Shop API: `ProductVariant.bdOnOrder` (phase 26). Public, like the variation's stock level. */
+@Resolver('ProductVariant')
+export class CatalogShopVariantResolver {
+    constructor(private stockLevels: StockLevelService) {}
+
+    @ResolveField()
+    async bdOnOrder(@Ctx() ctx: RequestContext, @Parent() variant: ProductVariant): Promise<boolean> {
+        if (variant.useGlobalOutOfStockThreshold || variant.outOfStockThreshold >= 0) return false;
+        const { stockOnHand, stockAllocated } = await this.stockLevels.getAvailableStock(ctx, variant.id);
+        return stockOnHand - stockAllocated <= 0;
     }
 }

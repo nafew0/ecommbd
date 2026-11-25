@@ -32,6 +32,12 @@ export const CartOrderFields = graphql(
                 description
                 amountWithTax
             }
+            couponCodes
+            bdCoupon {
+                code
+                discount
+                freeDelivery
+            }
             lines {
                 id
                 quantity
@@ -483,6 +489,78 @@ export const SUBMIT_CONTACT_MESSAGE = graphql(`
         submitBdContactMessage(input: $input) {
             ok
             error
+        }
+    }
+`);
+
+/** The coupon field (roadmap phase 26). The core limits tries and says nothing about a wrong code. */
+export const APPLY_COUPON = graphql(`
+    mutation ApplyCoupon($code: String!, $phone: String) {
+        applyBdCoupon(code: $code, phone: $phone) {
+            __typename
+            ... on Order {
+                id
+            }
+            ... on BdCouponError {
+                reason
+                message
+                minimumOrder
+                quantity
+            }
+        }
+    }
+`);
+
+export const REMOVE_COUPON = graphql(`
+    mutation RemoveCoupon {
+        removeBdCoupon {
+            id
+        }
+    }
+`);
+
+/** The review form behind the SMS link (roadmap phase 26): the order's products, by the link's token. */
+export const REVIEW_REQUEST = graphql(`
+    query ReviewRequest($token: String!) {
+        bdReviewRequest(token: $token) {
+            status
+            name
+            products {
+                id
+                name
+                slug
+                featuredAsset {
+                    id
+                    name
+                    preview
+                    width
+                    height
+                    customFields {
+                        bdImage {
+                            status
+                            width
+                            height
+                            srcset
+                            variants {
+                                width
+                                height
+                                url
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+`);
+
+/** Sent as a multipart request when the form has photos (lib/reviews.ts). */
+export const SUBMIT_REVIEWS = graphql(`
+    mutation SubmitReviews($token: String!, $name: String, $reviews: [BdReviewInput!]!) {
+        submitBdReviews(token: $token, name: $name, reviews: $reviews) {
+            error
+            saved
+            published
         }
     }
 `);

@@ -72,11 +72,11 @@ export function enhanceCheckout(form: HTMLFormElement, options: { refreshOn?: st
         if (label && button) button.textContent = label;
     }
 
-    async function update(changed: HTMLElement) {
+    async function update(changed: HTMLElement, action = 'refresh') {
         refresh?.abort();
         refresh = new AbortController();
         const data = new FormData(form);
-        data.set('action', 'refresh');
+        data.set('action', action);
         // A new district starts with no thana.
         if (changed.matches('[data-district]')) data.set('thanaId', '');
         try {
@@ -88,6 +88,13 @@ export function enhanceCheckout(form: HTMLFormElement, options: { refreshOn?: st
         }
     }
 
+    // Enter in the coupon field applies the coupon (not the form's first button).
+    form.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || !(event.target as HTMLElement).matches('[data-coupon]')) return;
+        event.preventDefault();
+        form.querySelector<HTMLButtonElement>('[data-coupon-apply]')?.click();
+    });
+
     form.addEventListener('change', event => {
         const target = event.target as HTMLElement;
         if (target.matches(changes)) void update(target);
@@ -98,8 +105,10 @@ export function enhanceCheckout(form: HTMLFormElement, options: { refreshOn?: st
         const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
         const data = new FormData(form);
         data.set('action', submitter?.name === 'action' ? submitter.value : 'place');
-        if (data.get('action') === 'refresh') {
-            void update(submitter ?? form);
+        const action = String(data.get('action'));
+        // "Update total" and the coupon's Apply and Remove (phase 26) only refresh the parts.
+        if (action === 'refresh' || action === 'coupon' || action === 'removeCoupon') {
+            void update(submitter ?? form, action);
             return;
         }
         if (placing) return;
