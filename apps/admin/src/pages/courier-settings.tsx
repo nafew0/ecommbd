@@ -1,9 +1,16 @@
 import {
+    ALL_COURIERS,
+    type AnyCourier,
     COURIER_CREDENTIAL_FIELDS,
+    COURIER_LIMITS,
+    COURIER_SERVICES,
     COURIERS,
     type Courier,
     type CourierMode,
     type CourierSettings,
+    DEFAULT_COURIER_CHOICES,
+    type DefaultCourierRule,
+    isManualCourier,
     PATHAO_DELIVERY_TYPES,
     PATHAO_ITEM_TYPES,
 } from '@ecommbd/shared/couriers';
@@ -12,7 +19,8 @@ import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Field } from '../components/form/field';
-import { useDigits } from '../components/form/inputs';
+import { usePlaces } from '../components/address/district-thana-picker';
+import { TakaInput, useDigits } from '../components/form/inputs';
 import { Button } from '../components/ui/button';
 import { Input, Select } from '../components/ui/input';
 import { SaveBar } from '../components/ui/save-bar';
@@ -40,11 +48,12 @@ interface Setup {
     webhooks: Array<{ courier: Courier; url: string | null; secret: string | null }>;
     keyringConfigured: boolean;
     pathaoCities: number;
+    redxDistricts: number;
 }
 
 const SETUP = `{
     bdCourierSetup {
-        settings keyringConfigured pathaoCities
+        settings keyringConfigured pathaoCities redxDistricts
         credentials { courier mode complete fields { name saved value } }
         webhooks { courier url secret }
     }
@@ -55,16 +64,20 @@ const SAVE = `mutation ($courier: String!, $mode: String!, $input: JSON!) {
 }`;
 const TEST = `mutation ($courier: String!, $mode: String!) { testBdCourierConnection(courier: $courier, mode: $mode) { ok message } }`;
 const STORES = `{ bdPathaoStores { id name } }`;
-const SYNC = `mutation { syncBdPathaoLocations { cities zones } }`;
+const SYNC = `mutation ($courier: String!) { syncBdCourierLocations(courier: $courier) { cities zones } }`;
+const BRANCHES = `{ bdBranches { id name } }`;
 
 /**
- * Couriers (roadmap phase 19): Steadfast and Pathao on or off, Pathao's store and mode, the default
- * courier for each delivery zone, credentials (write-only) with Test connection, and the webhook
- * address to paste into each courier's panel.
+ * Couriers (roadmap phases 19 and 25): Steadfast, Pathao and RedX on or off, Pathao's store and
+ * mode, RedX's mode and areas, couriers booked by hand (your own, Forces Courier), each courier's
+ * charges, how the default courier is picked (by delivery zone, with districts of their own), the
+ * courier score lookups, credentials (write-only) with Test connection, and the webhook address to
+ * paste into each courier's panel.
  */
 export function CourierSettingsPage() {
     const { messages: m } = useI18n();
     const c = m.couriers.settings;
+    const c2 = m.couriers2.settings;
     const { can } = useAuth();
     const toast = useToast();
     const digits = useDigits();
@@ -111,19 +124,86 @@ export function CourierSettingsPage() {
         onError: () => toast.error(m.errors.generic),
     });
     const sync = useMutation({
-        mutationFn: () =>
-            adminApi<{ syncBdPathaoLocations: { cities: number; zones: number } }>(SYNC).then(
-                r => r.syncBdPathaoLocations,
+        mutationFn: (courier: 'pathao' | 'redx') =>
+            adminApi<{ syncBdCourierLocations: { cities: number; zones: number } }>(SYNC, { courier }).then(
+                r => ({ courier, ...r.syncBdCourierLocations }),
             ),
         onSuccess: result => {
-            toast.success(c.synced(result.cities, result.zones));
+            toast.success(
+                result.courier === 'redx'
+                    ? c2.syncedRedx(result.cities, result.zones)
+                    : c.synced(result.cities, result.zones),
+            );
             void queryClient.invalidateQueries({ queryKey: ['courierSetup'] });
         },
         onError: () => toast.error(m.errors.generic),
     });
+    // The branches list needs ReadBranch; without it the pickup branch stays "where the order ships from".
+    const branches = useQuery({
+        queryKey: ['branchOptions'],
+        queryFn: () =>
+            adminApi<{ bdBranches: Array<{ id: string; name: string }> }>(BRANCHES).then(r => r.bdBranches),
+        enabled: can('ReadBranch'),
+        retry: false,
+    });
+    const districts = usePlaces('').districts.data ?? [];
     if (!draft || !query.data) return <PageSkeleton />;
     const setup = query.data;
-    const name = (courier: string) => m.couriers.names[courier] ?? courier;
+    const name = (courier: string) =>
+        courier === 'own' && draft.own.name.trim()
+            ? draft.own.name.trim()
+            : (m.couriers.names[courier] ?? courier);
+    const redxReady = !!setup.credentials.find(
+        item =>
+            item.courier === 'redx' &&
+            item.mode === draft.redx.mode &&
+            item.mode === setup.settings.redx.mode,
+    )?.complete;
+    const enabledCouriers = ALL_COURIERS.filter(courier => draft[courier].enabled);
+    const ruleOptions = (
+        <>
+            <option value="">{c.chooseEachTime}</option>
+            {DEFAULT_COURIER_CHOICES.map(choice => (
+                <option key={choice} value={choice}>
+                    {c2.rules[choice]}
+                </option>
+            ))}
+            {ALL_COURIERS.map(courier => (
+                <option key={courier} value={courier}>
+                    {name(courier)}
+                </option>
+            ))}
+        </>
+    );
+    const districtRules = Object.entries(draft.defaultByDistrict);
+    const setDistrictRules = (entries: Array<[string, DefaultCourierRule]>) =>
+        setDraft({ ...draft, defaultByDistrict: Object.fromEntries(entries) });
+    const freeDistricts = districts.filter(district => !(district.id in draft.defaultByDistrict));
+    const branchSelect = (courier: 'own' | 'forces') => (
+        <Field label={`${name(courier)}: ${c2.branch}`}>
+            {control => (
+                <Select
+                    {...control}
+                    value={draft[courier].branchId}
+                    disabled={!canEdit}
+                    onChange={event =>
+                        setDraft({ ...draft, [courier]: { ...draft[courier], branchId: event.target.value } })
+                    }
+                >
+                    <option value="">{c2.branchAny}</option>
+                    {draft[courier].branchId &&
+                        !branches.data?.some(branch => branch.id === draft[courier].branchId) && (
+                            <option value={draft[courier].branchId}>{draft[courier].branchId}</option>
+                        )}
+                    {(branches.data ?? []).map(branch => (
+                        <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                        </option>
+                    ))}
+                </Select>
+            )}
+        </Field>
+    );
 
     return (
         <Page width="narrow">
@@ -286,12 +366,140 @@ export function CourierSettingsPage() {
                                     variant="secondary"
                                     loading={sync.isPending}
                                     disabled={!pathaoReady}
-                                    onClick={() => sync.mutate()}
+                                    onClick={() => sync.mutate('pathao')}
                                 >
                                     {c.syncPlaces}
                                 </Button>
                             )}
                         </div>
+                    </CardBody>
+                </Card>
+                <Card>
+                    <CardHeader title={name('redx')} />
+                    <CardBody className="space-y-4">
+                        <Switch
+                            label={c.on(name('redx'))}
+                            checked={draft.redx.enabled}
+                            disabled={!canEdit}
+                            onChange={checked =>
+                                setDraft({ ...draft, redx: { ...draft.redx, enabled: checked } })
+                            }
+                        />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field label={`${name('redx')}: ${c.mode}`} hint={c2.redxModeHint}>
+                                {control => (
+                                    <Select
+                                        {...control}
+                                        value={draft.redx.mode}
+                                        disabled={!canEdit}
+                                        onChange={event =>
+                                            setDraft({
+                                                ...draft,
+                                                redx: {
+                                                    ...draft.redx,
+                                                    mode: event.target.value as CourierMode,
+                                                },
+                                            })
+                                        }
+                                    >
+                                        {(['sandbox', 'live'] as const).map(mode => (
+                                            <option key={mode} value={mode}>
+                                                {c.modes[mode]}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                )}
+                            </Field>
+                            <Field
+                                label={c2.redxStore}
+                                hint={c2.redxStoreHint}
+                                error={errors['redx.pickupStoreId']}
+                            >
+                                {control => (
+                                    <Input
+                                        {...control}
+                                        inputMode="numeric"
+                                        maxLength={COURIER_LIMITS.storeId}
+                                        value={digits(draft.redx.pickupStoreId)}
+                                        disabled={!canEdit}
+                                        onChange={event =>
+                                            setDraft({
+                                                ...draft,
+                                                redx: {
+                                                    ...draft.redx,
+                                                    pickupStoreId: banglaToAsciiDigits(
+                                                        event.target.value.trim(),
+                                                    ),
+                                                },
+                                            })
+                                        }
+                                    />
+                                )}
+                            </Field>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="text-sm text-ink-muted" data-testid="redx-places">
+                                {c2.redxPlaces(setup.redxDistricts)}
+                            </span>
+                            {canEdit && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    loading={sync.isPending && sync.variables === 'redx'}
+                                    disabled={!redxReady}
+                                    onClick={() => sync.mutate('redx')}
+                                >
+                                    {c2.syncRedx}
+                                </Button>
+                            )}
+                        </div>
+                    </CardBody>
+                </Card>
+                <Card>
+                    <CardHeader title={c2.manualTitle} description={c2.manualHint} />
+                    <CardBody className="space-y-4">
+                        <Switch
+                            label={c.on(m.couriers.names.own ?? 'own')}
+                            checked={draft.own.enabled}
+                            disabled={!canEdit}
+                            onChange={checked =>
+                                setDraft({ ...draft, own: { ...draft.own, enabled: checked } })
+                            }
+                        />
+                        {draft.own.enabled && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field label={c2.ownName} hint={c2.ownNameHint} error={errors['own.name']}>
+                                    {control => (
+                                        <Input
+                                            {...control}
+                                            maxLength={COURIER_LIMITS.ownName}
+                                            value={draft.own.name}
+                                            disabled={!canEdit}
+                                            onChange={event =>
+                                                setDraft({
+                                                    ...draft,
+                                                    own: { ...draft.own, name: event.target.value },
+                                                })
+                                            }
+                                        />
+                                    )}
+                                </Field>
+                                {branchSelect('own')}
+                            </div>
+                        )}
+                        <Switch
+                            label={c.on(m.couriers.names.forces ?? 'forces')}
+                            description={c2.forcesHint}
+                            checked={draft.forces.enabled}
+                            disabled={!canEdit}
+                            onChange={checked =>
+                                setDraft({ ...draft, forces: { ...draft.forces, enabled: checked } })
+                            }
+                        />
+                        {draft.forces.enabled && (
+                            <div className="grid gap-4 sm:grid-cols-2">{branchSelect('forces')}</div>
+                        )}
                     </CardBody>
                 </Card>
                 <CollapsibleCard title={c.defaults} forceOpen={Object.keys(errors).length > 0}>
@@ -309,17 +517,12 @@ export function CourierSettingsPage() {
                                                 ...draft,
                                                 defaultByZone: {
                                                     ...draft.defaultByZone,
-                                                    [zone]: event.target.value as Courier | '',
+                                                    [zone]: event.target.value as DefaultCourierRule,
                                                 },
                                             })
                                         }
                                     >
-                                        <option value="">{c.chooseEachTime}</option>
-                                        {COURIERS.map(courier => (
-                                            <option key={courier} value={courier}>
-                                                {name(courier)}
-                                            </option>
-                                        ))}
+                                        {ruleOptions}
                                     </Select>
                                 )}
                             </Field>
@@ -347,6 +550,133 @@ export function CourierSettingsPage() {
                                 </div>
                             )}
                         </Field>
+                    </div>
+                    <p className="text-[13px] text-ink-muted">{c2.rulesHint}</p>
+                    <div className="space-y-3 border-t border-line pt-4">
+                        <h3 className="text-sm font-medium">{c2.districtRules}</h3>
+                        {districtRules.map(([districtId, rule], index) => (
+                            <div key={districtId} className="flex flex-wrap items-end gap-3">
+                                <Field label={c2.district}>
+                                    {control => (
+                                        <Select
+                                            {...control}
+                                            className="w-48"
+                                            value={districtId}
+                                            disabled={!canEdit}
+                                            onChange={event =>
+                                                setDistrictRules(
+                                                    districtRules.map((entry, at) =>
+                                                        at === index ? [event.target.value, rule] : entry,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            {districts
+                                                .filter(
+                                                    district =>
+                                                        district.id === districtId ||
+                                                        !(district.id in draft.defaultByDistrict),
+                                                )
+                                                .map(district => (
+                                                    <option key={district.id} value={district.id}>
+                                                        {district.name}
+                                                    </option>
+                                                ))}
+                                        </Select>
+                                    )}
+                                </Field>
+                                <Field label={c2.districtRule}>
+                                    {control => (
+                                        <Select
+                                            {...control}
+                                            className="w-64"
+                                            value={rule}
+                                            disabled={!canEdit}
+                                            onChange={event =>
+                                                setDistrictRules(
+                                                    districtRules.map((entry, at) =>
+                                                        at === index
+                                                            ? [
+                                                                  districtId,
+                                                                  event.target.value as DefaultCourierRule,
+                                                              ]
+                                                            : entry,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            {ruleOptions}
+                                        </Select>
+                                    )}
+                                </Field>
+                                {canEdit && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() =>
+                                            setDistrictRules(districtRules.filter((_, at) => at !== index))
+                                        }
+                                    >
+                                        {c2.removeDistrict}
+                                    </Button>
+                                )}
+                            </div>
+                        ))}
+                        {canEdit &&
+                            freeDistricts.length > 0 &&
+                            districtRules.length < COURIER_LIMITS.districtRules && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() =>
+                                        setDistrictRules([
+                                            ...districtRules,
+                                            [freeDistricts[0]!.id, 'cheapest'],
+                                        ])
+                                    }
+                                >
+                                    {c2.addDistrict}
+                                </Button>
+                            )}
+                    </div>
+                </CollapsibleCard>
+                <CollapsibleCard
+                    title={c2.charges}
+                    forceOpen={Object.keys(errors).some(path => path.startsWith('charges'))}
+                >
+                    <p className="text-[13px] text-ink-muted">{c2.chargesHint}</p>
+                    {enabledCouriers.length === 0 && (
+                        <p className="text-sm text-ink-muted">{c2.chargesNone}</p>
+                    )}
+                    {enabledCouriers.map(courier => (
+                        <ChargesGrid
+                            key={courier}
+                            courier={courier}
+                            title={name(courier)}
+                            draft={draft}
+                            setDraft={setDraft}
+                            disabled={!canEdit}
+                        />
+                    ))}
+                </CollapsibleCard>
+                <CollapsibleCard title={c2.scoreTitle}>
+                    <p className="text-[13px] text-ink-muted">{c2.scoreHint}</p>
+                    <div className="space-y-3">
+                        {COURIERS.map(courier => (
+                            <Switch
+                                key={courier}
+                                label={c2.scoreOn(name(courier))}
+                                checked={draft.fraudCheck[courier]}
+                                disabled={!canEdit}
+                                onChange={checked =>
+                                    setDraft({
+                                        ...draft,
+                                        fraudCheck: { ...draft.fraudCheck, [courier]: checked },
+                                    })
+                                }
+                            />
+                        ))}
                     </div>
                 </CollapsibleCard>
                 {canEdit && (
@@ -391,6 +721,71 @@ export function CourierSettingsPage() {
                 </div>
             )}
         </Page>
+    );
+}
+
+/**
+ * One courier's charges by delivery zone. A courier with an API has one charge per zone; a courier
+ * booked by hand also has an express charge.
+ */
+function ChargesGrid({
+    courier,
+    title,
+    draft,
+    setDraft,
+    disabled,
+}: {
+    courier: AnyCourier;
+    title: string;
+    draft: CourierSettings;
+    setDraft(next: CourierSettings): void;
+    disabled: boolean;
+}) {
+    const { messages: m } = useI18n();
+    const c2 = m.couriers2.settings;
+    const services = isManualCourier(courier) ? COURIER_SERVICES : (['regular'] as const);
+    return (
+        <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{title}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+                {SHIPPING_ZONES.flatMap(zone =>
+                    services.map(service => (
+                        <Field
+                            key={`${zone}-${service}`}
+                            label={
+                                services.length > 1
+                                    ? `${m.delivery.zones[zone]} (${c2[service]})`
+                                    : m.delivery.zones[zone]
+                            }
+                        >
+                            {control => (
+                                <TakaInput
+                                    {...control}
+                                    aria-label={c2.chargeLabel(title, m.delivery.zones[zone], c2[service])}
+                                    value={draft.charges[courier][zone][service] || null}
+                                    disabled={disabled}
+                                    onChange={value =>
+                                        setDraft({
+                                            ...draft,
+                                            charges: {
+                                                ...draft.charges,
+                                                [courier]: {
+                                                    ...draft.charges[courier],
+                                                    [zone]: {
+                                                        ...draft.charges[courier][zone],
+                                                        [service]: value ?? 0,
+                                                    },
+                                                },
+                                            },
+                                        })
+                                    }
+                                />
+                            )}
+                        </Field>
+                    )),
+                )}
+            </div>
+        </fieldset>
     );
 }
 

@@ -33,6 +33,17 @@ export const STAFF_METHOD_CODE = 'bd-staff';
  */
 export const EDIT_REFUND_REASON = 'bd-order-edit';
 
+/**
+ * The refund reason of goods that came back after the customer paid (phase 25): a pending refund
+ * ("refund due") on the money received, which staff complete when they have paid the customer back.
+ */
+export const RETURN_REFUND_REASON = 'bd-order-return';
+
+/** Refunds made by the system as "due": staff settle them, the system never claims money went back. */
+export function isRefundDueReason(reason: string | null | undefined): boolean {
+    return reason === EDIT_REFUND_REASON || reason === RETURN_REFUND_REASON;
+}
+
 /** The COD fee is an order surcharge with this SKU (phase 07's setting). */
 export const COD_FEE_SKU = 'BD-COD-FEE';
 

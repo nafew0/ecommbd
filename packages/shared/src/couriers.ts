@@ -3,16 +3,50 @@ import { type ShippingZone, SHIPPING_ZONES } from './shipping';
 import { type SettingsFieldError, toSettingsFieldErrors } from './store-settings';
 
 /**
- * Couriers (roadmap phase 19): Steadfast and Pathao. Booking a parcel, the couriers' statuses in our
- * words, and matching our districts and thanas to Pathao's cities, zones and areas. Browser-safe.
+ * Couriers (roadmap phases 19 and 25): Steadfast, Pathao and RedX through their APIs, and couriers
+ * booked by hand (the store's own courier, Forces Courier). Booking a parcel, the couriers' statuses
+ * in our words, matching our districts and thanas to a courier's own places, and the default courier
+ * for an order. Browser-safe.
  */
 
-export const COURIERS = ['steadfast', 'pathao'] as const;
+/** Couriers we book through an API. */
+export const COURIERS = ['steadfast', 'pathao', 'redx'] as const;
 export type Courier = (typeof COURIERS)[number];
 
 export function isCourier(value: unknown): value is Courier {
     return (COURIERS as readonly unknown[]).includes(value);
 }
+
+/**
+ * Couriers with no API integration (phase 25), booked by hand: staff type the consignment or
+ * reference number and move the statuses themselves. `own` is the store's own courier (its riders,
+ * or a local courier, under a name the store chooses); `forces` is Forces Courier.
+ */
+export const MANUAL_COURIERS = ['own', 'forces'] as const;
+export type ManualCourier = (typeof MANUAL_COURIERS)[number];
+
+export function isManualCourier(value: unknown): value is ManualCourier {
+    return (MANUAL_COURIERS as readonly unknown[]).includes(value);
+}
+
+/** Every courier a store can turn on, choose as a default and set charges for. */
+export const ALL_COURIERS = [...COURIERS, ...MANUAL_COURIERS] as const;
+export type AnyCourier = (typeof ALL_COURIERS)[number];
+
+export function isAnyCourier(value: unknown): value is AnyCourier {
+    return (ALL_COURIERS as readonly unknown[]).includes(value);
+}
+
+/** Couriers that place a parcel by their own place IDs, which we map our thanas to. */
+export const PLACE_COURIERS = ['pathao', 'redx'] as const;
+export type PlaceCourier = (typeof PLACE_COURIERS)[number];
+
+export function isPlaceCourier(value: unknown): value is PlaceCourier {
+    return (PLACE_COURIERS as readonly unknown[]).includes(value);
+}
+
+export const COURIER_SERVICES = ['regular', 'express'] as const;
+export type CourierService = (typeof COURIER_SERVICES)[number];
 
 export const COURIER_MODES = ['sandbox', 'live'] as const;
 export type CourierMode = (typeof COURIER_MODES)[number];
@@ -27,17 +61,23 @@ export const COURIER_BASE_URLS: Record<Courier, Record<CourierMode, string>> = {
         sandbox: 'https://courier-api-sandbox.pathao.com',
         live: 'https://api-hermes.pathao.com',
     },
+    redx: {
+        sandbox: 'https://sandbox.redx.com.bd/v1.0.0-beta',
+        live: 'https://openapi.redx.com.bd/v1.0.0-beta',
+    },
 };
 
 export const COURIER_CREDENTIAL_FIELDS: Record<Courier, readonly string[]> = {
     steadfast: ['apiKey', 'secretKey'],
     pathao: ['clientId', 'clientSecret', 'username', 'password'],
+    redx: ['accessToken'],
 };
 
 /** Shown back to staff in full; the rest only as "saved". */
 export const COURIER_PUBLIC_FIELDS: Record<Courier, readonly string[]> = {
     steadfast: [],
     pathao: ['clientId', 'username'],
+    redx: [],
 };
 
 /** Pathao's delivery types: 48 normal, 12 on-demand (same day). Item types: 1 document, 2 parcel. */
@@ -49,9 +89,35 @@ export const COURIER_LIMITS = {
     bulk: 100,
     weightGrams: { min: 50, max: 30_000 },
     storeId: 20,
+    /** The store's own courier's name. */
+    ownName: 40,
+    /** A delivery charge, in poisha (৳5,000). */
+    charge: 500_000,
+    /** District overrides of the default courier. */
+    districtRules: 64,
 } as const;
 
-const courierOrNone = z.union([z.enum(COURIERS), z.literal('')]);
+/**
+ * How "Book" picks a courier when staff don't choose (phase 25): a fixed courier, the cheapest by
+ * the store's configured charges, or the one with the best delivery rate for the district in this
+ * store's own history. Empty: staff choose each time. Smart assignment is phase 64.
+ */
+export const DEFAULT_COURIER_CHOICES = ['cheapest', 'bestRate'] as const;
+export type DefaultCourierRule = AnyCourier | (typeof DEFAULT_COURIER_CHOICES)[number] | '';
+
+const courierRule = z.union([z.enum(ALL_COURIERS), z.enum(DEFAULT_COURIER_CHOICES), z.literal('')]);
+
+const charge = z.number().int('invalid').min(0, 'invalid').max(COURIER_LIMITS.charge, 'invalid');
+/** What a courier charges the store for one parcel, in poisha; 0: not set. */
+const chargesByZone = z.object(
+    Object.fromEntries(
+        SHIPPING_ZONES.map(zone => [zone, z.object({ regular: charge, express: charge })]),
+    ) as Record<ShippingZone, z.ZodObject<{ regular: typeof charge; express: typeof charge }>>,
+);
+export type CourierCharges = z.output<typeof chargesByZone>;
+
+/** A branch (stock location) ID, or empty for the branch the order ships from. */
+const branchId = z.string().trim().max(20, 'tooLong');
 
 export const courierSettingsSchema = z.object({
     steadfast: z.object({ enabled: z.boolean() }),
@@ -63,12 +129,45 @@ export const courierSettingsSchema = z.object({
         deliveryType: z.union([z.literal(48), z.literal(12)]),
         itemType: z.union([z.literal(2), z.literal(1)]),
     }),
-    /** The courier "Book" picks by default, by delivery zone. Empty: staff choose. */
-    defaultByZone: z.object(
-        Object.fromEntries(SHIPPING_ZONES.map(zone => [zone, courierOrNone])) as Record<
-            ShippingZone,
-            typeof courierOrNone
+    redx: z.object({
+        enabled: z.boolean(),
+        mode: z.enum(COURIER_MODES),
+        /** The merchant's RedX pickup store; empty: RedX uses the account's default. */
+        pickupStoreId: z.string().trim().regex(/^\d*$/, 'invalid').max(COURIER_LIMITS.storeId, 'tooLong'),
+    }),
+    /** The store's own courier (its riders, or a local courier): booked by hand. */
+    own: z.object({
+        enabled: z.boolean(),
+        name: z.string().trim().max(COURIER_LIMITS.ownName, 'tooLong'),
+        /** The branch parcels are collected from. */
+        branchId,
+    }),
+    /** Forces Courier: booked by hand (no API integration). */
+    forces: z.object({ enabled: z.boolean(), branchId }),
+    /** What each courier charges the store, by delivery zone: the "cheapest" rule and the fee of a parcel booked by hand. */
+    charges: z.object(
+        Object.fromEntries(ALL_COURIERS.map(courier => [courier, chargesByZone])) as Record<
+            AnyCourier,
+            typeof chargesByZone
         >,
+    ),
+    /** How "Book" picks a courier, by delivery zone. Empty: staff choose. */
+    defaultByZone: z.object(
+        Object.fromEntries(SHIPPING_ZONES.map(zone => [zone, courierRule])) as Record<
+            ShippingZone,
+            typeof courierRule
+        >,
+    ),
+    /** The same choice for single districts (bd-geo district ID → rule): wins over the zone's. */
+    defaultByDistrict: z
+        .record(z.string().trim().min(1).max(20), courierRule)
+        .refine(value => Object.keys(value).length <= COURIER_LIMITS.districtRules, 'tooMany'),
+    /**
+     * Ask the courier how many parcels this phone took and sent back (the courier score card).
+     * Off until the courier confirms the store may use it.
+     */
+    fraudCheck: z.object(
+        Object.fromEntries(COURIERS.map(courier => [courier, z.boolean()])) as Record<Courier, z.ZodBoolean>,
     ),
     /** Used when a product has no weight (phase 07's field). */
     defaultWeightGrams: z
@@ -80,13 +179,75 @@ export const courierSettingsSchema = z.object({
 
 export type CourierSettings = z.output<typeof courierSettingsSchema>;
 
+export function emptyCourierCharges(): CourierCharges {
+    return Object.fromEntries(
+        SHIPPING_ZONES.map(zone => [zone, { regular: 0, express: 0 }]),
+    ) as CourierCharges;
+}
+
 export function defaultCourierSettings(): CourierSettings {
     return {
         steadfast: { enabled: false },
         pathao: { enabled: false, mode: 'sandbox', storeId: '', deliveryType: 48, itemType: 2 },
+        redx: { enabled: false, mode: 'sandbox', pickupStoreId: '' },
+        own: { enabled: false, name: '', branchId: '' },
+        forces: { enabled: false, branchId: '' },
+        charges: Object.fromEntries(
+            ALL_COURIERS.map(courier => [courier, emptyCourierCharges()]),
+        ) as CourierSettings['charges'],
         defaultByZone: { dhaka_city: '', dhaka_suburb: '', chattogram_city: '', outside_dhaka: '' },
+        defaultByDistrict: {},
+        fraudCheck: { steadfast: false, pathao: false, redx: false },
         defaultWeightGrams: 500,
     };
+}
+
+/** The finished parcels a courier needs in a district before its delivery rate counts. */
+export const BEST_RATE_MIN_PARCELS = 20;
+
+export interface DeliveryRecord {
+    /** Parcels that reached an end: delivered or returned. */
+    finished: number;
+    delivered: number;
+}
+
+/**
+ * The courier "Book" picks for an order when staff don't choose. `rule` is the district's, else the
+ * zone's. A fixed courier is used when it's on. "Cheapest": the lowest regular charge for the zone
+ * among the couriers that are on and have one. "Best rate": the highest delivered share for the
+ * district among couriers with at least `BEST_RATE_MIN_PARCELS` finished parcels there; without
+ * enough history it falls back to the cheapest. With no answer, a store's only courier is used.
+ * Ties go to the courier listed first. Pure: the caller supplies the history.
+ */
+export function chooseDefaultCourier(input: {
+    rule: DefaultCourierRule;
+    zone: ShippingZone;
+    /** The couriers that are on (and ready to use). */
+    enabled: readonly AnyCourier[];
+    charges: Partial<Record<AnyCourier, CourierCharges>>;
+    /** Per courier, for the order's district. */
+    history?: Partial<Record<AnyCourier, DeliveryRecord>>;
+}): AnyCourier | null {
+    const { rule, zone, enabled } = input;
+    const only = enabled.length === 1 ? enabled[0]! : null;
+    if (!rule) return only;
+    if (rule !== 'cheapest' && rule !== 'bestRate') return enabled.includes(rule) ? rule : only;
+    if (rule === 'bestRate') {
+        let best: { courier: AnyCourier; rate: number } | null = null;
+        for (const courier of enabled) {
+            const record = input.history?.[courier];
+            if (!record || record.finished < BEST_RATE_MIN_PARCELS) continue;
+            const rate = record.delivered / record.finished;
+            if (!best || rate > best.rate) best = { courier, rate };
+        }
+        if (best) return best.courier;
+    }
+    let cheapest: { courier: AnyCourier; charge: number } | null = null;
+    for (const courier of enabled) {
+        const amount = input.charges[courier]?.[zone]?.regular ?? 0;
+        if (amount > 0 && (!cheapest || amount < cheapest.charge)) cheapest = { courier, charge: amount };
+    }
+    return cheapest?.courier ?? only;
 }
 
 export function parseCourierSettings(
@@ -98,7 +259,7 @@ export function parseCourierSettings(
         : { ok: false, errors: toSettingsFieldErrors(result.error.issues) };
 }
 
-/** `+8801712345678` → `01712345678`, what both couriers expect. */
+/** `+8801712345678` → `01712345678`, what the couriers expect. */
 export function courierPhone(e164: string): string {
     return e164.startsWith('+880') ? `0${e164.slice(4)}` : e164.replace(/^880/, '0');
 }
@@ -181,6 +342,42 @@ const PATHAO: Record<string, CourierOutcome> = {
     exchanged: 'note',
 };
 
+/**
+ * RedX's parcel statuses (its webhook and `parcel/info`), with hyphens as underscores. Taken from
+ * RedX's developer page and community clients; unknown words are notes, so nothing moves on a
+ * status we haven't seen. "agent-returning" is already a return (the parcel is on its way back).
+ */
+const REDX: Record<string, CourierOutcome> = {
+    pickup_pending: 'booked',
+    pickup_requested: 'booked',
+    pickup_assigned: 'booked',
+    pickup_failed: 'note',
+    picked_up: 'pickedUp',
+    ready_for_delivery: 'pickedUp',
+    in_transit: 'pickedUp',
+    delivery_in_progress: 'pickedUp',
+    delivered: 'delivered',
+    delivery_payment_collected: 'delivered',
+    partial_delivered: 'partiallyDelivered',
+    partially_delivered: 'partiallyDelivered',
+    agent_hold: 'note',
+    agent_area_change: 'note',
+    hold: 'note',
+    agent_returning: 'returned',
+    returning: 'returned',
+    returned: 'returned',
+    cancelled: 'cancelled',
+    canceled: 'cancelled',
+    rejected: 'cancelled',
+    deleted: 'cancelled',
+};
+
+const STATUS_TABLES: Record<Courier, Record<string, CourierOutcome>> = {
+    steadfast: STEADFAST,
+    pathao: PATHAO,
+    redx: REDX,
+};
+
 /** Normalizes `order.at-the-sorting-hub`, `At_the_Sorting_HUB`, `In Transit` to `at_the_sorting_hub`. */
 export function courierStatusKey(status: string): string {
     return status
@@ -198,7 +395,7 @@ export function courierStatusKey(status: string): string {
  */
 export function courierOutcome(courier: Courier, status: string, pickedUp = false): CourierOutcome {
     const key = courierStatusKey(status);
-    const outcome = (courier === 'steadfast' ? STEADFAST : PATHAO)[key] ?? 'note';
+    const outcome = STATUS_TABLES[courier][key] ?? 'note';
     return courier === 'steadfast' && outcome === 'cancelled' && pickedUp ? 'returned' : outcome;
 }
 
@@ -217,9 +414,13 @@ export function courierTrackingUrl(
     courier: Courier,
     refs: { consignmentId: string; trackingCode: string | null },
 ) {
-    return courier === 'steadfast'
-        ? `https://steadfast.com.bd/t/${encodeURIComponent(refs.trackingCode ?? refs.consignmentId)}`
-        : `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(refs.consignmentId)}`;
+    if (courier === 'steadfast') {
+        return `https://steadfast.com.bd/t/${encodeURIComponent(refs.trackingCode ?? refs.consignmentId)}`;
+    }
+    if (courier === 'redx') {
+        return `https://redx.com.bd/track-parcel/?trackingId=${encodeURIComponent(refs.consignmentId)}`;
+    }
+    return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(refs.consignmentId)}`;
 }
 
 /**

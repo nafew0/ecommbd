@@ -524,6 +524,34 @@ const router = createBrowserRouter(
                                 import('./pages/expense').then(module => ({ Component: module.ExpensePage })),
                         },
                         {
+                            path: 'orders/returns',
+                            lazy: () =>
+                                import('./pages/returned-parcels').then(module => ({
+                                    Component: module.ReturnedParcelsPage,
+                                })),
+                        },
+                        {
+                            path: 'accounts/reconciliation',
+                            lazy: () =>
+                                import('./pages/reconciliation').then(module => ({
+                                    Component: module.ReconciliationPage,
+                                })),
+                        },
+                        {
+                            path: 'accounts/reconciliation/statements/:id',
+                            lazy: () =>
+                                import('./pages/reconciliation').then(module => ({
+                                    Component: module.PayoutStatementPage,
+                                })),
+                        },
+                        {
+                            path: 'settings/reconciliation',
+                            lazy: () =>
+                                import('./pages/reconciliation-settings').then(module => ({
+                                    Component: module.ReconciliationSettingsPage,
+                                })),
+                        },
+                        {
                             path: 'accounts/transactions',
                             lazy: () =>
                                 import('./pages/transactions').then(module => ({

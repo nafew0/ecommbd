@@ -12,7 +12,17 @@ export const COURIER_SECRETS_KEY = 'couriers.credentials';
 /** Where couriers send status updates: `<STOREFRONT_URL>/bd-courier/webhook/<courier>/<secret>` (proxied to the core). */
 export const COURIER_ROUTE = 'bd-courier';
 
-export const COURIER_NAMES: Record<Courier, string> = { steadfast: 'Steadfast', pathao: 'Pathao' };
+export const COURIER_NAMES: Record<Courier, string> = {
+    steadfast: 'Steadfast',
+    pathao: 'Pathao',
+    redx: 'RedX',
+};
+
+/** Forces Courier is booked by hand (no API integration); the store's own courier is named by the store. */
+export const FORCES_COURIER_NAME = 'Forces Courier';
+
+/** The cache of what couriers say about a phone (the courier score card), by a hash of the phone. */
+export const SCORE_CACHE_PREFIX = 'bd-courier-score';
 
 /** Order history entry for every booking and courier status. */
 export const COURIER_HISTORY_TYPE = 'BD_COURIER' as const;

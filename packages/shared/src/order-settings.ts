@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COD_SETTLE_RULES, EXCHANGE_DELIVERY_RULES, RETURN_LIMITS } from './returns';
 import { type SettingsFieldError, toSettingsFieldErrors } from './store-settings';
 import { banglaToAsciiDigits, cleanText } from './text';
 
@@ -8,6 +9,29 @@ import { banglaToAsciiDigits, cleanText } from './text';
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const numberPrefix = z
+    .string()
+    .transform(value => cleanText(value).toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9]{0,6}$/, 'invalid'));
+
+const wholeTaka = z
+    .number()
+    .int('invalid')
+    .min(0, 'invalid')
+    .max(RETURN_LIMITS.maxCharge, 'invalid')
+    .refine(value => value % 100 === 0, 'invalid');
+
+function defaultReturns() {
+    return {
+        returnNumberPrefix: 'RT',
+        replacementNumberPrefix: 'RP',
+        returnWindowDays: 7,
+        exchangeDelivery: 'normal' as const,
+        exchangeDeliveryFixed: 0,
+        codSettle: 'delivery' as const,
+    };
+}
 
 export const orderSettingsSchema = z.object({
     /** Up to 6 letters or digits, shown before the number: `MF` → `MF-1001`. Empty for `1001`. */
@@ -36,6 +60,26 @@ export const orderSettingsSchema = z.object({
             allowUnpick: z.boolean(),
         })
         .default(() => defaultCallQueue()),
+    /** Returns, exchanges and when COD counts as received (phase 25). Optional in older saves. */
+    returns: z
+        .object({
+            /** Before a return record's number: `RT` → `RT-1001`. */
+            returnNumberPrefix: numberPrefix,
+            /** Before a replacement order's number, in place of the order prefix. Empty: the order prefix. */
+            replacementNumberPrefix: numberPrefix,
+            /** Days after delivery a return is normal; later ones warn staff. 0: no limit. (Phase 27 shows it to shoppers.) */
+            returnWindowDays: z
+                .number()
+                .int('invalid')
+                .min(0, 'invalid')
+                .max(RETURN_LIMITS.windowDays, 'invalid'),
+            /** The delivery charge of an exchange order: free, the usual rules, or a fixed amount. */
+            exchangeDelivery: z.enum(EXCHANGE_DELIVERY_RULES),
+            exchangeDeliveryFixed: wholeTaka,
+            /** A COD payment counts as received at delivery, or when the courier's payout is matched. */
+            codSettle: z.enum(COD_SETTLE_RULES),
+        })
+        .default(() => defaultReturns()),
 });
 
 function defaultCallQueue() {
@@ -50,6 +94,7 @@ export function defaultOrderSettings(): OrderSettings {
         skipConfirmationForPrepaid: false,
         autoCancel: { suggest: false, afterDays: 3, minFailedCalls: 3, cancelAutomatically: false },
         callQueue: defaultCallQueue(),
+        returns: defaultReturns(),
     };
 }
 

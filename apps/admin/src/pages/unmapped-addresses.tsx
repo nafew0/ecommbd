@@ -13,6 +13,7 @@ import { useI18n } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 
 interface Unmapped {
+    courier: string;
     districtId: string;
     thanaId: string;
     districtName: string;
@@ -25,17 +26,18 @@ interface Place {
     name: string;
 }
 
-const UNMAPPED = `{ bdUnmappedAddresses { districtId thanaId districtName thanaName orderIds } }`;
-const CITIES = `{ bdPathaoCities { id name } }`;
-const ZONES = `query ($cityId: Int!) { bdPathaoZones(cityId: $cityId) { id name } }`;
-const MAP = `mutation ($districtId: String!, $thanaId: String!, $cityId: Int!, $zoneId: Int!) {
-    setBdPathaoMapping(districtId: $districtId, thanaId: $thanaId, cityId: $cityId, zoneId: $zoneId)
+const UNMAPPED = `{ bdUnmappedAddresses { courier districtId thanaId districtName thanaName orderIds } }`;
+const CITIES = `{ pathao: bdCourierCities(courier: "pathao") { id name } redx: bdCourierCities(courier: "redx") { id name } }`;
+const ZONES = `query ($courier: String!, $cityId: Int!) { bdCourierZones(courier: $courier, cityId: $cityId) { id name } }`;
+const MAP = `mutation ($courier: String!, $districtId: String!, $thanaId: String!, $cityId: Int!, $zoneId: Int!) {
+    setBdCourierMapping(courier: $courier, districtId: $districtId, thanaId: $thanaId, cityId: $cityId, zoneId: $zoneId)
 }`;
-const BOOK_MANY = `mutation ($orderIds: [ID!]!) { bookBdCouriers(orderIds: $orderIds, courier: "pathao") }`;
+const BOOK_MANY = `mutation ($orderIds: [ID!]!, $courier: String!) { bookBdCouriers(orderIds: $orderIds, courier: $courier) }`;
 
 /**
- * Unmapped addresses (roadmap phase 19): thanas Pathao couldn't match by name. Staff choose Pathao's
- * city and zone once; it's saved for every later order, and the waiting orders are booked.
+ * Unmapped addresses (roadmap phases 19 and 25): thanas Pathao or RedX couldn't match by name.
+ * Staff choose the courier's own place once (Pathao's city and zone; for RedX the district, already
+ * chosen, and RedX's area); it's saved for every later order, and the waiting orders are booked.
  */
 export function UnmappedAddressesPage() {
     const { messages: m } = useI18n();
@@ -46,30 +48,32 @@ export function UnmappedAddressesPage() {
             adminApi<{ bdUnmappedAddresses: Unmapped[] }>(UNMAPPED).then(r => r.bdUnmappedAddresses),
     });
     const cities = useQuery({
-        queryKey: ['pathaoCities'],
-        queryFn: () => adminApi<{ bdPathaoCities: Place[] }>(CITIES).then(r => r.bdPathaoCities),
+        queryKey: ['courierCities'],
+        queryFn: () => adminApi<Record<string, Place[]>>(CITIES),
     });
     if (query.isPending || cities.isPending) return <PageSkeleton />;
     const items = query.data ?? [];
     return (
         <Page width="full">
-            <PageHeader title={u.title} description={u.description} />
-            {cities.data?.length === 0 && (
-                <div className="mb-4">
-                    <Alert tone="warning">
-                        <Link to="/settings/couriers" className="underline">
-                            {u.noPlaces}
-                        </Link>
-                    </Alert>
-                </div>
-            )}
+            <PageHeader title={u.title} description={m.couriers2.unmapped.description} />
+            {[...new Set(items.map(item => item.courier))]
+                .filter(courier => (cities.data?.[courier] ?? []).length === 0)
+                .map(courier => (
+                    <div className="mb-4" key={courier}>
+                        <Alert tone="warning">
+                            <Link to="/settings/couriers" className="underline">
+                                {m.couriers2.unmapped.noPlaces(m.couriers.names[courier] ?? courier)}
+                            </Link>
+                        </Alert>
+                    </div>
+                ))}
             {items.length === 0 ? (
                 <EmptyState icon={<MapPin className="size-6" aria-hidden />} title={u.empty} body="" />
             ) : (
                 <ul className="space-y-3">
                     {items.map(item => (
-                        <li key={`${item.districtId}-${item.thanaId}`}>
-                            <MapCard item={item} cities={cities.data ?? []} />
+                        <li key={`${item.courier}-${item.districtId}-${item.thanaId}`}>
+                            <MapCard item={item} cities={cities.data?.[item.courier] ?? []} />
                         </li>
                     ))}
                 </ul>
@@ -84,20 +88,33 @@ function MapCard({ item, cities }: { item: Unmapped; cities: Place[] }) {
     const toast = useToast();
     const { can } = useAuth();
     const queryClient = useQueryClient();
-    const [cityId, setCityId] = useState<number | null>(null);
+    const u2 = m.couriers2.unmapped;
+    // RedX lists its areas by district, numbered from our district ID (BD3026 → 3026): already known.
+    const [cityId, setCityId] = useState<number | null>(
+        item.courier === 'redx' ? Number(item.districtId.replace(/^BD/, '')) || null : null,
+    );
     const [zoneId, setZoneId] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const zones = useQuery({
-        queryKey: ['pathaoZones', cityId],
-        queryFn: () => adminApi<{ bdPathaoZones: Place[] }>(ZONES, { cityId }).then(r => r.bdPathaoZones),
+        queryKey: ['courierZones', item.courier, cityId],
+        queryFn: () =>
+            adminApi<{ bdCourierZones: Place[] }>(ZONES, { courier: item.courier, cityId }).then(
+                r => r.bdCourierZones,
+            ),
         enabled: !!cityId,
     });
     const save = async () => {
         if (!cityId || !zoneId) return;
         setBusy(true);
         try {
-            await adminApi(MAP, { districtId: item.districtId, thanaId: item.thanaId, cityId, zoneId });
-            await adminApi(BOOK_MANY, { orderIds: item.orderIds });
+            await adminApi(MAP, {
+                courier: item.courier,
+                districtId: item.districtId,
+                thanaId: item.thanaId,
+                cityId,
+                zoneId,
+            });
+            await adminApi(BOOK_MANY, { orderIds: item.orderIds, courier: item.courier });
             toast.success(u.saved);
             void queryClient.invalidateQueries({ queryKey: ['unmappedAddresses'] });
         } catch {
@@ -111,13 +128,16 @@ function MapCard({ item, cities }: { item: Unmapped; cities: Place[] }) {
             <CardBody className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">
-                        {item.thanaName}, {item.districtName}
+                        {item.thanaName}, {item.districtName}{' '}
+                        <span className="font-normal text-ink-muted">
+                            · {m.couriers.names[item.courier] ?? item.courier}
+                        </span>
                     </p>
                     <span className="text-sm text-ink-muted">{u.orders(item.orderIds.length)}</span>
                 </div>
                 {can('BookCourier') && (
                     <div className="flex flex-wrap items-end gap-3">
-                        <Field label={u.city}>
+                        <Field label={u2.city[item.courier] ?? u.city}>
                             {control => (
                                 <Select
                                     {...control}
@@ -137,7 +157,7 @@ function MapCard({ item, cities }: { item: Unmapped; cities: Place[] }) {
                                 </Select>
                             )}
                         </Field>
-                        <Field label={u.zone}>
+                        <Field label={u2.zone[item.courier] ?? u.zone}>
                             {control => (
                                 <Select
                                     {...control}

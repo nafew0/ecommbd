@@ -150,7 +150,9 @@ test.describe('confirmation queue', () => {
 });
 
 test.describe('orders', () => {
-    test('explains a status-only return and requires confirmation', async ({ page }) => {
+    test('explains that a returned parcel waits to be received, and requires confirmation', async ({
+        page,
+    }) => {
         const number = await newOrder('Return boundary');
         await signIn(page, 'en');
         await page.goto('/admin/orders');
@@ -161,13 +163,16 @@ test.describe('orders', () => {
         await page.getByRole('button', { name: 'Mark shipped', exact: true }).click();
         await page.getByRole('button', { name: 'Mark returned', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Record the parcel as returned?' });
-        await expect(dialog.getByText(/Returned quantities, stock and payments are unchanged/)).toBeVisible();
+        // Since phase 25: stock goes back when the parcel is received, and nothing is refunded by itself.
+        await expect(dialog.getByText(/Stock goes back when you receive it/)).toBeVisible();
         await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Mark returned', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Mark returned', exact: true }).click();
         await dialog.getByRole('button', { name: 'Mark returned', exact: true }).click();
         await expect(dialog).not.toBeVisible();
-        await expect(page.getByText(/Returned quantities, stock and payments are unchanged/)).toBeVisible();
+        // The order page shows the return record waiting in "Returned parcels".
+        await expect(page.getByRole('heading', { name: 'Returns and exchanges' })).toBeVisible();
+        await expect(page.getByText('Waiting to be received')).toBeVisible();
         await expect(page.getByText('To collect on delivery', { exact: true })).toHaveCount(0);
     });
 

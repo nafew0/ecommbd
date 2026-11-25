@@ -70,7 +70,8 @@ export const BD_TRANSITIONS: Readonly<Record<string, readonly string[]>> = {
     PartiallyShipped: ['Shipped', 'PartiallyDelivered'],
     Shipped: ['Delivered', 'PartiallyDelivered', 'Returned'],
     PartiallyDelivered: ['Delivered', 'Returned'],
-    Delivered: [],
+    // A parcel that came back after it was delivered (phase 25): staff confirm the reversal.
+    Delivered: ['Returned'],
     Returned: [],
     Cancelled: [],
 };

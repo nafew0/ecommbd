@@ -116,6 +116,8 @@ export function profitCountState(status: string | null | undefined): ProfitCount
 export interface ProfitLineInput {
     quantity: number;
     returnedQuantity: number;
+    /** Units that came back and were written off as damaged (phase 25): their cost is lost. */
+    damagedQuantity?: number;
     linePriceWithTax: number;
     proratedLinePriceWithTax: number;
     /** Null when the cost was missing at the snapshot. */
@@ -130,6 +132,10 @@ export interface ProfitInput {
     customerCodFee: number;
     /** The courier's own charge, when the booking has one. */
     courierDeliveryFee: number | null;
+    /** The courier's charge for bringing the parcel back (phase 25), when one was recorded. */
+    courierReturnFee?: number | null;
+    /** The COD charge the courier's payout statement shows (phase 25); it replaces the store's estimate. */
+    actualCodCharge?: number | null;
     booked: boolean;
     courierName: string | null;
     paymentType: 'cod' | 'advance' | 'prepaid';
@@ -200,10 +206,11 @@ export function deliveredQuantity(
 }
 
 function courierCharge(input: ProfitInput): MoneyPart {
+    const back = Math.max(0, input.courierReturnFee ?? 0);
     if (input.courierDeliveryFee != null)
-        return known(input.courierDeliveryFee, 'courier', input.courierName);
-    if (input.state === 'cancelled' && !input.booked) return known(0, 'notBooked');
-    if (input.settings.courierFlat != null) return known(input.settings.courierFlat, 'storeSetting');
+        return known(input.courierDeliveryFee + back, 'courier', input.courierName);
+    if (input.state === 'cancelled' && !input.booked) return known(back, 'notBooked');
+    if (input.settings.courierFlat != null) return known(input.settings.courierFlat + back, 'storeSetting');
     return unknown(input.booked ? 'courier' : 'storeSetting', input.booked ? input.courierName : null);
 }
 
@@ -213,6 +220,7 @@ function codCharge(
     anyDelivered: boolean,
     collected: number,
 ): MoneyPart {
+    if (input.actualCodCharge != null) return known(input.actualCodCharge, 'courier', input.courierName);
     if (input.state === 'cancelled' || (!linesUnknown && !anyDelivered)) return known(0, 'notCollected');
     if (input.paymentType === 'prepaid' || input.codDue <= 0) return known(0, 'prepaid');
     const setting = input.settings.codCharge;
@@ -255,6 +263,12 @@ export function orderProfit(input: ProfitInput): OrderProfit {
             line.proratedLinePriceWithTax < line.unitCost * line.quantity;
         if (isBelow) belowCost = true;
         netAll += line.proratedLinePriceWithTax;
+        // Damaged goods never go back on the shelf: their cost counts, sold or not.
+        const damaged = Math.max(0, line.damagedQuantity ?? 0);
+        if (damaged > 0) {
+            if (line.unitCost == null) productKnown = false;
+            else product += line.unitCost * damaged;
+        }
         if (quantity == null) {
             return { deliveredQuantity: null, unitCost: line.unitCost, belowCost: false };
         }

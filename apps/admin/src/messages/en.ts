@@ -1,4 +1,6 @@
+import { couriers2En } from './couriers2';
 import { migrationEn } from './migration';
+import { returnsEn } from './returns';
 import { staffEn } from './staff';
 
 /**
@@ -8,6 +10,8 @@ import { staffEn } from './staff';
 export const en = {
     migration: migrationEn,
     staff: staffEn,
+    couriers2: couriers2En,
+    returns: returnsEn,
     appName: 'Store admin',
     common: {
         save: 'Save',
@@ -136,6 +140,9 @@ export const en = {
         search: 'Search',
         myTasks: 'My tasks',
         staffReport: 'Staff report',
+        returnedParcels: 'Returned parcels',
+        reconciliation: 'COD reconciliation',
+        reconciliationSettings: 'Reconciliation',
         activityLog: 'Activity log',
     },
     attention: {
@@ -564,8 +571,7 @@ export const en = {
         paid: 'Paid',
         codDue: 'To collect on delivery',
         returnDialogTitle: 'Record the parcel as returned?',
-        returnStatusOnly:
-            'This records the delivery status only. Returned quantities, stock and payments are unchanged. Inspect the items and handle any refund separately; a partial delivery is not a full refund.',
+        returnStatusOnly: returnsEn.order.confirmReturn,
         customer: 'Customer',
         address: 'Delivery address',
         note: 'Customer note',
@@ -909,11 +915,17 @@ export const en = {
         },
     },
     couriers: {
-        names: { steadfast: 'Steadfast', pathao: 'Pathao' } as Record<string, string>,
+        names: {
+            steadfast: 'Steadfast',
+            pathao: 'Pathao',
+            redx: 'RedX',
+            own: 'Your own courier',
+            forces: 'Forces Courier',
+        } as Record<string, string>,
         settings: {
             title: 'Couriers',
             description:
-                'Book parcels with Steadfast and Pathao from the order page, and let their delivery updates move your orders.',
+                'Book parcels with Steadfast, Pathao and RedX from the order page, and let their delivery updates move your orders.',
             on: (name: string) => `Use ${name}`,
             mode: 'Mode',
             modes: { sandbox: 'Sandbox (test)', live: 'Live' } as Record<string, string>,
@@ -927,7 +939,7 @@ export const en = {
             itemType: 'Item type',
             itemTypes: { 2: 'Parcel', 1: 'Document' } as Record<string, string>,
             defaults: 'Default courier by delivery zone',
-            defaultsHint: '"Book" uses this courier unless staff choose another.',
+            defaultsHint: '"Book" picks this courier unless staff choose another.',
             chooseEachTime: 'Choose each time',
             weight: 'Weight when a product has none',
             grams: 'grams',
@@ -940,6 +952,7 @@ export const en = {
                 clientSecret: 'Client secret',
                 username: 'Merchant email',
                 password: 'Merchant password',
+                accessToken: 'Access token',
             } as Record<string, string>,
             saved: 'Saved',
             notSaved: 'Not saved',
@@ -1070,7 +1083,7 @@ export const en = {
             NOT_READY: 'Only confirmed or packed orders can be booked.',
             NO_COURIER: 'Choose a courier.',
             COURIER_OFF: 'This courier is off, or its credentials aren’t saved.',
-            UNMAPPED_ADDRESS: 'Pathao doesn’t know this thana yet.',
+            UNMAPPED_ADDRESS: 'The courier doesn’t know this thana yet.',
             NO_PHONE: 'The order has no phone number.',
             NO_PATHAO_STORE: 'Choose your Pathao store in Settings → Couriers.',
             COURIER_REFUSED: 'The courier refused the parcel.',
@@ -1080,6 +1093,7 @@ export const en = {
             ALREADY_BOOKED: 'This order is already booked.',
             NOT_BOOKED: 'This order has no courier booking.',
             ALREADY_PICKED_UP: 'Already picked up: it can only come back as a return.',
+            BOOKED_BY_HAND: 'This courier is booked by hand: type its reference number on the order.',
             INVALID_INPUT: 'Check what you entered.',
         } as Record<string, string>,
     },
@@ -1846,6 +1860,7 @@ export const en = {
             unlistedThana: () => 'Thana not in the list',
             oddName: () => 'Name looks made up',
             deliveredBefore: (count: number) => `${count} delivered before`,
+            ...couriers2En.reasons,
         },
         unverified: 'COD code not verified',
         verified: 'COD code verified',
@@ -2722,7 +2737,7 @@ export const en = {
             noGateway: 'No payment gateway',
             notCollected: 'Nothing to collect',
         },
-        couriers: { steadfast: 'Steadfast', pathao: 'Pathao' },
+        couriers: { steadfast: 'Steadfast', pathao: 'Pathao', redx: 'RedX' } as Record<string, string>,
         parts: {
             sellingPrice: 'Selling price',
             discount: 'Discount',
@@ -2910,6 +2925,7 @@ export const en = {
             expense: 'Expense',
             transfer: 'Transfer',
             manual: 'Manual entry',
+            courier: 'Courier payout',
         },
         fromDate: 'From',
         toDate: 'To',

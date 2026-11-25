@@ -1,6 +1,11 @@
-import { COURIERS, LIVE_BOOKING_STATUSES } from '@ecommbd/shared/couriers';
+import {
+    COURIER_SERVICES,
+    LIVE_BOOKING_STATUSES,
+    outcomeMovesOn,
+    type CourierOutcome,
+} from '@ecommbd/shared/couriers';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { adminApi } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -38,9 +43,20 @@ const FIELDS = `id courier courierName invoice status consignmentId trackingCode
 const BOOKING = `query ($orderId: ID!) { bdCourierBooking(orderId: $orderId) { ${FIELDS} } }`;
 const RESULT = `... on BdCourierBooking { ${FIELDS} } ... on BdCourierError { reason message detail }`;
 const BOOK = `mutation ($orderId: ID!, $courier: String) { bookBdCourier(orderId: $orderId, courier: $courier) { ${RESULT} } }`;
-const MANUAL = `mutation ($orderId: ID!, $courierName: String!, $trackingCode: String!) {
-    markBdCourierBooked(orderId: $orderId, courierName: $courierName, trackingCode: $trackingCode) { ${RESULT} }
+const MANUAL = `mutation ($orderId: ID!, $courierName: String, $trackingCode: String!, $courier: String, $service: String) {
+    markBdCourierBooked(orderId: $orderId, courierName: $courierName, trackingCode: $trackingCode, courier: $courier, service: $service) { ${RESULT} }
 }`;
+const MOVE = `mutation ($orderId: ID!, $outcome: String!) { setBdCourierManualStatus(orderId: $orderId, outcome: $outcome) { ${RESULT} } }`;
+const OPTIONS = `query ($orderId: ID) { bdCourierOptions(orderId: $orderId) { defaultCourier couriers { code name manual } } }`;
+
+interface CourierOptions {
+    defaultCourier: string | null;
+    couriers: Array<{ code: string; name: string | null; manual: boolean }>;
+}
+
+/** Couriers whose API cancels a parcel: "cancel" asks the courier instead of staff doing it in its panel. */
+const CANCELS_BY_API = ['redx'];
+const MOVES: CourierOutcome[] = ['pickedUp', 'delivered', 'returned'];
 const CANCEL = `mutation ($orderId: ID!) { cancelBdCourierBooking(orderId: $orderId) { ${RESULT} } }`;
 const CHECK = `mutation ($orderId: ID!) { checkBdCourierStatus(orderId: $orderId) { ${FIELDS} } }`;
 const RESOLVE = `mutation ($orderId: ID!, $consignmentId: String) {
@@ -66,7 +82,9 @@ const LOOKS_UP_BY_INVOICE = ['steadfast'];
 /**
  * The order's courier (roadmap phase 19): book it (Confirmed or Packed), its consignment and status,
  * the courier's tracking page, "Check status now", cancel before pickup, and a booking made by hand
- * when a courier's system is down. A booking with no clear answer from the courier stays live
+ * when a courier's system is down. Phase 25: RedX; the courier the store's rules suggest is chosen
+ * to start with; the store's own courier and Forces Courier are booked by hand with a reference
+ * number, and staff move such a parcel (picked up, delivered, returned). A booking with no clear answer from the courier stays live
  * ("not confirmed yet"): checked again with the courier, or (Pathao) staff look in its panel and
  * say. When the cash to collect changes after booking, staff are asked to change it at the courier.
  * The server checks BookCourier; buttons only follow it.
@@ -92,6 +110,21 @@ export function OrderCourier({
     const [busy, setBusy] = useState<string | null>(null);
     const [manual, setManual] = useState<{ name: string; code: string } | null>(null);
     const [found, setFound] = useState('');
+    const [byHand, setByHand] = useState<{ code: string; service: string }>({ code: '', service: 'regular' });
+    const o2 = m.couriers2.order;
+    const options = useQuery({
+        queryKey: ['courierOptions', orderId],
+        queryFn: () =>
+            adminApi<{ bdCourierOptions: CourierOptions }>(OPTIONS, { orderId }).then(
+                r => r.bdCourierOptions,
+            ),
+        enabled: canBook && (status === 'confirmed' || status === 'packed'),
+    });
+    // The store's default courier rules pick one to start with; staff can still choose another.
+    const suggested = options.data?.defaultCourier ?? null;
+    useEffect(() => {
+        if (suggested) setCourier(current => current || suggested);
+    }, [suggested]);
     const query = useQuery({
         queryKey: ['courierBooking', orderId],
         queryFn: () =>
@@ -102,7 +135,9 @@ export function OrderCourier({
     const booking = query.data;
     const live = !!booking && (LIVE_BOOKING_STATUSES as readonly string[]).includes(booking.status);
     const bookable = !live && (status === 'confirmed' || status === 'packed');
-    const name = (value: string) => m.couriers.names[value] ?? value;
+    const name = (value: string) =>
+        options.data?.couriers.find(item => item.code === value)?.name ?? m.couriers.names[value] ?? value;
+    const chosenByHand = !!options.data?.couriers.find(item => item.code === courier)?.manual;
     const courierLabel = booking ? (booking.courierName ?? name(booking.courier)) : '';
     const unconfirmed = booking?.status === 'unconfirmed';
     // No clear answer and the courier can't be asked by order number: staff look in its panel.
@@ -331,8 +366,18 @@ export function OrderCourier({
                                     variant="secondary"
                                     loading={busy === 'cancel'}
                                     onClick={async () => {
+                                        const byApi =
+                                            booking.status === 'booked' &&
+                                            CANCELS_BY_API.includes(booking.courier);
                                         if (
-                                            await confirm({ title: o.cancelBooking, body: o.cancelConfirm })
+                                            await confirm(
+                                                byApi
+                                                    ? {
+                                                          title: o2.cancelAtCourier,
+                                                          body: o2.cancelAtCourierConfirm,
+                                                      }
+                                                    : { title: o.cancelBooking, body: o.cancelConfirm },
+                                            )
                                         ) {
                                             void run(
                                                 'cancel',
@@ -344,10 +389,44 @@ export function OrderCourier({
                                         }
                                     }}
                                 >
-                                    {o.cancelBooking}
+                                    {booking.status === 'booked' && CANCELS_BY_API.includes(booking.courier)
+                                        ? o2.cancelAtCourier
+                                        : o.cancelBooking}
                                 </Button>
                             )}
                         </div>
+                        {booking.status === 'manual' && live && can('UpdateOrder') && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm text-ink-muted">{o2.moveTitle}:</span>
+                                {MOVES.filter(move =>
+                                    outcomeMovesOn(booking.outcome as CourierOutcome, move),
+                                ).map(move => (
+                                    <Button
+                                        key={move}
+                                        size="sm"
+                                        variant="secondary"
+                                        loading={busy === move}
+                                        onClick={async () => {
+                                            if (
+                                                await confirm({
+                                                    title: o2.moveConfirm(o2.move[move] ?? move),
+                                                })
+                                            ) {
+                                                void run(
+                                                    move,
+                                                    MOVE,
+                                                    { orderId, outcome: move },
+                                                    'setBdCourierManualStatus',
+                                                    o2.moved,
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        {o2.move[move]}
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
                         {booking.events.length > 0 && (
                             <details className="text-sm">
                                 <summary className="cursor-pointer text-ink-muted">{o.history}</summary>
@@ -383,27 +462,76 @@ export function OrderCourier({
                                     className="min-h-10 w-48"
                                 >
                                     <option value="">{m.couriers.bulk.defaultCourier}</option>
-                                    {COURIERS.map(item => (
-                                        <option key={item} value={item}>
-                                            {name(item)}
+                                    {(options.data?.couriers ?? []).map(item => (
+                                        <option key={item.code} value={item.code}>
+                                            {name(item.code)}
                                         </option>
                                     ))}
                                 </Select>
                             )}
                         </Field>
+                        {chosenByHand && (
+                            <>
+                                <Field label={o2.reference}>
+                                    {control => (
+                                        <Input
+                                            {...control}
+                                            maxLength={60}
+                                            className="w-56"
+                                            value={byHand.code}
+                                            onChange={event =>
+                                                setByHand({ ...byHand, code: event.target.value })
+                                            }
+                                        />
+                                    )}
+                                </Field>
+                                <Field label={o2.service}>
+                                    {control => (
+                                        <Select
+                                            {...control}
+                                            className="min-h-10 w-36"
+                                            value={byHand.service}
+                                            onChange={event =>
+                                                setByHand({ ...byHand, service: event.target.value })
+                                            }
+                                        >
+                                            {COURIER_SERVICES.map(service => (
+                                                <option key={service} value={service}>
+                                                    {o2.services[service]}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    )}
+                                </Field>
+                            </>
+                        )}
                         <Button
+                            disabled={chosenByHand && !byHand.code.trim()}
                             loading={busy === 'book'}
                             onClick={() =>
-                                void run(
-                                    'book',
-                                    BOOK,
-                                    { orderId, courier: courier || null },
-                                    'bookBdCourier',
-                                    o.booked,
-                                )
+                                chosenByHand
+                                    ? void run(
+                                          'book',
+                                          MANUAL,
+                                          {
+                                              orderId,
+                                              courier,
+                                              trackingCode: byHand.code.trim(),
+                                              service: byHand.service,
+                                          },
+                                          'markBdCourierBooked',
+                                          o.booked,
+                                      )
+                                    : void run(
+                                          'book',
+                                          BOOK,
+                                          { orderId, courier: courier || null },
+                                          'bookBdCourier',
+                                          o.booked,
+                                      )
                             }
                         >
-                            {booking?.status === 'failed' ? o.retry : o.book}
+                            {chosenByHand ? o2.saveByHand : booking?.status === 'failed' ? o.retry : o.book}
                         </Button>
                         {!manual && (
                             <Button variant="ghost" onClick={() => setManual({ name: '', code: '' })}>
@@ -411,6 +539,14 @@ export function OrderCourier({
                             </Button>
                         )}
                     </div>
+                )}
+                {bookable && canBook && chosenByHand && (
+                    <p className="text-sm text-ink-muted">{o2.byHandHint(name(courier))}</p>
+                )}
+                {bookable && canBook && suggested && !chosenByHand && (
+                    <p className="text-[13px] text-ink-muted" data-testid="courier-suggested">
+                        {o2.suggested(name(suggested))}
+                    </p>
                 )}
                 {manual && bookable && (
                     <form

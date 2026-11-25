@@ -1,6 +1,10 @@
-import { findDistrict, findThana } from '@ecommbd/bd-geo';
+import { findDistrict, findThana, zoneOf } from '@ecommbd/bd-geo';
 import {
+    ALL_COURIERS,
+    type AnyCourier,
+    chooseDefaultCourier,
     cleanText,
+    COURIER_SERVICES,
     COURIERS,
     courierCod,
     type Courier,
@@ -8,11 +12,15 @@ import {
     courierOutcome,
     type CourierOutcome,
     courierPhone,
+    type CourierService as CourierServiceLevel,
     courierTrackingUrl,
+    type DeliveryRecord,
     HttpError,
     isCourier,
+    isManualCourier,
     LIVE_BOOKING_STATUSES,
     MANUAL_COURIER,
+    type ManualCourier,
     outcomeMovesOn,
     redactObject,
     type ShippingZone,
@@ -48,16 +56,18 @@ import {
     COURIER_NAMES,
     COURIER_ROUTE,
     COURIERS_OPTIONS,
+    FORCES_COURIER_NAME,
     loggerCtx,
 } from './constants';
 import { CourierClients, type CourierHandle } from './courier-clients.service';
 import { CourierSettingsService } from './courier-settings.service';
 import { pathaoDriver } from './drivers/pathao';
+import { redxDriver } from './drivers/redx';
 import { steadfastDriver } from './drivers/steadfast';
 import { type CourierFailure, CourierError, type ParcelInput } from './drivers/types';
 import { BdCourierBooking, type CourierEvent } from './entities';
 import { CourierActionError } from './errors';
-import { PathaoPlacesService } from './pathao-places.service';
+import { CourierPlacesService } from './courier-places.service';
 import type { CouriersPluginOptions } from './types';
 
 export { CourierActionError, type CourierErrorCode } from './errors';
@@ -78,6 +88,9 @@ const UNIQUE_VIOLATION = '23505';
 const FINAL_OUTCOMES: readonly CourierOutcome[] = ['delivered', 'returned', 'cancelled'];
 /** Order states that can't follow a parcel any further. */
 const SETTLED_STATES = ['Delivered', 'Returned', 'Cancelled'];
+/** "Best delivery rate" looks at the parcels of the last 180 days. */
+const HISTORY_FOR_MS = 180 * 24 * 60 * MINUTE;
+const WEBHOOK_READERS = { steadfast: steadfastDriver, pathao: pathaoDriver, redx: redxDriver };
 
 type BookJob = { orderId: string; courier: string | null; by: string | null };
 
@@ -90,7 +103,11 @@ type BookJob = { orderId: string; courier: string | null; by: string | null };
  * actions: picked up → Shipped, delivered → Delivered (COD settles), returned → Returned. Never
  * backwards; a move that fails is tried again by the next poll.
  *
- * Pathao's places are in `PathaoPlacesService`, the couriers' APIs in `CourierClients`.
+ * Phase 25 added RedX (whose API can also cancel a parcel), couriers booked by hand (the store's
+ * own courier and Forces Courier: staff type the reference and move the statuses), and the default
+ * courier by rule (a fixed one, the cheapest, or the best delivery rate for the district).
+ *
+ * The couriers' places are in `CourierPlacesService`, their APIs in `CourierClients`.
  */
 @Injectable()
 export class CourierService implements OnModuleInit {
@@ -101,7 +118,7 @@ export class CourierService implements OnModuleInit {
         private connection: TransactionalConnection,
         private settings: CourierSettingsService,
         private clients: CourierClients,
-        private places: PathaoPlacesService,
+        private places: CourierPlacesService,
         private orderService: OrderService,
         private orderActions: OrderActionsService,
         private historyService: HistoryService,
@@ -186,6 +203,8 @@ export class CourierService implements OnModuleInit {
         if (order.state !== 'Packed') return new CourierActionError('NOT_READY');
         const courier = chosen ?? (await this.defaultCourier(ctx, order));
         if (!courier) return new CourierActionError('NO_COURIER');
+        // The store's own courier and Forces Courier have no API: staff type the reference number.
+        if (isManualCourier(courier)) return new CourierActionError('BOOKED_BY_HAND');
         if (!isCourier(courier)) return new CourierActionError('INVALID_INPUT');
         const handle = await this.clients.handle(ctx, courier);
         if (!handle) return new CourierActionError('COURIER_OFF');
@@ -455,27 +474,49 @@ export class CourierService implements OnModuleInit {
         await this.failed(ctx, order, courier, 'live', result, job.by);
     }
 
-    /** The manual fallback: the parcel was booked outside (a courier's panel, a phone call). */
+    /**
+     * A parcel booked by hand. Either the manual fallback (booked outside, in a courier's panel or by
+     * phone: any courier name), or one of the store's couriers without an API (`courier`: the store's
+     * own courier or Forces Courier), which must be on: its charge for the order's delivery zone and
+     * service becomes the booking's fee, and its branch the pickup point.
+     */
     async markBookedManually(
         ctx: RequestContext,
-        input: { orderId: ID; courierName: string; trackingCode: string },
+        input: {
+            orderId: ID;
+            courierName?: string | null;
+            trackingCode: string;
+            courier?: string | null;
+            service?: string | null;
+        },
     ): Promise<BdCourierBooking | CourierActionError> {
-        // Any courier, in any script ("Sundarban Courier", "সুন্দরবন কুরিয়ার"), in its own column.
-        const name = [...cleanText(input.courierName)].slice(0, 40).join('');
         const code = cleanText(input.trackingCode).slice(0, 60);
+        const own = isManualCourier(input.courier) ? input.courier : null;
+        if (input.courier && !own) return new CourierActionError('INVALID_INPUT');
+        const service = (input.service || 'regular') as CourierServiceLevel;
+        if (!COURIER_SERVICES.includes(service)) return new CourierActionError('INVALID_INPUT');
+        const settings = await this.settings.get(ctx);
+        if (own && !settings[own].enabled) return new CourierActionError('COURIER_OFF');
+        // Any courier, in any script ("Sundarban Courier", "সুন্দরবন কুরিয়ার"), in its own column.
+        const name = own
+            ? this.manualName(own, settings.own.name)
+            : [...cleanText(input.courierName ?? '')].slice(0, 40).join('');
         if (!name || !code) return new CourierActionError('INVALID_INPUT');
         const order = await this.orderService.findOne(ctx, input.orderId);
         if (!order) return new CourierActionError('ORDER_NOT_FOUND');
         if (order.state !== 'Packed' && order.state !== 'Confirmed')
             return new CourierActionError('NOT_READY');
-        const known = COURIERS.find(courier => COURIER_NAMES[courier].toLowerCase() === name.toLowerCase());
-        const pickup = await this.pickupSnapshot(ctx, known ?? null, order);
+        const known = own
+            ? undefined
+            : COURIERS.find(courier => COURIER_NAMES[courier].toLowerCase() === name.toLowerCase());
+        const pickup = await this.pickupSnapshot(ctx, own ?? known ?? null, order);
+        const charge = own ? settings.charges[own][this.zoneOfOrder(order)][service] : 0;
         try {
             const booking = await this.connection.getRepository(ctx, BdCourierBooking).save(
                 new BdCourierBooking({
                     orderId: order.id,
                     activeKey: String(order.id),
-                    courier: known ?? MANUAL_COURIER,
+                    courier: own ?? known ?? MANUAL_COURIER,
                     courierName: known ? COURIER_NAMES[known] : name,
                     mode: 'live',
                     invoice: order.customFields.orderNumber ?? order.code,
@@ -483,9 +524,15 @@ export class CourierService implements OnModuleInit {
                     consignmentId: code,
                     trackingCode: code,
                     codAmount: courierCod(Math.max(0, order.totalWithTax - settledAmount(order))) * 100,
+                    deliveryFee: charge > 0 ? charge : null,
                     outcome: 'booked',
                     bookedBy: await this.staffName(ctx),
-                    events: withEvent([], 'manual', 'booked', { courier: name }),
+                    events: withEvent(
+                        [],
+                        'manual',
+                        'booked',
+                        own ? { courier: own, service } : { courier: name },
+                    ),
                     pickupAddress: pickup.address,
                     pickupBranchId: pickup.branchId,
                 }),
@@ -500,7 +547,8 @@ export class CourierService implements OnModuleInit {
     }
 
     /**
-     * The booking is cancelled (staff cancelled it in the courier's panel), only before pickup. A
+     * The booking is cancelled, only before pickup: RedX's parcel through its API; Steadfast's and
+     * Pathao's by staff in the courier's panel first (their APIs have no cancel). A
      * picked-up parcel can't be cancelled: it comes back as a return. An order already Shipped counts
      * as picked up (Steadfast never says "picked up"; staff may have marked it shipped).
      */
@@ -512,6 +560,21 @@ export class CourierService implements OnModuleInit {
         const order = await this.orderService.findOne(ctx, orderId);
         if (order && order.state !== 'Packed' && order.state !== 'Confirmed')
             return new CourierActionError('ALREADY_PICKED_UP');
+        // A courier whose API can cancel (RedX) is told first; if it says no, the booking stays.
+        if (booking.status === 'booked' && booking.consignmentId && isCourier(booking.courier)) {
+            const handle = await this.clients.handle(ctx, booking.courier, booking.mode);
+            if (handle?.driver.cancelParcel) {
+                try {
+                    await handle.driver.cancelParcel(handle.call, booking.consignmentId);
+                } catch (error) {
+                    const detail = error instanceof Error ? error.message : String(error);
+                    return new CourierActionError(
+                        failureOf(error) === 'refused' ? 'COURIER_REFUSED' : 'COURIER_UNAVAILABLE',
+                        detail.slice(0, 500),
+                    );
+                }
+            }
+        }
         await repository.update(booking.id, {
             status: 'cancelled',
             activeKey: null,
@@ -525,14 +588,118 @@ export class CourierService implements OnModuleInit {
         return (await repository.findOne({ where: { id: booking.id } }))!;
     }
 
-    private async defaultCourier(ctx: RequestContext, order: Order): Promise<Courier | null> {
+    /**
+     * The courier "Book" picks when staff don't choose (phase 25): the district's rule, else the
+     * delivery zone's: a fixed courier, the cheapest by the store's charges, or the best delivery
+     * rate for the district in this store's history (`chooseDefaultCourier`). Null: staff choose.
+     */
+    async defaultCourier(ctx: RequestContext, order: Order): Promise<AnyCourier | null> {
         const settings = await this.settings.get(ctx);
-        const thana = findThana(String(order.shippingAddress?.customFields?.thanaId ?? ''));
-        const zone = (thana?.zone ?? 'outside_dhaka') as ShippingZone;
-        const byZone = settings.defaultByZone[zone];
-        if (byZone && settings[byZone].enabled) return byZone;
-        const enabled = COURIERS.filter(courier => settings[courier].enabled);
-        return enabled.length === 1 ? enabled[0]! : null;
+        const districtId = String(
+            (order.shippingAddress?.customFields as { districtId?: string } | undefined)?.districtId ?? '',
+        );
+        const rule =
+            settings.defaultByDistrict[districtId] || settings.defaultByZone[this.zoneOfOrder(order)];
+        return chooseDefaultCourier({
+            rule,
+            zone: this.zoneOfOrder(order),
+            enabled: ALL_COURIERS.filter(courier => settings[courier].enabled),
+            charges: settings.charges,
+            history: rule === 'bestRate' ? await this.districtHistory(ctx, districtId) : undefined,
+        });
+    }
+
+    /** For the booking dialog: the courier that would be picked for this order, or null. */
+    async defaultCourierFor(ctx: RequestContext, orderId: ID): Promise<AnyCourier | null> {
+        const order = await this.orderService.findOne(ctx, orderId);
+        return order ? this.defaultCourier(ctx, order) : null;
+    }
+
+    private zoneOfOrder(order: Order): ShippingZone {
+        const fields = (order.shippingAddress?.customFields ?? {}) as {
+            districtId?: string;
+            thanaId?: string;
+        };
+        const thana = findThana(String(fields.thanaId ?? ''));
+        return (thana?.zone ??
+            zoneOf(String(fields.districtId ?? ''), fields.thanaId) ??
+            'outside_dhaka') as ShippingZone;
+    }
+
+    /**
+     * Each courier's parcels to a district in the last 180 days that reached an end, and how many
+     * were delivered: read from where the orders ended (Delivered or Returned), so parcels booked by
+     * hand count too.
+     */
+    private async districtHistory(
+        ctx: RequestContext,
+        districtId: string,
+    ): Promise<Partial<Record<AnyCourier, DeliveryRecord>>> {
+        if (!districtId) return {};
+        const rows: Array<{ courier: string; finished: number; delivered: number }> = await this.connection
+            .getRepository(ctx, BdCourierBooking)
+            .query(
+                `SELECT b."courier",
+                        COUNT(*)::int AS finished,
+                        COUNT(*) FILTER (WHERE o.state = 'Delivered')::int AS delivered
+                 FROM bd_courier_booking b
+                 JOIN "order" o ON o.id = b."orderId"
+                 WHERE b."status" IN ('booked', 'manual')
+                   AND o.state IN ('Delivered', 'Returned')
+                   AND b."createdAt" >= $2
+                   AND o."shippingAddress"::jsonb -> 'customFields' ->> 'districtId' = $1
+                 GROUP BY b."courier"`,
+                [districtId, new Date(Date.now() - HISTORY_FOR_MS)],
+            );
+        return Object.fromEntries(
+            rows.map(row => [row.courier, { finished: row.finished, delivered: row.delivered }]),
+        );
+    }
+
+    /** The name of a courier booked by hand: the store's own name for its courier, or Forces Courier. */
+    private manualName(courier: ManualCourier, ownName: string): string {
+        return courier === 'forces' ? FORCES_COURIER_NAME : ownName || 'Own courier';
+    }
+
+    /**
+     * Staff move a parcel booked by hand (the store's own courier, Forces Courier, or any other):
+     * picked up, delivered or returned. The order follows through the same actions as with an API
+     * courier; if it can't (say, the order was cancelled), nothing changes.
+     */
+    async setManualStatus(
+        ctx: RequestContext,
+        input: { orderId: ID; outcome: string },
+    ): Promise<BdCourierBooking | CourierActionError> {
+        const repository = this.connection.getRepository(ctx, BdCourierBooking);
+        const booking = await repository.findOne({
+            where: { activeKey: String(input.orderId), status: 'manual' },
+        });
+        if (!booking) return new CourierActionError('NOT_BOOKED');
+        const outcome = input.outcome as CourierOutcome;
+        if (
+            !['pickedUp', 'delivered', 'returned'].includes(outcome) ||
+            !outcomeMovesOn(booking.outcome, outcome)
+        )
+            return new CourierActionError('INVALID_INPUT');
+        const moved = await this.moveOrder(ctx, {
+            ...booking,
+            outcome,
+            courierStatus: outcome,
+        } as BdCourierBooking);
+        if (!moved) return new CourierActionError('NOT_READY');
+        await repository.update(booking.id, {
+            outcome,
+            courierStatus: outcome,
+            statusAt: new Date(),
+            outcomeAt: new Date(),
+            events: withEvent(booking.events, 'manual', outcome, { by: await this.staffName(ctx) }),
+        });
+        await this.history(ctx, booking.orderId, booking.courierName ?? booking.courier, 'status', {
+            consignmentId: booking.consignmentId ?? undefined,
+            status: outcome,
+            outcome,
+        });
+        return (await repository.findOne({ where: { id: booking.id } }))!;
     }
 
     /** What the courier gets: name, phone, address, COD, item description and weight. Nothing more. */
@@ -584,7 +751,12 @@ export class CourierService implements OnModuleInit {
         };
         if (courier === 'pathao') {
             if (!settings.pathao.storeId) return new CourierActionError('NO_PATHAO_STORE');
-            const place = await this.places.place(ctx, fields.districtId ?? '', fields.thanaId ?? '');
+            const place = await this.places.place(
+                ctx,
+                'pathao',
+                fields.districtId ?? '',
+                fields.thanaId ?? '',
+            );
             if (!place) return new CourierActionError('UNMAPPED_ADDRESS');
             parcel.pathao = {
                 storeId: settings.pathao.storeId,
@@ -593,6 +765,16 @@ export class CourierService implements OnModuleInit {
                 areaId: place.areaId,
                 deliveryType: settings.pathao.deliveryType,
                 itemType: settings.pathao.itemType,
+            };
+        }
+        if (courier === 'redx') {
+            const place = await this.places.place(ctx, 'redx', fields.districtId ?? '', fields.thanaId ?? '');
+            if (!place) return new CourierActionError('UNMAPPED_ADDRESS');
+            parcel.redx = {
+                areaId: place.zoneId,
+                areaName: await this.places.zoneName(ctx, 'redx', place.zoneId),
+                pickupStoreId: settings.redx.pickupStoreId,
+                value: courierCod(order.subTotalWithTax),
             };
         }
         return parcel;
@@ -629,8 +811,10 @@ export class CourierService implements OnModuleInit {
     }
 
     /** Copied onto the booking. The courier's HTTP body is unchanged. */
-    private async pickupSnapshot(ctx: RequestContext, courier: 'steadfast' | 'pathao' | null, order: Order) {
-        const pickup = await this.branches.pickupFor(ctx, courier, order);
+    private async pickupSnapshot(ctx: RequestContext, courier: AnyCourier | null, order: Order) {
+        // The store's own courier and Forces Courier collect from the branch set with them.
+        const preferred = isManualCourier(courier) ? (await this.settings.get(ctx))[courier].branchId : '';
+        const pickup = await this.branches.pickupFor(ctx, courier, order, preferred);
         return { address: pickup.address, branchId: pickup.branchId };
     }
 
@@ -698,7 +882,8 @@ export class CourierService implements OnModuleInit {
 
     /**
      * `/bd-courier/webhook/<courier>/<secret>`: checks the secret in the URL and the courier's own
-     * header, then applies the status. An unknown consignment is logged and ignored (never an error,
+     * header (Steadfast's Bearer token, Pathao's signature; RedX's when it sends one), then applies
+     * the status. An unknown consignment is logged and ignored (never an error,
      * so the courier doesn't retry forever). Returns what to answer.
      */
     async webhook(
@@ -714,15 +899,20 @@ export class CourierService implements OnModuleInit {
         const header =
             courier === 'pathao'
                 ? headers['x-pathao-signature']
-                : (headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-        const reading = (courier === 'pathao' ? pathaoDriver : steadfastDriver).readWebhook(body);
+                : courier === 'redx'
+                  ? headers['x-redx-webhook-secret']
+                  : (headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+        const reading = WEBHOOK_READERS[courier].readWebhook(body);
         if (!expected || !same(secret, expected)) return { status: 401 };
         if (reading.kind === 'handshake') {
             // Pathao checks the URL by asking us to echo its integration secret.
             const echo = headers['x-pathao-merchant-webhook-integration-secret'] ?? expected;
             return { status: 202, headers: { 'X-Pathao-Merchant-Webhook-Integration-Secret': echo } };
         }
-        if (!header || !same(header, expected)) return { status: 401 };
+        // RedX's public pages describe no header of its own: the secret in the path is the check,
+        // and a secret header, when RedX is set up to send one, must match too.
+        const headerOptional = courier === 'redx';
+        if (header ? !same(header, expected) : !headerOptional) return { status: 401 };
         if (reading.kind === 'ignored') return { status: 202 };
         const repository = this.connection.getRepository(ctx, BdCourierBooking);
         let booking = await repository.findOne({
@@ -923,7 +1113,9 @@ export class CourierService implements OnModuleInit {
             Logger.warn(`Couldn't mark order ${booking.orderId} ${what}: ${message}`, loggerCtx);
             return false;
         };
-        const name = isCourier(booking.courier) ? COURIER_NAMES[booking.courier] : booking.courier;
+        const name =
+            booking.courierName ??
+            (isCourier(booking.courier) ? COURIER_NAMES[booking.courier] : booking.courier);
         let now = await state();
         if (!now || SETTLED_STATES.includes(now)) return true;
         if (now === 'Packed') {
@@ -943,7 +1135,10 @@ export class CourierService implements OnModuleInit {
             });
             if (isGraphQlErrorResult(delivered)) return warn('delivered', delivered.message);
         }
-        if (goal === 'returned' && (now === 'Shipped' || now === 'PartiallyDelivered')) {
+        // A partly delivered order stays so when the rest comes back (phase 25): the customer kept
+        // and paid for some of it. The returned part is received in "Returned parcels".
+        if (goal === 'returned' && now === 'PartiallyDelivered') return true;
+        if (goal === 'returned' && now === 'Shipped') {
             const returned = await this.orderActions.markReturned(ctx, {
                 orderId: booking.orderId,
                 note: `Returned by ${name} (${booking.courierStatus ?? ''})`,

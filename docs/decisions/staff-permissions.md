@@ -33,6 +33,10 @@ Every store starts with five roles. A staff member has one role. The server chec
 | Read the activity log | yes | yes | no | no | no |
 | Read the staff report | yes | yes | no | no | no |
 | Read accounts and transactions | yes | no | no | no | no |
+| Receive a returned parcel | yes | yes | yes | yes | no |
+| See courier payouts and discrepancies | yes | yes | no | no | no |
+| Settle a payout discrepancy | yes | yes | no | no | no |
+| Post a courier payout to the accounts | yes | no | no | no | no |
 | Create staff with Vendure's own call | no | no | no | no | no |
 
 "Masked" is `01******678` for a phone and `r***@example.com` for an email, in every Admin API field that carries one. Staff who see masked numbers also can't find an order or a customer by typing part of a number.
@@ -58,10 +62,13 @@ Vendure's own permissions (read orders, edit products…) are in `bd-core/store-
 | **`ManageTracking`** | yes | yes | | | yes |
 | **`ReadCustomerContact`** | yes | yes | yes | | |
 | **`ReadActivityLog`**, **`ReadStaffReport`** | yes | yes | | | |
+| `ReadFinance`, `ManageReconciliation` (phase 25) | yes | yes | | | |
 | `UpdateStoreSettings`, `ManagePayments`, `ManageAccounts`, `RunMigration` | yes | | | | |
 | **`ManageStaff`**, **`ExportData`** | yes | | | | |
 
 Phase 24 also took `ReadCustomer` and `ReadCustomerGroup` away from Marketing.
+
+Phase 25 added `ReadFinance` (see courier payout statements, each order's payout, the discrepancies and the lost-parcel claims) and `ManageReconciliation` (upload a statement, dispute, resolve, write off, keep claims), both through the new store-defaults step `reconciliation-permissions`. Posting a payout into the accounts also needs `ManageAccounts`, so it stays with the owner. Receiving a returned parcel, recording a partial delivery and returning items after delivery use Vendure's `UpdateOrder`, the same permission as "mark delivered or returned": order staff and packers both hold it. An exchange order needs `CreateManualOrder`.
 
 ## Rules that hold for everyone
 

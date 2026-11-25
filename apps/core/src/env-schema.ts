@@ -95,6 +95,11 @@ export const envSchema = z
         SMS_DRIVER: z.enum(['log', 'none', 'alpha']).optional(),
         // Alpha SMS's API address, only to point it somewhere else (tests). Default https://api.sms.net.bd.
         SMS_ALPHA_BASE_URL: z.url().optional(),
+        // The couriers' API addresses, only to point them at a mock server (tests and trying the admin
+        // without courier accounts). Ignored in production. Default: each courier's own address.
+        COURIER_STEADFAST_BASE_URL: z.url().optional(),
+        COURIER_PATHAO_BASE_URL: z.url().optional(),
+        COURIER_REDX_BASE_URL: z.url().optional(),
         // The secret at the end of the SMS delivery-report address (<STOREFRONT_URL>/bd-sms/delivery-report/<secret>).
         // Without it that address answers 404.
         SMS_WEBHOOK_SECRET: z

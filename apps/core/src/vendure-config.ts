@@ -23,6 +23,19 @@ const IS_DEV = env.APP_ENV === 'dev';
 const IS_LIVE = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
 // Every store's Redis keys live under its own prefix (see docs/architecture.md, Decision 5).
 const KEY_PREFIX = env.REDIS_KEY_PREFIX;
+
+/** Couriers at a mock server (`COURIER_*_BASE_URL`): for tests and local trials, never in production. */
+function courierBaseUrls() {
+    const urls = {
+        steadfast: env.COURIER_STEADFAST_BASE_URL,
+        pathao: env.COURIER_PATHAO_BASE_URL,
+        redx: env.COURIER_REDX_BASE_URL,
+    };
+    const set = Object.fromEntries(Object.entries(urls).filter(([, url]) => !!url)) as Partial<
+        Record<keyof typeof urls, string>
+    >;
+    return env.APP_ENV === 'production' || !Object.keys(set).length ? undefined : set;
+}
 const serverPort = env.SERVER_PORT;
 const shopApiPath = 'shop-api';
 const adminApiPath = 'admin-api';
@@ -201,6 +214,7 @@ export const config: VendureConfig = {
                 : undefined,
             storefrontUrl: env.STOREFRONT_URL,
             secretsKeyring: env.SECRETS_KEYRING,
+            courierBaseUrls: courierBaseUrls(),
             searchRateLimits: {
                 search: { limit: env.SEARCH_RATE_LIMIT_PER_MINUTE, windowMs: 60_000 },
                 suggest: { limit: env.SEARCH_RATE_LIMIT_PER_MINUTE * 2, windowMs: 60_000 },

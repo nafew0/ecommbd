@@ -87,7 +87,16 @@ export const ASSIGNABLE_PERMISSIONS: ReadonlyArray<{
             'ManageTracking',
         ],
     },
-    { group: 'reports', permissions: ['ReadSalesFigures', 'ReadStaffReport', 'ReadActivityLog'] },
+    {
+        group: 'reports',
+        permissions: [
+            'ReadSalesFigures',
+            'ReadStaffReport',
+            'ReadActivityLog',
+            'ReadFinance',
+            'ManageReconciliation',
+        ],
+    },
     { group: 'settings', permissions: ['ReadSettings', 'UpdateStoreSettings', 'ManagePayments'] },
     {
         group: 'owner',

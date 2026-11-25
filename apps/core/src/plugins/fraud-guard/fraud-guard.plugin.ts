@@ -66,6 +66,8 @@ registerPaymentRiskCheck({
     imports: [PluginCommonModule],
     entities: [BdIncompleteCheckout, BdBlockEntry, BdOtpCode],
     providers: [FraudSettingsService, BlockListService, RiskService, OtpService, IncompleteCheckoutService],
+    // The courier score card (phase 25) puts courier history beside the own-store score.
+    exports: [RiskService],
     shopApiExtensions: { schema: fraudShopApiExtensions, resolvers: [FraudShopResolver] },
     adminApiExtensions: {
         schema: fraudAdminApiExtensions,

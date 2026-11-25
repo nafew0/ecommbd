@@ -94,6 +94,7 @@ async function token(call: CourierCall, fresh = false): Promise<string> {
 }
 
 /** A call with the token; an expired token (401) is replaced once, also in the middle of a bulk job. */
+export const pathaoApi = api;
 async function api(
     call: CourierCall,
     path: string,

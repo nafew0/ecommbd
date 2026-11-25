@@ -15,6 +15,7 @@ import { requestIdMiddleware } from '../../src/logging/request-context';
 import { type CustomPluginOptions, customPlugins } from '../../src/plugins';
 import { CREATE_ORDER_NUMBER_SEQUENCE_SQL } from '../../src/plugins/bd-orders';
 import { CREATE_TRANSFER_SEQUENCE_SQL } from '../../src/plugins/bd-branches';
+import { CREATE_RETURN_SEQUENCE_SQL } from '../../src/plugins/bd-returns';
 import { CREATE_PURCHASE_SEQUENCES_SQL } from '../../src/plugins/bd-purchases';
 import { LogSmsDriver } from '../../src/plugins/notifications';
 
@@ -111,4 +112,5 @@ export async function addMigrationOnlyObjects(server: TestServer) {
     await server.app.get(TransactionalConnection).rawConnection.query(CREATE_ORDER_NUMBER_SEQUENCE_SQL);
     await server.app.get(TransactionalConnection).rawConnection.query(CREATE_PURCHASE_SEQUENCES_SQL);
     await server.app.get(TransactionalConnection).rawConnection.query(CREATE_TRANSFER_SEQUENCE_SQL);
+    await server.app.get(TransactionalConnection).rawConnection.query(CREATE_RETURN_SEQUENCE_SQL);
 }

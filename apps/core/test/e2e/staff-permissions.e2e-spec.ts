@@ -69,6 +69,10 @@ const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell]> = {
     'read the activity log':                  [YES,   YES,     NO,     NO,     NO],
     'read the staff report':                  [YES,   YES,     NO,     NO,     NO],
     'read accounts and transactions':         [YES,   NO,      NO,     NO,     NO],
+    'receive a returned parcel':              [YES,   YES,     YES,    YES,    NO],
+    'see courier payouts and discrepancies':  [YES,   YES,     NO,     NO,     NO],
+    'settle a payout discrepancy':            [YES,   YES,     NO,     NO,     NO],
+    'post a courier payout to the accounts':  [YES,   NO,      NO,     NO,     NO],
     "create staff with Vendure's own call":   [NO,    NO,      NO,     NO,     NO],
 };
 
@@ -233,6 +237,40 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
         ),
     'read accounts and transactions': async role =>
         allowedUnlessForbidden(await as(role, '{ bdAccounts { totalItems } bdTransactions { totalItems } }')),
+    // Phase 25. Each call names something that doesn't exist: a role that may act gets "not found".
+    'receive a returned parcel': async role => {
+        const answer = await as(
+            role,
+            'mutation { receiveBdReturn(input: { returnId: "T_999999", lines: [], reason: "refused" }) { alreadyReceived } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.errors?.[0]?.message).toMatch(/not found/);
+        return YES;
+    },
+    'see courier payouts and discrepancies': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                '{ bdDiscrepancies { counts { total } } bdPayoutStatements { totalItems } bdCourierClaims { id } }',
+            ),
+        ),
+    'settle a payout discrepancy': async role => {
+        const answer = await as(
+            role,
+            'mutation { setBdReconciliationDecision(input: { orderId: "T_999999", decision: "resolved", note: "x" }) { decision } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.errors?.[0]?.message).toMatch(/not found/);
+        return YES;
+    },
+    // The manager may upload and dispute, but the books are the owner's (phase 53).
+    'post a courier payout to the accounts': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                'mutation { postBdPayoutStatement(id: "T_999999", accountId: "T_999999") { id } }',
+            ),
+        ),
     "create staff with Vendure's own call": async role => {
         const answer = await as(
             role,

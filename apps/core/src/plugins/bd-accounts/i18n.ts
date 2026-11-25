@@ -29,6 +29,7 @@ export const csvLabels = {
             expense: 'Expense',
             transfer: 'Transfer',
             manual: 'Manual entry',
+            courier: 'Courier payout',
         },
     },
     bn: {
@@ -41,6 +42,7 @@ export const csvLabels = {
             expense: 'খরচ',
             transfer: 'স্থানান্তর',
             manual: 'হাতে লেখা',
+            courier: 'কুরিয়ার পেআউট',
         },
     },
 } as const;

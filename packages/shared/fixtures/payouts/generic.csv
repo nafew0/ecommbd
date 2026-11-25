@@ -1,0 +1,3 @@
+consignment_id,invoice,cod_collected,delivery_charge,cod_charge,return_charge,payout_date,payout_ref
+OWN-1,4001,900,50,0,0,2026-11-06,CASH-1
+OWN-2,4002,1100,50,0,0,2026-11-06,CASH-1

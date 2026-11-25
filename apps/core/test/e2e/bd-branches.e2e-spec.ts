@@ -67,6 +67,29 @@ function sql(text: string, params: unknown[] = []) {
     return server.app.get(TransactionalConnection).rawConnection.query(text, params);
 }
 
+/** Receives the order's returned parcels (phase 25), everything restocked where it left. */
+async function receiveAll(orderId: string) {
+    const { bdOrderReturnInfo } = await adminClient.query(gql`
+        query ($id: ID!) {
+            bdOrderReturnInfo(orderId: $id) { returns { id status lines { orderLineId quantity } } }
+        }
+    `, { id: orderId });
+    for (const record of bdOrderReturnInfo.returns as Array<{
+        id: string;
+        lines: Array<{ orderLineId: string; quantity: number }>;
+    }>) {
+        await adminClient.query(gql`
+            mutation ($input: BdReceiveReturnInput!) { receiveBdReturn(input: $input) { alreadyReceived } }
+        `, {
+            input: {
+                returnId: record.id,
+                reason: 'refused',
+                lines: record.lines.map(line => ({ orderLineId: line.orderLineId, restock: line.quantity, damaged: 0 })),
+            },
+        });
+    }
+}
+
 async function variantId(sku: string): Promise<string> {
     const { productVariants } = await adminClient.query(gql`
         query ($sku: String!) {
@@ -259,8 +282,12 @@ describe('branches and stock transfers', () => {
         await step(sold, 'markBdOrderShipped');
         expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 18, allocated: 0 });
         await step(sold, 'markBdOrderReturned');
+        // Since phase 25 the units wait for the parcel to be received (restocked or damaged).
+        expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 18, allocated: 0 });
+        await receiveAll(sold);
         expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 20, allocated: 0 });
         await step(sold, 'markBdOrderReturned').catch(() => undefined);
+        await receiveAll(sold);
         expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 20, allocated: 0 });
     });
 
@@ -301,6 +328,8 @@ describe('branches and stock transfers', () => {
         await move(parcels[0]!, 'Delivered');
         expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 18, allocated: 0 });
         await step(id, 'markBdOrderReturned');
+        expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 18, allocated: 0 });
+        await receiveAll(id);
         // The delivered unit stays with the customer; only the other one is back on the shelf.
         expect(await stockAt(panjabi, shop.id)).toMatchObject({ onHand: 19, allocated: 0 });
     });

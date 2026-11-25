@@ -13,9 +13,11 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { EditOrderDialog } from '../components/orders/edit-order-dialog';
 import { PlaceName } from '../components/address/place-name';
 import { CallLaterDialog, CancelDialog, StockDialog } from '../components/orders/order-dialogs';
+import { useOrderReturns } from '../components/orders/order-returns';
 import { OrderSms } from '../components/orders/order-sms';
 import { RiskBadge } from '../components/orders/risk-badge';
 import { PaymentBadge, StatusBadge } from '../components/orders/status';
+import { CourierScoreCard } from '../components/couriers/courier-score';
 import { OrderCourier } from '../components/couriers/order-courier';
 import { OnlineAttempts } from '../components/payments/online-attempts';
 import {
@@ -176,6 +178,13 @@ export function OrderDetailPage() {
     const [stockShort, setStockShort] = useState<string[] | null>(null);
     const [busy, setBusy] = useState<ActionName | null>(null);
     const isNew = order?.bd.status === 'new';
+    // Partial delivery, return items, exchange (phase 25): menu items, dialogs and a card.
+    const returns = useOrderReturns(
+        order
+            ? { id: order.id, number: order.customFields.orderNumber ?? order.code, status: order.bd.status }
+            : null,
+        () => void query.refetch(),
+    );
 
     // Looking at a New order claims it, so others see "… is calling".
     useEffect(() => {
@@ -217,10 +226,15 @@ export function OrderDetailPage() {
         prepaid: order.bd.paymentType === 'prepaid',
         skipConfirmationForPrepaid: query.data?.bdOrderSettings.skipConfirmationForPrepaid ?? false,
     });
-    const buttons: ActionName[] = [
-        ...actions.filter(action => action !== 'cancel'),
-        ...(isNew ? (['noAnswer', 'callLater'] as const) : []),
-    ];
+    // A partly delivered order is finished unless the kept items come back: that is "Return
+    // items" under More, with its refund, not the plain "returned" button.
+    const buttons: ActionName[] =
+        order.bd.status === 'partiallyDelivered'
+            ? []
+            : [
+                  ...actions.filter(action => action !== 'cancel'),
+                  ...(isNew ? (['noAnswer', 'callLater'] as const) : []),
+              ];
     // One main button (the next step) and up to two beside it; everything else is under "More".
     const allowed = buttons.filter(action => can(ACTION_PERMISSIONS[action]));
     const menu: ActionItem[] = [
@@ -234,6 +248,7 @@ export function OrderDetailPage() {
                   onSelect: () => openPrint(document, [order.id]),
               }))
             : []),
+        ...returns.items,
         ...(actions.includes('cancel') && can(ACTION_PERMISSIONS.cancel)
             ? [
                   {
@@ -310,11 +325,6 @@ export function OrderDetailPage() {
                     </Alert>
                 </div>
             )}
-            {order.bd.status === 'returned' && (
-                <div className="mb-4">
-                    <Alert tone="warning">{m.orders.returnStatusOnly}</Alert>
-                </div>
-            )}
             <TwoColumn
                 main={
                     <>
@@ -366,6 +376,7 @@ export function OrderDetailPage() {
                             </CardBody>
                         </Card>
                         {can('ReadCost') && profitQuery.data && <ProfitCard profit={profitQuery.data} />}
+                        {returns.card}
                         <OrderPayments payments={order.payments} onChanged={() => void query.refetch()} />
                         <OnlineAttempts orderId={order.id} onChanged={() => void query.refetch()} />
                         <OrderCourier
@@ -414,6 +425,7 @@ export function OrderDetailPage() {
                 }
                 side={
                     <>
+                        <CourierScoreCard orderId={order.id} />
                         <Card>
                             <CardHeader title={m.orders.customer} />
                             <CardBody>
@@ -489,6 +501,7 @@ export function OrderDetailPage() {
                     </>
                 }
             />
+            {returns.dialogs}
             <CancelDialog
                 orderNumber={number}
                 open={dialog === 'cancel'}
@@ -745,9 +758,7 @@ function ProfitCard({ profit }: { profit: OrderProfit }) {
     const format = useFormat();
     const source = (part: MoneyPart) => {
         if (part.source === 'courier') {
-            if (part.detail === 'steadfast') return m.cost.couriers.steadfast;
-            if (part.detail === 'pathao') return m.cost.couriers.pathao;
-            return part.detail || m.cost.sources.courier;
+            return m.cost.couriers[part.detail ?? ''] ?? (part.detail || m.cost.sources.courier);
         }
         return m.cost.sources[part.source];
     };

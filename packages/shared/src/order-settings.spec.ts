@@ -97,4 +97,37 @@ describe('shouldSuggestCancel', () => {
     it('uses the current time by default', () => {
         expect(shouldSuggestCancel({ placedAt: new Date(0), failedCalls: 5 }, on)).toBe(true);
     });
+    it('has return, exchange and COD settings, also for a store saved before them', () => {
+        const defaults = defaultOrderSettings();
+        expect(defaults.returns).toEqual({
+            returnNumberPrefix: 'RT',
+            replacementNumberPrefix: 'RP',
+            returnWindowDays: 7,
+            exchangeDelivery: 'normal',
+            exchangeDeliveryFixed: 0,
+            codSettle: 'delivery',
+        });
+        const { returns: _added, ...older } = defaults;
+        const parsed = parseOrderSettings(older);
+        expect(parsed.ok && parsed.settings.returns.returnWindowDays).toBe(7);
+        const bad = parseOrderSettings({
+            ...defaults,
+            returns: { ...defaults.returns, returnNumberPrefix: 'too-long!', exchangeDeliveryFixed: 150 },
+        });
+        expect(bad.ok).toBe(false);
+        const lower = parseOrderSettings({
+            ...defaults,
+            returns: {
+                ...defaults.returns,
+                returnNumberPrefix: ' ret ',
+                returnWindowDays: 0,
+                codSettle: 'payout',
+            },
+        });
+        expect(lower.ok && lower.settings.returns).toMatchObject({
+            returnNumberPrefix: 'RET',
+            returnWindowDays: 0,
+            codSettle: 'payout',
+        });
+    });
 });

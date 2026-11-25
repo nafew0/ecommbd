@@ -86,6 +86,7 @@ export const MENU: MenuGroup[] = [
                 more: true,
                 count: 'unmappedAddresses',
             }),
+            link('returnedParcels', '/orders/returns', '25', true, 'UpdateOrder'),
             link('wooOrders', '/orders/woocommerce', '21', true, 'ReadOrder', more),
             link('staffReport', '/orders/staff-report', '24', true, 'ReadStaffReport', more),
         ],
@@ -122,6 +123,7 @@ export const MENU: MenuGroup[] = [
             link('profitAndLoss', '/accounts/profit', '53', true, 'ManageAccounts'),
             link('expenses', '/accounts/expenses', '53', true, 'ManageAccounts', more),
             link('transactions', '/accounts/transactions', '53', true, 'ManageAccounts', more),
+            link('reconciliation', '/accounts/reconciliation', '25', true, 'ReadFinance'),
         ],
     },
     {
@@ -179,6 +181,10 @@ export const MENU: MenuGroup[] = [
                 section: 'secPayments',
             }),
             link('accountSettings', '/settings/accounts', '53', true, 'ManageAccounts', {
+                section: 'secMoney',
+                more: true,
+            }),
+            link('reconciliationSettings', '/settings/reconciliation', '25', true, 'ReadFinance', {
                 section: 'secMoney',
                 more: true,
             }),

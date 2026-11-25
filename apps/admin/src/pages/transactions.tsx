@@ -11,7 +11,7 @@ import { useFormat } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 
-const SOURCES = ['order', 'purchase', 'expense', 'transfer', 'manual'] as const;
+const SOURCES = ['order', 'purchase', 'expense', 'transfer', 'manual', 'courier'] as const;
 type Source = (typeof SOURCES)[number];
 
 interface Row {

@@ -10,7 +10,8 @@ import { z } from 'zod';
 export const ACCOUNT_KINDS = ['cash', 'bank', 'wallet', 'courier'] as const;
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
-export const TX_SOURCES = ['order', 'purchase', 'expense', 'transfer', 'manual'] as const;
+/** `courier`: a courier's payout and its charges, from a matched statement (phase 25). */
+export const TX_SOURCES = ['order', 'purchase', 'expense', 'transfer', 'manual', 'courier'] as const;
 export type TxSource = (typeof TX_SOURCES)[number];
 
 /** The heads a new store starts with. Ads are entered by hand; nothing is imported from Meta. */
@@ -25,7 +26,7 @@ export const DEFAULT_EXPENSE_HEADS = [
 ] as const;
 
 export interface AccountSettings {
-    /** Settled cash-on-delivery payments (phase 25 reconciliation is not built; this is the settled payment). */
+    /** Settled cash-on-delivery payments: the courier's balance, until a matched payout moves it on (phase 25). */
     codAccountId: string | null;
     /** Settled online gateway payouts. */
     gatewayAccountId: string | null;

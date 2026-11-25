@@ -87,7 +87,8 @@ export class BranchService {
             errors.push({ path: 'districtId', code: 'required' });
         }
         const thana = value.thanaId ? findThana(value.thanaId) : undefined;
-        if (!thana || thana.districtId !== value.districtId) errors.push({ path: 'thanaId', code: 'invalid' });
+        if (!thana || thana.districtId !== value.districtId)
+            errors.push({ path: 'thanaId', code: 'invalid' });
         if (errors.length > 0) return { branch: null, errors };
         const customFields = {
             phone,
@@ -116,10 +117,11 @@ export class BranchService {
             [location.id],
         )) as Array<{ onHand: number | string; allocated: number | string }>;
         if (Number(held?.onHand ?? 0) > 0 || Number(held?.allocated ?? 0) > 0) fail('has-stock');
-        const [history] = (await this.connection.getRepository(ctx, StockLocation).query(
-            `SELECT COUNT(*)::int AS rows FROM stock_movement WHERE "stockLocationId" = $1`,
-            [location.id],
-        )) as Array<{ rows: number | string }>;
+        const [history] = (await this.connection
+            .getRepository(ctx, StockLocation)
+            .query(`SELECT COUNT(*)::int AS rows FROM stock_movement WHERE "stockLocationId" = $1`, [
+                location.id,
+            ])) as Array<{ rows: number | string }>;
         if (Number(history?.rows ?? 0) > 0) fail('has-history');
         const open = await this.connection
             .getRepository(ctx, BdStockTransfer)
@@ -130,9 +132,10 @@ export class BranchService {
         if (open > 0) fail('open-transfer');
         await this.connection
             .getRepository(ctx, StockLocation)
-            .query(`DELETE FROM stock_level WHERE "stockLocationId" = $1 AND "stockOnHand" = 0 AND "stockAllocated" = 0`, [
-                location.id,
-            ]);
+            .query(
+                `DELETE FROM stock_level WHERE "stockLocationId" = $1 AND "stockOnHand" = 0 AND "stockAllocated" = 0`,
+                [location.id],
+            );
         await this.settings.clearLocation(ctx, location.id);
         const deleted = await this.locations.delete(ctx, { id: location.id });
         if (deleted.result !== DeletionResult.DELETED) fail('last');
@@ -145,7 +148,9 @@ export class BranchService {
      * while stock is being allocated).
      */
     shippingBranchId(ctx: RequestContext, order: Order): Promise<ID> {
-        return this.requestCache.get(ctx, `bd-branch:ship:${order.id}`, () => this.resolveShippingBranch(ctx, order));
+        return this.requestCache.get(ctx, `bd-branch:ship:${order.id}`, () =>
+            this.resolveShippingBranch(ctx, order),
+        );
     }
 
     async shippingBranchIdForLine(ctx: RequestContext, line: OrderLine): Promise<ID> {
@@ -220,12 +225,16 @@ export class BranchService {
     /** The address written onto a booking. Courier HTTP bodies are not changed. */
     async pickupFor(
         ctx: RequestContext,
-        courier: 'steadfast' | 'pathao' | null,
+        courier: string | null,
         order: Order,
+        /** A branch chosen elsewhere (phase 25: the store's own courier and Forces Courier, in the courier settings). */
+        preferredBranchId = '',
     ): Promise<{ branchId: ID; address: string }> {
         const settings = await this.settings.get(ctx);
         const locations = await this.channelLocations(ctx);
-        const preferred = courier ? settings.pickupBranch[courier] : '';
+        const preferred =
+            preferredBranchId ||
+            (courier === 'steadfast' || courier === 'pathao' ? settings.pickupBranch[courier] : '');
         const fromSetting = preferred
             ? locations.find(location => String(location.id) === String(preferred))
             : undefined;
@@ -254,9 +263,13 @@ export class BranchService {
     }
 
     private async resolveShippingBranch(ctx: RequestContext, order: Order): Promise<ID> {
-        const fields = (order.shippingAddress?.customFields ?? {}) as { districtId?: string; thanaId?: string };
+        const fields = (order.shippingAddress?.customFields ?? {}) as {
+            districtId?: string;
+            thanaId?: string;
+        };
         const thana = findThana(String(fields.thanaId ?? ''));
-        const zone = thana?.zone ?? zoneOf(String(fields.districtId ?? ''), fields.thanaId) ?? 'outside_dhaka';
+        const zone =
+            thana?.zone ?? zoneOf(String(fields.districtId ?? ''), fields.thanaId) ?? 'outside_dhaka';
         const settings = await this.settings.get(ctx);
         const locations = await this.channelLocations(ctx);
         const zoneId = settings.zoneBranch[zone];

@@ -17,6 +17,8 @@ export type CourierErrorCode =
     | 'ALREADY_BOOKED'
     | 'NOT_BOOKED'
     | 'ALREADY_PICKED_UP'
+    /** The store's own courier or Forces Courier: staff type the reference number. */
+    | 'BOOKED_BY_HAND'
     | 'INVALID_INPUT';
 
 export class CourierActionError extends Error {

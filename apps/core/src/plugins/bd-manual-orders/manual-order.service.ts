@@ -74,6 +74,11 @@ export interface ManualOrderInput {
     sendSms?: boolean | null;
     /** Staff already spoke to the customer: create it as Confirmed. */
     confirm?: boolean | null;
+    /**
+     * The order this one replaces (an exchange, phase 25). Set only by the server's own exchange
+     * action: the GraphQL input has no such field. The order number then takes the replacement prefix.
+     */
+    replacementOfId?: ID | null;
 }
 
 export interface ManualOrderQuote {
@@ -346,6 +351,7 @@ export class ManualOrderService {
                 customerNote: cleanText(input.note ?? '', { multiline: true }) || null,
                 locale: 'bn',
                 paymentChoice: input.payment.type === 'paid' ? 'prepaid' : 'cod',
+                ...(input.replacementOfId ? { replacementOfId: Number(input.replacementOfId) } : {}),
             },
         });
         await this.orderService.setShippingAddress(ctx, draft.id, address);

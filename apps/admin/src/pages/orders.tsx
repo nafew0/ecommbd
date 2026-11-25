@@ -114,6 +114,17 @@ export function OrdersPage() {
     const [printDocument, setPrintDocument] = useState<PrintDocument>('invoice');
     const [booking, setBooking] = useState(false);
     const [bulk, setBulk] = useState<BulkRun | null>(null);
+    const [bulkCourier, setBulkCourier] = useState('');
+    // The couriers that are on and have an API (the others are booked by hand, one order at a time).
+    const courierOptions = useQuery({
+        queryKey: ['courierOptions'],
+        queryFn: () =>
+            adminApi<{ bdCourierOptions: { couriers: Array<{ code: string; manual: boolean }> } }>(
+                '{ bdCourierOptions { couriers { code manual } } }',
+            ).then(r => r.bdCourierOptions.couriers.filter(courier => !courier.manual)),
+        enabled: can('BookCourier'),
+        staleTime: 5 * 60_000,
+    });
     const toast = useToast();
     // Bulk booking (phase 19): each order is booked in the background with its default courier;
     // the progress card shows each answer, and why an order wasn't booked.
@@ -123,8 +134,8 @@ export function OrdersPage() {
             const orderIds = [...selected];
             const before = await bulkStart(orderIds);
             const result = await adminApi<{ bookBdCouriers: number }>(
-                'mutation ($orderIds: [ID!]!) { bookBdCouriers(orderIds: $orderIds) }',
-                { orderIds },
+                'mutation ($orderIds: [ID!]!, $courier: String) { bookBdCouriers(orderIds: $orderIds, courier: $courier) }',
+                { orderIds, courier: bulkCourier || null },
             );
             toast.success(m.couriers.bulk.queued(result.bookBdCouriers));
             setBulk({ orderIds, before });
@@ -180,10 +191,9 @@ export function OrdersPage() {
         queryKey: ['orderProfits', orderIds],
         enabled: can('ReadCost') && orderIds.length > 0,
         queryFn: () =>
-            adminApi<{ bdOrderProfits: Array<{ orderId: string; profit: { amount: number | null; known: boolean } }> }>(
-                PROFITS,
-                { ids: orderIds },
-            ).then(result => result.bdOrderProfits),
+            adminApi<{
+                bdOrderProfits: Array<{ orderId: string; profit: { amount: number | null; known: boolean } }>;
+            }>(PROFITS, { ids: orderIds }).then(result => result.bdOrderProfits),
     });
     const profitOf = (id: string) => profits.data?.find(row => row.orderId === id)?.profit;
     const c = m.orders.columns;
@@ -470,6 +480,21 @@ export function OrdersPage() {
                               onChange: setSelected,
                               actions: (
                                   <span className="flex flex-wrap items-center gap-2">
+                                      {can('BookCourier') && (courierOptions.data?.length ?? 0) > 1 && (
+                                          <Select
+                                              aria-label={m.couriers2.bulk.courier}
+                                              value={bulkCourier}
+                                              onChange={event => setBulkCourier(event.target.value)}
+                                              className="min-h-9 w-44 py-1 text-sm"
+                                          >
+                                              <option value="">{m.couriers.bulk.defaultCourier}</option>
+                                              {(courierOptions.data ?? []).map(courier => (
+                                                  <option key={courier.code} value={courier.code}>
+                                                      {m.couriers.names[courier.code] ?? courier.code}
+                                                  </option>
+                                              ))}
+                                          </Select>
+                                      )}
                                       {can('BookCourier') && (
                                           <Button
                                               size="sm"

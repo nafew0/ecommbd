@@ -161,13 +161,15 @@ Buying one only to study its features and screens is fine. Don't copy its code.
 | `bd-staff` | Staff management: invitations by email or mobile, role changes, deactivation, custom roles from a fixed list, the last-owner rule and ownership transfer. Vendure's own administrator and role calls are closed to everyone but support (phase 24) |
 | `bd-activity-log` | The append-only activity log with a hash chain: who, what, before and after, when, from where. Other plugins record by publishing `BdActivityEvent` (phase 24) |
 | `bd-accounts` | Cash, bank, wallet and courier-balance accounts, expenses, the ledger, and a profit and loss report for a Dhaka date range. Only the owner has ManageAccounts |
+| `bd-returns` | Return records received by scan (restocked at the branch the sale left, or damaged), partial deliveries, returns after delivery with a pending refund, exchange orders. Stock moves when a parcel is received, not when the order is marked returned |
+| `bd-reconciliation` | Courier payout statements (CSV, checked strictly), matching to bookings by consignment ID, per-order payout and net revenue, the discrepancies queue, posting to the ledger, lost-parcel claims. ReadFinance and ManageReconciliation |
 | `bd-print` | Print data, printed marks and print settings for invoices, packing slips, receipts and courier stickers; the print views are pages of the merchant admin, printed by the browser |
 | `bd-content` | Storefront pages and header/footer menus, slug history (old URLs redirect, deleted products answer 410), SEO fields on products and categories, sanitized descriptions |
 | `bd-images` | Checks and cleans every uploaded image before it is stored (type from its bytes, 15 MB, 40 megapixels, metadata and GPS removed), then makes WebP sizes on the worker, served at `/img`; one copy per content hash |
 | `bd-sections` | Page layouts (home page, product page template, phase 12's pages): autosaved drafts with a revision check, publishing with a version stamp, the last 20 versions, signed preview tokens, saved sections; theme settings; purges the storefront's data cache on publish. Section definitions are in `packages/sections` |
 | `payments-*` | COD, manual bKash/Nagad (TrxID), SSLCommerz, bKash tokenized, partial advance |
 | `shipping-bd` | Inside/outside Dhaka and per-district rates |
-| `couriers` | Steadfast and Pathao booking and status sync (one plugin; RedX and others are booked by hand) |
+| `couriers` | Steadfast, Pathao and RedX booking and status sync; the store's own courier and Forces Courier booked by hand; the default courier by rule; the courier score card (what couriers know about an order's phone, cached per phone) |
 | `meta-capi` | Pixel + Conversions API, Purchase trigger setting |
 | `images` | WebP generation (Decision 3) |
 | `woo-import` | WooCommerce migration |
@@ -318,11 +320,15 @@ A separate app we build (TypeScript, its own database) on its own server. Stores
 - Gateway credentials are stored per store, encrypted.
 - One order can hold several payments: an online advance plus a COD remainder.
 
-### Couriers (plugin `couriers`, phase 19)
+### Couriers (plugin `couriers`, phases 19 and 25)
 
 - Booking a parcel writes a booking row (consignment ID, COD, the courier's status); when the courier picks it up, our order action marks the order shipped with a fulfilment carrying the consignment ID.
 - Status webhooks and polling move the order along. One table per courier maps its statuses to ours (`packages/shared/src/couriers.ts`).
 - Pathao needs its own city and zone IDs: a copy of Pathao's list, matched to `packages/bd-geo` by name or by staff. Pathao's areas aren't used (optional for Pathao).
+- RedX (phase 25) needs its own area IDs: the same copy and map, with our district as RedX's "city". RedX's API also cancels a parcel before pickup.
+- The store's own courier and Forces Courier have no API: staff type the reference number and move the parcel's status; the order follows through the same actions.
+- The default courier comes from a rule per delivery zone or district: a fixed courier, the cheapest by the store's charges, or the best delivery rate for the district in the store's own history.
+- The courier score card asks couriers about an order's phone in the background (cached 24 hours under a keyed hash of the phone, a client and circuit breaker of its own) and never holds a page or an order. Staff with `ReadRisk` only.
 
 ### SMS
 

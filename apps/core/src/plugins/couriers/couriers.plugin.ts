@@ -9,10 +9,12 @@ import {
     type Type,
     VendurePlugin,
 } from '@vendure/core';
+import { PLACE_COURIERS } from '@ecommbd/shared';
 import { BdBranchesPlugin } from '../bd-branches';
 import { registerStoreDefaults, type StoreDefaultsStep } from '../bd-core';
 import { BdOrdersPlugin, registerShipmentInfo } from '../bd-orders';
 import { registerOrderEditGuard } from '../bd-manual-orders/edit-guard';
+import { FraudGuardPlugin } from '../fraud-guard';
 import { courierAdminApiExtensions } from './api';
 import { bookCourierPermission, COURIERS_OPTIONS } from './constants';
 import { CourierClients } from './courier-clients.service';
@@ -20,7 +22,8 @@ import { CourierService } from './courier.service';
 import { CourierSettingsService } from './courier-settings.service';
 import { BdCourierBooking, BdCourierLocation, BdCourierLocationMap } from './entities';
 import { courierTranslations } from './i18n';
-import { PathaoPlacesService } from './pathao-places.service';
+import { CourierPlacesService } from './courier-places.service';
+import { CourierScoreService } from './courier-score.service';
 import { BdCourierBookingResultResolver, CourierAdminResolver } from './resolvers';
 import type { CouriersPluginOptions } from './types';
 import { CourierWebhookController } from './webhook.controller';
@@ -84,31 +87,42 @@ const pollTask = new ScheduledTask({
 
 const locationsTask = new ScheduledTask({
     id: 'bd-sync-pathao-locations',
-    description: "Refresh Pathao's cities and zones",
+    description: "Refresh Pathao's cities and zones and RedX's areas",
     schedule: '0 3 * * 1',
     async execute({ injector }) {
         const ctx = await injector.get(CourierService).background();
-        if (!(await injector.get(CourierClients).handle(ctx, 'pathao'))) return { skipped: true };
-        return injector.get(PathaoPlacesService).sync(ctx);
+        const result: Record<string, unknown> = {};
+        for (const courier of PLACE_COURIERS) {
+            result[courier] = (await injector.get(CourierClients).handle(ctx, courier))
+                ? await injector
+                      .get(CourierPlacesService)
+                      .sync(ctx, courier)
+                      .catch(error => ({ error: String(error) }))
+                : 'skipped';
+        }
+        return result;
     },
 });
 
 /**
- * Couriers (roadmap phase 19): Steadfast and Pathao. Book one order or many, a manual fallback,
+ * Couriers (roadmap phases 19 and 25): Steadfast, Pathao and RedX, the store's own courier and
+ * Forces Courier (booked by hand), the default courier by rule, and the courier score card (what
+ * couriers know about an order's phone). Book one order or many, a manual fallback,
  * status by webhook and polling moving orders to Shipped, Delivered (COD settled) or Returned,
  * Pathao's places matched to our districts and thanas (with an unmapped addresses screen), the
  * consignment on stickers and the courier's link on the tracking page, and the home widget.
  */
 @VendurePlugin({
-    imports: [PluginCommonModule, BdOrdersPlugin, BdBranchesPlugin],
+    imports: [PluginCommonModule, BdOrdersPlugin, BdBranchesPlugin, FraudGuardPlugin],
     entities: [BdCourierBooking, BdCourierLocation, BdCourierLocationMap],
     controllers: [CourierWebhookController],
     providers: [
         { provide: COURIERS_OPTIONS, useFactory: () => CouriersPlugin.options },
         CourierSettingsService,
         CourierClients,
-        PathaoPlacesService,
+        CourierPlacesService,
         CourierService,
+        CourierScoreService,
     ],
     exports: [CourierService],
     adminApiExtensions: {

@@ -240,6 +240,7 @@ describe('running the initializer again', () => {
             'cost-permissions',
             'purchase-permissions',
             'accounts-permissions',
+            'reconciliation-permissions',
             'woo-import-permission-v1',
             'search-synonyms',
             'storefront-permissions',

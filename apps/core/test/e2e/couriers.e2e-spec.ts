@@ -541,9 +541,9 @@ describe('Steadfast', () => {
             body: JSON.stringify({ consignment_id: Number(booking.consignmentId), status: 'delivered' }),
         });
         expect(wrongPath.status).toBe(401);
-        expect((await fetch(`${core}/bd-courier/webhook/redx/${secret}`, { method: 'POST' })).status).toBe(
-            404,
-        );
+        expect(
+            (await fetch(`${core}/bd-courier/webhook/paperfly/${secret}`, { method: 'POST' })).status,
+        ).toBe(404);
         expect((await bookingOf(id)).outcome).toBe('booked');
 
         expect((await steadfastHook({ consignment_id: 999999, status: 'delivered' })).status).toBe(202);

@@ -1,6 +1,8 @@
 export {
     COD_METHOD_CODE,
     EDIT_REFUND_REASON,
+    isRefundDueReason,
+    RETURN_REFUND_REASON,
     MFS_METHOD_CODES,
     STAFF_METHOD_CODE,
     verifyPaymentPermission,

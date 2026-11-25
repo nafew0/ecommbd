@@ -1,6 +1,8 @@
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
 import type { Messages } from './en';
+import { couriers2Bn } from './couriers2';
 import { migrationBn } from './migration';
+import { returnsBn } from './returns';
 import { staffBn } from './staff';
 
 /** Bangla strings. Terms follow docs/glossary.md; to be reviewed by merchants in phase 45. */
@@ -11,6 +13,8 @@ const n2 = (value: string) => asciiToBanglaDigits(value);
 export const bn: Messages = {
     migration: migrationBn,
     staff: staffBn,
+    couriers2: couriers2Bn,
+    returns: returnsBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',
@@ -139,6 +143,9 @@ export const bn: Messages = {
         search: 'সার্চ',
         myTasks: 'আমার কাজ',
         staffReport: 'স্টাফ রিপোর্ট',
+        returnedParcels: 'ফেরত আসা পার্সেল',
+        reconciliation: 'COD রিকনসিলিয়েশন',
+        reconciliationSettings: 'রিকনসিলিয়েশন',
         activityLog: 'কার্যক্রমের লগ',
     },
     attention: {
@@ -567,8 +574,7 @@ export const bn: Messages = {
         paid: 'পরিশোধিত',
         codDue: 'ডেলিভারিতে নিতে হবে',
         returnDialogTitle: 'পার্সেল ফেরত এসেছে হিসেবে রাখবেন?',
-        returnStatusOnly:
-            'এতে শুধু ডেলিভারির অবস্থা বদলাবে। ফেরত পণ্যের পরিমাণ, স্টক ও পেমেন্টের হিসাব বদলাবে না। পণ্য যাচাই করুন এবং প্রয়োজনীয় রিফান্ড আলাদাভাবে করুন; আংশিক ডেলিভারি মানেই পুরো টাকা ফেরত নয়।',
+        returnStatusOnly: returnsBn.order.confirmReturn,
         customer: 'কাস্টমার',
         address: 'ডেলিভারির ঠিকানা',
         note: 'কাস্টমারের নোট',
@@ -915,7 +921,13 @@ export const bn: Messages = {
         },
     },
     couriers: {
-        names: { steadfast: 'স্টেডফাস্ট', pathao: 'পাঠাও' } as Record<string, string>,
+        names: {
+            steadfast: 'স্টেডফাস্ট',
+            pathao: 'পাঠাও',
+            redx: 'রেডএক্স',
+            own: 'নিজের কুরিয়ার',
+            forces: 'ফোর্সেস কুরিয়ার',
+        } as Record<string, string>,
         settings: {
             title: 'কুরিয়ার',
             description:
@@ -946,6 +958,7 @@ export const bn: Messages = {
                 clientSecret: 'ক্লায়েন্ট সিক্রেট',
                 username: 'মার্চেন্ট ইমেইল',
                 password: 'মার্চেন্ট পাসওয়ার্ড',
+                accessToken: 'অ্যাক্সেস টোকেন',
             } as Record<string, string>,
             saved: 'সেভ করা আছে',
             notSaved: 'সেভ করা নেই',
@@ -1075,7 +1088,7 @@ export const bn: Messages = {
             NOT_READY: 'শুধু কনফার্মড বা প্যাকড অর্ডার বুক করা যায়।',
             NO_COURIER: 'কুরিয়ার বেছে নিন।',
             COURIER_OFF: 'এই কুরিয়ার বন্ধ, অথবা এর তথ্য সেভ করা নেই।',
-            UNMAPPED_ADDRESS: 'পাঠাও এই থানা এখনো চেনে না।',
+            UNMAPPED_ADDRESS: 'কুরিয়ার এই থানা এখনো চেনে না।',
             NO_PHONE: 'অর্ডারে ফোন নম্বর নেই।',
             NO_PATHAO_STORE: 'সেটিংস → কুরিয়ার থেকে আপনার পাঠাও স্টোর বেছে নিন।',
             COURIER_REFUSED: 'কুরিয়ার পার্সেলটি নেয়নি।',
@@ -1085,6 +1098,7 @@ export const bn: Messages = {
             ALREADY_BOOKED: 'এই অর্ডার আগেই বুক করা হয়েছে।',
             NOT_BOOKED: 'এই অর্ডারের কোনো কুরিয়ার বুকিং নেই।',
             ALREADY_PICKED_UP: 'কুরিয়ার আগেই তুলে নিয়েছে: এখন শুধু ফেরত আসতে পারে।',
+            BOOKED_BY_HAND: 'এই কুরিয়ারে হাতে বুক করতে হয়: অর্ডারে এর রেফারেন্স নম্বর লিখুন।',
             INVALID_INPUT: 'যা লিখেছেন তা দেখে নিন।',
         } as Record<string, string>,
     },
@@ -1842,6 +1856,7 @@ export const bn: Messages = {
             unlistedThana: () => 'থানা তালিকায় নেই',
             oddName: () => 'নামটি বানানো মনে হচ্ছে',
             deliveredBefore: (count: number) => `আগে ${n(count)}টি ডেলিভারি হয়েছে`,
+            ...couriers2Bn.reasons,
         },
         unverified: 'COD কোড যাচাই হয়নি',
         verified: 'COD কোড যাচাই হয়েছে',
@@ -2712,7 +2727,7 @@ export const bn: Messages = {
             noGateway: 'পেমেন্ট গেটওয়ে নেই',
             notCollected: 'আদায় করার কিছু নেই',
         },
-        couriers: { steadfast: 'Steadfast', pathao: 'Pathao' },
+        couriers: { steadfast: 'স্টেডফাস্ট', pathao: 'পাঠাও', redx: 'রেডএক্স' } as Record<string, string>,
         parts: {
             sellingPrice: 'বিক্রয়মূল্য',
             discount: 'ছাড়',
@@ -2900,6 +2915,7 @@ export const bn: Messages = {
             expense: 'খরচ',
             transfer: 'স্থানান্তর',
             manual: 'হাতে লেখা',
+            courier: 'কুরিয়ার পেআউট',
         },
         fromDate: 'থেকে',
         toDate: 'পর্যন্ত',

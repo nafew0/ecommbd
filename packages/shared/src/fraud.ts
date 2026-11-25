@@ -81,8 +81,7 @@ export function defaultFraudSettings(): FraudSettings {
 }
 
 export type ParseFraudSettingsResult =
-    | { ok: true; settings: FraudSettings }
-    | { ok: false; errors: SettingsFieldError[] };
+    { ok: true; settings: FraudSettings } | { ok: false; errors: SettingsFieldError[] };
 
 export function parseFraudSettings(input: unknown): ParseFraudSettingsResult {
     const result = fraudSettingsSchema.safeParse(input);
@@ -117,12 +116,14 @@ export const RISK_REASONS = [
     'unlistedThana',
     'oddName',
     'deliveredBefore',
+    'courierReturns',
+    'courierDelivered',
 ] as const;
 export type RiskReasonCode = (typeof RISK_REASONS)[number];
 
 export interface RiskReason {
     code: RiskReasonCode;
-    /** How many (returns, orders…), when it matters. */
+    /** How many (returns, orders…), when it matters. For the courier reasons: the delivery rate in percent. */
     count?: number;
 }
 
@@ -180,7 +181,61 @@ export function assessRisk(inputs: RiskInputs): RiskAssessment {
         reasons.push({ code: 'deliveredBefore', count: inputs.delivered });
     }
     score = Math.max(0, Math.min(100, score));
-    return { score, level: score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low', reasons };
+    return { score, level: riskLevel(score), reasons };
+}
+
+export function riskLevel(score: number): RiskLevel {
+    return score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low';
+}
+
+/** Parcels a phone had with couriers (or in one store): how many, and how many were delivered. */
+export interface DeliveryHistory {
+    total: number;
+    delivered: number;
+}
+
+/** Delivered parcels out of all, in whole percent; null when there are none. */
+export function successRate(history: DeliveryHistory): number | null {
+    return history.total > 0 ? Math.round((history.delivered / history.total) * 100) : null;
+}
+
+/** Several histories (each courier's, the store's own) as one. */
+export function sumHistories(histories: readonly DeliveryHistory[]): DeliveryHistory {
+    return histories.reduce<DeliveryHistory>(
+        (sum, item) => ({ total: sum.total + item.total, delivered: sum.delivered + item.delivered }),
+        { total: 0, delivered: 0 },
+    );
+}
+
+/** Courier history counts from this many parcels: one or two say little. */
+export const COURIER_HISTORY_MIN_PARCELS = 3;
+
+/**
+ * The one risk score staff see (phase 25): the own-store score (`assessRisk`, kept on the order)
+ * with what couriers know about the phone on top. With at least 3 courier parcels: a delivery rate
+ * under 50% adds 30 points, under 70% adds 15, and 90% or more over at least 5 parcels takes 15 off.
+ * Without courier data (none asked, not found, an error) the own-store score stands as it is.
+ *
+ * `network` is the place for phase 46's cross-store score; nothing reads it yet.
+ */
+export function combineRisk(
+    own: RiskAssessment,
+    courier: DeliveryHistory | null,
+    _network: null = null,
+): RiskAssessment {
+    const rate = courier ? successRate(courier) : null;
+    if (!courier || rate === null || courier.total < COURIER_HISTORY_MIN_PARCELS) return own;
+    let score = own.score;
+    const reasons = [...own.reasons];
+    if (rate < 70) {
+        score += rate < 50 ? 30 : 15;
+        reasons.push({ code: 'courierReturns', count: rate });
+    } else if (rate >= 90 && courier.total >= 5) {
+        score -= 15;
+        reasons.push({ code: 'courierDelivered', count: rate });
+    }
+    score = Math.max(0, Math.min(100, score));
+    return { score, level: riskLevel(score), reasons };
 }
 
 const KEYBOARD_RUNS = ['qwer', 'asdf', 'zxcv', 'hjkl', 'sdfg', 'dfgh', 'fghj', 'xcvb', 'wert', 'erty'];

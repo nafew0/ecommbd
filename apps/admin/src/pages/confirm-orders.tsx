@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { PlaceName } from '../components/address/place-name';
 import { CallLaterDialog, CancelDialog, StockDialog } from '../components/orders/order-dialogs';
+import { CourierScorePanel } from '../components/couriers/courier-score';
 import { RiskBadge } from '../components/orders/risk-badge';
 import { PaymentBadge } from '../components/orders/status';
 import { Button } from '../components/ui/button';
@@ -432,6 +433,7 @@ function QueueCard(props: {
                     )}
                 </div>
             </div>
+            <CourierScorePanel orderId={order.id} />
             {can('ConfirmOrder') && (
                 <div className="mt-3 flex flex-wrap gap-2">
                     <Button onClick={props.onConfirm}>{m.orders.actions.confirm}</Button>

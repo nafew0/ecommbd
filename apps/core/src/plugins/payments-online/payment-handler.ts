@@ -8,7 +8,7 @@ import {
     type RequestContext,
 } from '@vendure/core';
 import { lockAndCheckStock } from '../bd-catalog';
-import { EDIT_REFUND_REASON, PaymentRulesService } from '../payments-bd';
+import { isRefundDueReason, PaymentRulesService } from '../payments-bd';
 import { ONLINE_CHECKER_CODE, ONLINE_HANDLER_CODE } from './constants';
 import { GatewayService } from './gateway.service';
 import { newAttemptToken, OnlinePaymentService } from './online-payment.service';
@@ -98,7 +98,7 @@ export const onlinePaymentHandler = new PaymentMethodHandler({
     // Refunds are recorded (staff refunded in the gateway's panel); refunds through the API come in phase 34.
     // A price drop from an order edit on money received stays Pending: a refund due (phase 05).
     createRefund: (_ctx, input) =>
-        input.reason === EDIT_REFUND_REASON
+        isRefundDueReason(input.reason)
             ? (undefined as never)
             : { state: 'Settled' as const, metadata: { reason: input.reason } },
 });

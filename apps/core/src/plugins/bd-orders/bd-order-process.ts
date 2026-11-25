@@ -89,6 +89,8 @@ export function createBdOrderProcess(): OrderProcess<'Confirmed' | 'Packed' | 'R
             Modifying: { to: ['Confirmed', 'Packed'] },
             Shipped: { to: ['Returned'] },
             PartiallyDelivered: { to: ['Returned'] },
+            // A parcel that came back after delivery (phase 25).
+            Delivered: { to: ['Returned'] },
             Returned: { to: [] },
         },
 
@@ -123,8 +125,12 @@ export function createBdOrderProcess(): OrderProcess<'Confirmed' | 'Packed' | 'R
         async onTransitionEnd(fromState, toState, { ctx, order }) {
             const fields = order.customFields;
             if (order.orderPlacedAt && !fields.orderNumber) {
-                const { orderNumberPrefix } = await settings.get(ctx);
-                fields.orderNumber = await nextOrderNumber(connection, ctx, orderNumberPrefix);
+                const { orderNumberPrefix, returns } = await settings.get(ctx);
+                // A replacement order (phase 25) carries its own prefix, from the same sequence.
+                const prefix = fields.replacementOfId
+                    ? returns.replacementNumberPrefix || orderNumberPrefix
+                    : orderNumberPrefix;
+                fields.orderNumber = await nextOrderNumber(connection, ctx, prefix);
                 if (!fields.imported) {
                     fields.possibleDuplicateOf = await findDuplicate(ctx, order);
                 }

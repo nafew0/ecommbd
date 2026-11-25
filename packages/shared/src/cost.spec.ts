@@ -321,4 +321,37 @@ describe('orderProfit remaining cases', () => {
         const empty = orderProfit(base({ lines: [{ ...base().lines[0]!, quantity: 0 }] }));
         expect(empty.sellingPrice.amount).toBe(0);
     });
+    it('counts the cost of damaged returns, the return charge and the COD charge from the statement', () => {
+        // The parcel came back and one unit was written off: its cost is a loss, and so is the return charge.
+        const back = orderProfit(
+            base({
+                state: 'returned',
+                lines: [{ ...base().lines[0]!, quantity: 2, returnedQuantity: 2, damagedQuantity: 1 }],
+                courierReturnFee: tk(30),
+            }),
+        );
+        expect(back.productCost).toMatchObject({ known: true, amount: tk(400) });
+        expect(back.courierCharge).toMatchObject({ known: true, amount: tk(110) });
+        expect(back.profit).toMatchObject({ known: true, amount: tk(-510) });
+        // A damaged unit with no cost makes the cost unknown, never zero.
+        const noCost = orderProfit(
+            base({
+                state: 'returned',
+                lines: [{ ...base().lines[0]!, unitCost: null, returnedQuantity: 1, damagedQuantity: 1 }],
+            }),
+        );
+        expect(noCost.productCost.known).toBe(false);
+        // The store's flat courier amount also gets the return charge on top.
+        const flat = orderProfit(
+            base({
+                courierDeliveryFee: null,
+                courierReturnFee: tk(30),
+                settings: { ...base().settings, courierFlat: tk(70) },
+            }),
+        );
+        expect(flat.courierCharge).toMatchObject({ amount: tk(100), source: 'storeSetting' });
+        // What the courier's statement says replaces the store's estimate.
+        const actual = orderProfit(base({ state: 'delivered', actualCodCharge: tk(12) }));
+        expect(actual.codCharge).toMatchObject({ known: true, amount: tk(12), source: 'courier' });
+    });
 });

@@ -73,9 +73,9 @@ export class CourierSettingsService {
         return { value: parsed.settings, errors: [] };
     }
 
-    /** The mode a courier is used in: Pathao's setting; Steadfast is always live. */
+    /** The mode a courier is used in: Pathao's and RedX's setting; Steadfast is always live. */
     async mode(ctx: RequestContext, courier: Courier): Promise<CourierMode> {
-        return courier === 'pathao' ? (await this.get(ctx)).pathao.mode : 'live';
+        return courier === 'steadfast' ? 'live' : (await this.get(ctx))[courier].mode;
     }
 
     private async stored(ctx: RequestContext): Promise<StoredSecrets> {

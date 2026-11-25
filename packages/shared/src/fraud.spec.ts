@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { assessRisk, defaultFraudSettings, looksLikeGibberish, parseFraudSettings, type RiskInputs } from './fraud';
+import {
+    assessRisk,
+    combineRisk,
+    COURIER_HISTORY_MIN_PARCELS,
+    defaultFraudSettings,
+    looksLikeGibberish,
+    parseFraudSettings,
+    riskLevel,
+    type RiskAssessment,
+    type RiskInputs,
+    successRate,
+    sumHistories,
+} from './fraud';
 
 const clean: RiskInputs = {
     delivered: 0,
@@ -27,7 +39,13 @@ describe('assessRisk', () => {
             ],
         });
         expect(
-            assessRisk({ ...clean, ordersLast24h: 2, duplicateCart: true, street: 'Mirpur', otherThana: true }),
+            assessRisk({
+                ...clean,
+                ordersLast24h: 2,
+                duplicateCart: true,
+                street: 'Mirpur',
+                otherThana: true,
+            }),
         ).toEqual({
             score: 55,
             level: 'medium',
@@ -41,7 +59,14 @@ describe('assessRisk', () => {
     });
 
     it('caps each reason and the total at 100', () => {
-        const worst = assessRisk({ ...clean, fake: 5, returned: 9, ordersLast24h: 9, duplicateCart: true, name: 'x' });
+        const worst = assessRisk({
+            ...clean,
+            fake: 5,
+            returned: 9,
+            ordersLast24h: 9,
+            duplicateCart: true,
+            name: 'x',
+        });
         expect(worst.score).toBe(100);
         expect(worst.reasons.map(r => r.code)).toContain('oddName');
     });
@@ -68,11 +93,18 @@ describe('looksLikeGibberish', () => {
 
 describe('fraud settings', () => {
     it('accepts the defaults and refuses bad values with field paths', () => {
-        expect(parseFraudSettings(defaultFraudSettings())).toEqual({ ok: true, settings: defaultFraudSettings() });
+        expect(parseFraudSettings(defaultFraudSettings())).toEqual({
+            ok: true,
+            settings: defaultFraudSettings(),
+        });
         const settings = defaultFraudSettings();
         const result = parseFraudSettings({
             ...settings,
-            velocity: { ...settings.velocity, duplicateOrderMinutes: 5000, duplicateOrderMessage: { bn: ' ', en: 'x' } },
+            velocity: {
+                ...settings.velocity,
+                duplicateOrderMinutes: 5000,
+                duplicateOrderMessage: { bn: ' ', en: 'x' },
+            },
         });
         expect(result).toEqual({
             ok: false,
@@ -81,5 +113,66 @@ describe('fraud settings', () => {
                 { path: 'velocity.duplicateOrderMessage.bn', code: 'required' },
             ],
         });
+    });
+});
+
+describe('courier history in the risk score (phase 25)', () => {
+    const own = (score: number): RiskAssessment => ({
+        score,
+        level: riskLevel(score),
+        reasons: [{ code: 'shortAddress' }],
+    });
+
+    it('works out a delivery rate and adds histories up', () => {
+        expect(successRate({ total: 0, delivered: 0 })).toBeNull();
+        expect(successRate({ total: 3, delivered: 2 })).toBe(67);
+        expect(sumHistories([])).toEqual({ total: 0, delivered: 0 });
+        expect(
+            sumHistories([
+                { total: 10, delivered: 4 },
+                { total: 5, delivered: 5 },
+            ]),
+        ).toEqual({ total: 15, delivered: 9 });
+    });
+
+    it('names the level of a score', () => {
+        expect([0, 29, 30, 59, 60, 100].map(riskLevel)).toEqual([
+            'low',
+            'low',
+            'medium',
+            'medium',
+            'high',
+            'high',
+        ]);
+    });
+
+    it('leaves the own-store score alone without enough courier parcels', () => {
+        expect(combineRisk(own(40), null)).toEqual(own(40));
+        expect(combineRisk(own(40), { total: 0, delivered: 0 })).toEqual(own(40));
+        expect(combineRisk(own(40), { total: COURIER_HISTORY_MIN_PARCELS - 1, delivered: 0 })).toEqual(
+            own(40),
+        );
+    });
+
+    it('adds points for a poor courier record', () => {
+        expect(combineRisk(own(40), { total: 10, delivered: 4 })).toEqual({
+            score: 70,
+            level: 'high',
+            reasons: [{ code: 'shortAddress' }, { code: 'courierReturns', count: 40 }],
+        });
+        expect(combineRisk(own(10), { total: 10, delivered: 6 })).toMatchObject({ score: 25, level: 'low' });
+        expect(combineRisk(own(90), { total: 3, delivered: 0 }).score).toBe(100);
+    });
+
+    it('takes points off for a good one over at least 5 parcels, and says nothing in between', () => {
+        expect(combineRisk(own(40), { total: 10, delivered: 9 })).toEqual({
+            score: 25,
+            level: 'low',
+            reasons: [{ code: 'shortAddress' }, { code: 'courierDelivered', count: 90 }],
+        });
+        expect(combineRisk(own(5), { total: 20, delivered: 20 }).score).toBe(0);
+        // Four perfect parcels are too few to earn trust; 80% is neither good nor bad.
+        expect(combineRisk(own(40), { total: 4, delivered: 4 })).toEqual(own(40));
+        expect(combineRisk(own(40), { total: 10, delivered: 8 })).toEqual(own(40));
     });
 });

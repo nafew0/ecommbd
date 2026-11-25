@@ -6,7 +6,7 @@ const errorsEn: Record<CourierErrorCode, string> = {
     NOT_READY: 'Only confirmed or packed orders can be booked.',
     NO_COURIER: 'Choose a courier (or set a default courier for this delivery zone).',
     COURIER_OFF: 'This courier is off, or its credentials aren’t saved.',
-    UNMAPPED_ADDRESS: 'Pathao doesn’t know this thana yet. Match it in Orders → Unmapped addresses.',
+    UNMAPPED_ADDRESS: 'The courier doesn’t know this thana yet. Match it in Orders → Unmapped addresses.',
     NO_PHONE: 'The order has no phone number.',
     NO_PATHAO_STORE: 'Choose your Pathao store in Settings → Couriers.',
     COURIER_REFUSED: 'The courier refused the parcel. Fix the order and try again.',
@@ -18,6 +18,7 @@ const errorsEn: Record<CourierErrorCode, string> = {
     ALREADY_BOOKED: 'This order is already booked.',
     NOT_BOOKED: 'This order has no courier booking.',
     ALREADY_PICKED_UP: 'The courier has picked it up: it can’t be cancelled now, only returned.',
+    BOOKED_BY_HAND: 'This courier is booked by hand: open the order and type its reference number.',
     INVALID_INPUT: 'Check what you entered.',
 };
 
@@ -26,7 +27,7 @@ const errorsBn: Record<CourierErrorCode, string> = {
     NOT_READY: 'শুধু কনফার্মড বা প্যাকড অর্ডার বুক করা যায়।',
     NO_COURIER: 'কুরিয়ার বেছে নিন (বা এই ডেলিভারি এলাকার জন্য একটি কুরিয়ার ঠিক করে রাখুন)।',
     COURIER_OFF: 'এই কুরিয়ার বন্ধ, অথবা এর তথ্য সেভ করা নেই।',
-    UNMAPPED_ADDRESS: 'পাঠাও এই থানা এখনো চেনে না। অর্ডার → না-মেলা ঠিকানা থেকে মিলিয়ে দিন।',
+    UNMAPPED_ADDRESS: 'কুরিয়ার এই থানা এখনো চেনে না। অর্ডার → না-মেলা ঠিকানা থেকে মিলিয়ে দিন।',
     NO_PHONE: 'অর্ডারে ফোন নম্বর নেই।',
     NO_PATHAO_STORE: 'সেটিংস → কুরিয়ার থেকে আপনার পাঠাও স্টোর বেছে নিন।',
     COURIER_REFUSED: 'কুরিয়ার পার্সেলটি নেয়নি। অর্ডার ঠিক করে আবার চেষ্টা করুন।',
@@ -38,6 +39,7 @@ const errorsBn: Record<CourierErrorCode, string> = {
     ALREADY_BOOKED: 'এই অর্ডার আগেই বুক করা হয়েছে।',
     NOT_BOOKED: 'এই অর্ডারের কোনো কুরিয়ার বুকিং নেই।',
     ALREADY_PICKED_UP: 'কুরিয়ার পার্সেল তুলে নিয়েছে: এখন বাতিল করা যাবে না, শুধু ফেরত আসবে।',
+    BOOKED_BY_HAND: 'এই কুরিয়ারে হাতে বুক করতে হয়: অর্ডারটি খুলে এর রেফারেন্স নম্বর লিখুন।',
     INVALID_INPUT: 'যা লিখেছেন তা দেখে নিন।',
 };
 

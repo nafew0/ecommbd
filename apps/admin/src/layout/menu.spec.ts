@@ -26,6 +26,7 @@ describe('menu', () => {
             '/orders/payment-reviews',
             '/orders/campaigns',
             '/orders/unmapped-addresses',
+            '/orders/returns',
             '/orders/woocommerce',
             '/orders/staff-report',
         ]);
@@ -39,6 +40,8 @@ describe('menu', () => {
             true,
             true,
             true,
+            // Returned parcels: daily work for a COD shop.
+            false,
             true,
             true,
         ]);
@@ -62,8 +65,15 @@ describe('menu', () => {
             '/accounts/profit',
             '/accounts/expenses',
             '/accounts/transactions',
+            '/accounts/reconciliation',
         ]);
-        expect(menu[4]!.children!.map(child => Boolean(child.more))).toEqual([false, false, true, true]);
+        expect(menu[4]!.children!.map(child => Boolean(child.more))).toEqual([
+            false,
+            false,
+            true,
+            true,
+            false,
+        ]);
         expect(menu[5]!.children!.map(child => child.to)).toEqual(['/marketing/tracking']);
         // Online store lands on its overview (the editors are full screen, with no menu), and
         // holds the sales pages.
@@ -101,6 +111,7 @@ describe('menu', () => {
             '/settings/payments',
             '/settings/online-payments',
             '/settings/accounts',
+            '/settings/reconciliation',
             '/settings/sms',
             '/settings/woocommerce',
         ]);
@@ -132,6 +143,8 @@ describe('menu', () => {
                     'ManageStaff',
                     'ReadActivityLog',
                     'ReadStaffReport',
+                    'UpdateOrder',
+                    'ReadFinance',
                 ].includes(permission),
         );
         expect(menu.map(group => group.label)).toEqual(['home']);

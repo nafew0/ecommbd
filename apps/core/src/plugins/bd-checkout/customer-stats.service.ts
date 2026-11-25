@@ -28,7 +28,8 @@ interface StatsRow {
  * Keeps each customer's order stats current (roadmap phase 03). They're recomputed from the orders
  * table whenever a placed order changes state, rather than incremented, so they stay correct after
  * retried or out-of-order events, and they include orders imported from WooCommerce. Total spent counts delivered orders: for
- * cash on delivery that's when the money is received.
+ * cash on delivery that's when the money is received. A partly delivered order (phase 25) counts as
+ * delivered, for what the customer kept (`keptTotal`).
  */
 @Injectable()
 export class CustomerStatsService implements OnApplicationBootstrap {
@@ -55,7 +56,9 @@ export class CustomerStatsService implements OnApplicationBootstrap {
         // order already turned into a live one is counted once, as the live order.
         const [row] = (await this.connection.rawConnection.query(
             `WITH orders AS (
-                SELECT "state", ("subTotalWithTax" + "shippingWithTax")::bigint AS "spent", "orderPlacedAt" AS "placedAt"
+                SELECT CASE WHEN "state" = 'PartiallyDelivered' THEN 'Delivered' ELSE "state" END,
+                       COALESCE("customFieldsKepttotal", "subTotalWithTax" + "shippingWithTax")::bigint AS "spent",
+                       "orderPlacedAt" AS "placedAt"
                 FROM "order"
                 WHERE "customerId" = $1 AND "orderPlacedAt" IS NOT NULL
                 UNION ALL

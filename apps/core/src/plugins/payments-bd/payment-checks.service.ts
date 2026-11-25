@@ -9,6 +9,7 @@ import {
     textLength,
 } from '@ecommbd/shared';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
     ErrorResult,
     EventBus,
@@ -26,7 +27,7 @@ import {
     VendureEvent,
 } from '@vendure/core';
 import { In } from 'typeorm';
-import { settledAmount } from '../bd-orders';
+import { OrderSettingsService, settledAmount } from '../bd-orders';
 import { COD_METHOD_CODE, loggerCtx, MFS_METHOD_CODES, PAYMENT_CHECK_HISTORY_TYPE } from './constants';
 import { PaymentSettingsService } from './payment-settings.service';
 import type { MfsPaymentMetadata } from './types';
@@ -88,6 +89,7 @@ export class PaymentChecksService implements OnApplicationBootstrap {
         private historyService: HistoryService,
         private settings: PaymentSettingsService,
         private eventBus: EventBus,
+        private moduleRef: ModuleRef,
     ) {}
 
     onApplicationBootstrap() {
@@ -311,6 +313,18 @@ export class PaymentChecksService implements OnApplicationBootstrap {
      * total minus money already received.
      */
     async settleCodOnDelivery(ctx: RequestContext, orderId: Order['id']) {
+        // Phase 25's store setting: the money counts as received when the courier's payout is
+        // matched, not at the door. Reconciliation settles it then (`settleCod`).
+        const orderSettings = this.moduleRef.get(OrderSettingsService, { strict: false });
+        if ((await orderSettings.get(ctx)).returns.codSettle === 'payout') return;
+        await this.settleCod(ctx, orderId);
+    }
+
+    /**
+     * Settles the order's COD payment for `amount` (a partial delivery: what the customer paid for
+     * what they kept), or for the total minus money already received.
+     */
+    async settleCod(ctx: RequestContext, orderId: Order['id'], amount?: number) {
         await this.connection.withTransaction(ctx, async txCtx => {
             const order = await this.orderService.findOne(txCtx, orderId, ['payments', 'payments.refunds']);
             if (!order) return;
@@ -318,7 +332,7 @@ export class PaymentChecksService implements OnApplicationBootstrap {
             for (const payment of order.payments.filter(
                 p => p.method === COD_METHOD_CODE && p.state === 'Authorized',
             )) {
-                const due = Math.max(0, order.totalWithTax - received);
+                const due = amount ?? Math.max(0, order.totalWithTax - received);
                 if (due === 0) {
                     await this.orderService.cancelPayment(txCtx, payment.id);
                     continue;

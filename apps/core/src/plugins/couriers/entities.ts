@@ -1,4 +1,4 @@
-import type { BookingStatus, Courier, CourierMode, CourierOutcome } from '@ecommbd/shared';
+import type { AnyCourier, BookingStatus, Courier, CourierMode, CourierOutcome } from '@ecommbd/shared';
 import { type DeepPartial, type ID, VendureEntity } from '@vendure/core';
 import { Column, Entity, Index, Unique } from 'typeorm';
 
@@ -31,11 +31,12 @@ export class BdCourierBooking extends VendureEntity {
     activeKey: string | null;
 
     /**
-     * steadfast or pathao; `manual` for a parcel booked by hand with another courier (its name is in
-     * `courierName`); empty when bulk booking found no courier for the order.
+     * steadfast, pathao or redx; `own` or `forces` for the store's own courier and Forces Courier, and
+     * `manual` for any other courier, all booked by hand (the name is in `courierName`); empty when
+     * bulk booking found no courier for the order.
      */
     @Column({ type: 'varchar', length: 16 })
-    courier: Courier | 'manual' | '';
+    courier: AnyCourier | 'manual' | '';
 
     /** The courier's name as staff typed it, for a booking made by hand (any script, e.g. Bangla). */
     @Column({ type: 'varchar', length: 60, nullable: true })
@@ -130,7 +131,7 @@ export class BdCourierBooking extends VendureEntity {
     pickupBranchId: ID | null;
 }
 
-/** Pathao's cities and zones, fetched from Pathao and refreshed weekly. */
+/** Pathao's cities and zones and RedX's areas (under our districts as its "cities"), fetched from the courier and refreshed weekly. */
 @Entity('bd_courier_location')
 @Unique(['courier', 'kind', 'externalId'])
 export class BdCourierLocation extends VendureEntity {

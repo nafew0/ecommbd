@@ -1,0 +1,4 @@
+Tracking ID,Invoice Number,Customer Name,Cash Collection,Delivery Charge,COD Charge,Return Charge,Payable Amount,Payment Date,Payment ID
+24A311TU4BBB1,3001,Customer G,2000,80,20,0,1900,2026-11-04,RX-PAY-88
+24A311TU4BBB2,3002,Customer H,450,80,4.50,0,365.50,2026-11-04,RX-PAY-88
+24A311TU4BBB9,,Customer I,700,80,7,0,613,2026-11-04,RX-PAY-88

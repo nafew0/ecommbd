@@ -21,6 +21,8 @@ import { CouriersPlugin } from './couriers';
 import { BdCostPlugin } from './bd-cost';
 import { BdPurchasesPlugin } from './bd-purchases';
 import { BdAccountsPlugin } from './bd-accounts';
+import { BdReturnsPlugin } from './bd-returns';
+import { BdReconciliationPlugin } from './bd-reconciliation';
 import { MetaCapiPlugin } from './meta-capi';
 import { ShippingBdPlugin } from './shipping-bd';
 import { WooImportPlugin } from './woo-import';
@@ -82,8 +84,11 @@ export interface CustomPluginOptions {
     secretsKeyring?: string;
     /** Tests only: payment gateways at a mock server. */
     gatewayBaseUrls?: Partial<Record<'sslcommerz' | 'bkash', string>>;
-    /** Tests only: couriers at a mock server. */
-    courierBaseUrls?: Partial<Record<'steadfast' | 'pathao', string>>;
+    /** Tests only (`COURIER_*_BASE_URL`): couriers at a mock server. */
+    courierBaseUrls?: Partial<Record<'steadfast' | 'pathao' | 'redx', string>>;
+    /** Tests only: how long a courier score lookup may take, and how long the order page waits for it. */
+    courierScoreTimeoutMs?: number;
+    courierScoreWaitMs?: number;
     /** Tests only: Meta's Graph API at a mock server. */
     metaGraphUrl?: string;
     /** Rate limits for search (tests set high ones). */
@@ -161,10 +166,15 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             publicUrl: options.storefrontUrl,
             keyring: options.secretsKeyring,
             baseUrls: options.courierBaseUrls,
+            scoreTimeoutMs: options.courierScoreTimeoutMs,
+            scoreWaitMs: options.courierScoreWaitMs,
         }),
         BdCostPlugin,
         BdPurchasesPlugin,
         BdAccountsPlugin,
+        // After orders, couriers, cost and accounts: they use all four.
+        BdReturnsPlugin,
+        BdReconciliationPlugin,
         MetaCapiPlugin.init({
             publicUrl: options.storefrontUrl,
             keyring: options.secretsKeyring,

@@ -185,6 +185,23 @@ Single sign-on (not planned); our own staff's support access (50).
 
 **Goal.** Cover the third major courier, catch fake orders with courier history, handle returns properly, and show merchants whether couriers paid them everything they collected.
 
+**Built 2026-11-25 (status: Review).**
+
+*Built, part A:* the courier score card on the order page and in the confirmation queue (own-store history plus courier lookups, cached 24 hours per phone, `ReadRisk` only, one combined risk score); RedX (credentials, areas with the mapping queue, booking, bulk, polling and webhook, cancel); fraud-check lookups for Steadfast, Pathao and RedX, off by default; "your own courier" and Forces Courier booked by hand with charges per zone and a pickup branch; a default courier per zone or district (fixed, cheapest, best delivery rate); mock couriers runnable by env settings.
+
+*Built, part B:* **Returned parcels** (scan or type a consignment ID, order number or return number; per item restocked at the branch it left or a chosen one, or damaged; reason; the courier's return charge; receiving twice changes nothing); **partial deliveries** (what was kept and the amount collected; status, COD payment, customer stats, profit and branch stock agree); **returns after delivery** (all items: the order becomes Returned by the new `Delivered → Returned` transition; some items: it keeps its status; a pending refund is recorded; the return window warns); **exchanges** (a linked replacement order with the delivery rule: free, usual or fixed); return and replacement **number prefixes**; **COD reconciliation** (CSV statements for Steadfast, Pathao, RedX and a generic layout, strict checks, matching by consignment ID, per-order expected, collected, charges, paid out and net revenue, the discrepancies queue with dispute, resolve, write off and dismiss, posting to phase 53's ledger, "settle COD when the payout is received"); **lost-parcel claims**; the permissions `ReadFinance` and `ManageReconciliation`. See [decisions.md](../decisions.md) (phase 25) and the Bangla help drafts `docs/help/bn/returns.md` and `reconciliation.md`.
+
+*Not built or not verified:*
+
+- The RedX contract and all three fraud-check lookups are built on assumed, unpublished API shapes against a mock, and wait for credentials and each courier's written permission. RedX's webhook is checked by a secret in its address only.
+- The network score (phase 46) and smart assignment (phase 64). The queue asks for one score per card (not batched).
+- **Payout statements by API:** none is built; no courier's payout API is documented well enough. The CSV column titles per courier are assumed and editable; the sample files are made up. Real statements from a merchant's panel are needed, so "a month of payouts reconciles automatically" is proven only against made-up files.
+- A settled refund is not written to the ledger (phase 53 posts payments only): after paying a customer back, staff record the money going out by hand.
+- An unknown statement line can't be attached to an order later; it can only be dismissed. A statement can't be un-posted.
+- Partial delivery for an order sent in more than one parcel (our admin never makes one) is refused.
+- The return window is a staff warning only; phase 27 shows it to shoppers. No SMS is sent for a return or an exchange.
+- An exchange does not record the goods coming back by itself: staff use "Return items" on the original order.
+
 ### Decide at start
 
 - Which couriers offer a "customer success rate" (fraud check) API today, and its terms of use.

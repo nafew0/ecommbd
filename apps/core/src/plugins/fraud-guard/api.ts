@@ -115,7 +115,7 @@ export const fraudAdminApiExtensions = gql`
     }
 
     type BdRiskReason {
-        "fakeBefore, returnsBefore, manyOrders, duplicateCart, shortAddress, unlistedThana, oddName or deliveredBefore"
+        "fakeBefore, returnsBefore, manyOrders, duplicateCart, shortAddress, unlistedThana, oddName, deliveredBefore; with courier history (bdCourierScore): courierReturns or courierDelivered, whose count is the delivery rate in percent"
         code: String!
         count: Int
     }

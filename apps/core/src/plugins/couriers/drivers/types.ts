@@ -29,6 +29,15 @@ export interface ParcelInput {
         deliveryType: number;
         itemType: number;
     };
+    /** RedX only. */
+    redx?: {
+        areaId: number;
+        areaName: string;
+        /** Empty: RedX uses the account's default pickup store. */
+        pickupStoreId: string;
+        /** The goods' value in whole taka (RedX's `value`, for its liability). */
+        value: number;
+    };
 }
 
 export interface ParcelBooked {
@@ -78,8 +87,27 @@ export interface CourierDriver {
      * the courier's API can't look a parcel up by our invoice (Pathao): staff check its panel instead.
      */
     findParcel?(call: CourierCall, invoice: string): Promise<CourierStatus | null>;
+    /**
+     * Cancels a parcel at the courier before pickup. Missing when the courier's API has no cancel
+     * (Steadfast, Pathao): staff cancel in the courier's panel first. Throws when the courier says no.
+     */
+    cancelParcel?(call: CourierCall, consignmentId: string): Promise<void>;
     readWebhook(body: unknown): WebhookReading;
 }
+
+/**
+ * What a courier knows about a phone (the courier score card, phase 25):
+ * - ok: the parcels it carried for this phone, and how many were delivered or came back
+ * - notFound: the courier has never carried a parcel for it
+ * - rateLimited: asked too often (429): tried again later
+ * - error: anything else (a refusal, a 5xx, a timeout, an answer we can't read)
+ */
+export type CustomerHistory =
+    | { status: 'ok'; total: number; delivered: number; cancelled: number }
+    | { status: 'notFound' | 'rateLimited' | 'error' };
+
+/** Asks a courier about a phone (`01XXXXXXXXX`). Never throws: a failure is an answer too. */
+export type FraudCheckDriver = (call: CourierCall, phone: string) => Promise<CustomerHistory>;
 
 /**
  * What a failed call tells us about the parcel:

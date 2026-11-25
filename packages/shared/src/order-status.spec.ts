@@ -43,6 +43,8 @@ describe('BD order statuses', () => {
         expect(isBdTransitionAllowed('PaymentAuthorized', 'Packed', rules)).toBe(false);
         expect(isBdTransitionAllowed('Shipped', 'Cancelled', rules)).toBe(false);
         expect(isBdTransitionAllowed('Delivered', 'Cancelled', rules)).toBe(false);
+        // A parcel that came back after delivery (phase 25).
+        expect(isBdTransitionAllowed('Delivered', 'Returned', rules)).toBe(true);
         expect(isBdTransitionAllowed('Confirmed', 'PaymentSettled', rules)).toBe(false);
     });
 

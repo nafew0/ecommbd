@@ -1,9 +1,12 @@
 import type { OrderSettings } from '@ecommbd/shared/order-settings';
+import { COD_SETTLE_RULES, EXCHANGE_DELIVERY_RULES } from '@ecommbd/shared/returns';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Field } from '../components/form/field';
-import { Input } from '../components/ui/input';
+import { TakaInput } from '../components/form/inputs';
+import { MoreFields } from '../components/ui/disclosure';
+import { Input, Select } from '../components/ui/input';
 import { SaveBar } from '../components/ui/save-bar';
 import { CollapsibleCard } from '../components/ui/disclosure';
 import { Page } from '../components/ui/layout';
@@ -63,6 +66,9 @@ export function OrderSettingsPage() {
     const s = m.orderSettings;
     const autoCancel = (patch: Partial<OrderSettings['autoCancel']>) =>
         setDraft({ ...draft, autoCancel: { ...draft.autoCancel, ...patch } });
+    const rt = m.returns.settings;
+    const returns = (patch: Partial<OrderSettings['returns']>) =>
+        setDraft({ ...draft, returns: { ...draft.returns, ...patch } });
     /** Bangla digits are fine; anything else is refused by the server's check. */
     const number = (value: string) => Number(banglaToAsciiDigits(value.trim()) || 0);
     return (
@@ -202,6 +208,139 @@ export function OrderSettingsPage() {
                         }
                     />
                 </CollapsibleCard>
+                <Card>
+                    <CardHeader title={rt.title} />
+                    <CardBody>
+                        <div className="space-y-4">
+                            <Field
+                                label={rt.window}
+                                hint={rt.windowHint}
+                                error={errors['returns.returnWindowDays']}
+                            >
+                                {control => (
+                                    <Input
+                                        {...control}
+                                        inputMode="numeric"
+                                        className="w-28"
+                                        value={String(draft.returns.returnWindowDays)}
+                                        disabled={!canEdit}
+                                        onChange={event =>
+                                            returns({ returnWindowDays: number(event.target.value) })
+                                        }
+                                    />
+                                )}
+                            </Field>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field label={rt.exchangeDelivery}>
+                                    {control => (
+                                        <Select
+                                            {...control}
+                                            value={draft.returns.exchangeDelivery}
+                                            disabled={!canEdit}
+                                            onChange={event =>
+                                                returns({
+                                                    exchangeDelivery: event.target
+                                                        .value as OrderSettings['returns']['exchangeDelivery'],
+                                                })
+                                            }
+                                        >
+                                            {EXCHANGE_DELIVERY_RULES.map(rule => (
+                                                <option key={rule} value={rule}>
+                                                    {rt.exchangeRules[rule]}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    )}
+                                </Field>
+                                {draft.returns.exchangeDelivery === 'fixed' && (
+                                    <Field
+                                        label={rt.exchangeFixed}
+                                        error={errors['returns.exchangeDeliveryFixed']}
+                                    >
+                                        {control => (
+                                            <TakaInput
+                                                {...control}
+                                                value={draft.returns.exchangeDeliveryFixed}
+                                                disabled={!canEdit}
+                                                onChange={value =>
+                                                    returns({ exchangeDeliveryFixed: value ?? 0 })
+                                                }
+                                            />
+                                        )}
+                                    </Field>
+                                )}
+                            </div>
+                            <Field label={rt.codSettle} hint={rt.codSettleHint}>
+                                {control => (
+                                    <Select
+                                        {...control}
+                                        value={draft.returns.codSettle}
+                                        disabled={!canEdit}
+                                        onChange={event =>
+                                            returns({
+                                                codSettle: event.target
+                                                    .value as OrderSettings['returns']['codSettle'],
+                                            })
+                                        }
+                                    >
+                                        {COD_SETTLE_RULES.map(rule => (
+                                            <option key={rule} value={rule}>
+                                                {rt.codSettleRules[rule]}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                )}
+                            </Field>
+                            <MoreFields
+                                forceOpen={
+                                    Boolean(errors['returns.returnNumberPrefix']) ||
+                                    Boolean(errors['returns.replacementNumberPrefix'])
+                                }
+                            >
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Field
+                                        label={rt.returnPrefix}
+                                        hint={rt.returnPrefixHint}
+                                        error={errors['returns.returnNumberPrefix']}
+                                        optional
+                                    >
+                                        {control => (
+                                            <Input
+                                                {...control}
+                                                value={draft.returns.returnNumberPrefix}
+                                                maxLength={6}
+                                                disabled={!canEdit}
+                                                className="w-40 uppercase"
+                                                onChange={event =>
+                                                    returns({ returnNumberPrefix: event.target.value })
+                                                }
+                                            />
+                                        )}
+                                    </Field>
+                                    <Field
+                                        label={rt.replacementPrefix}
+                                        hint={rt.replacementPrefixHint}
+                                        error={errors['returns.replacementNumberPrefix']}
+                                        optional
+                                    >
+                                        {control => (
+                                            <Input
+                                                {...control}
+                                                value={draft.returns.replacementNumberPrefix}
+                                                maxLength={6}
+                                                disabled={!canEdit}
+                                                className="w-40 uppercase"
+                                                onChange={event =>
+                                                    returns({ replacementNumberPrefix: event.target.value })
+                                                }
+                                            />
+                                        )}
+                                    </Field>
+                                </div>
+                            </MoreFields>
+                        </div>
+                    </CardBody>
+                </Card>
                 {canEdit && (
                     <SaveBar
                         dirty={dirty}

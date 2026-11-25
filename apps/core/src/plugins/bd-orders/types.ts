@@ -16,9 +16,15 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
         pickedByUserId?: string | null;
         pickedByName?: string | null;
         pickedAt?: Date | null;
+        replacementOfId?: number | null;
+        replacedById?: number | null;
+        keptTotal?: number | null;
+        courierReturnFee?: number | null;
+        courierCodFee?: number | null;
     }
     interface CustomOrderLineFields {
         returnedQuantity?: number;
+        damagedQuantity?: number;
     }
 }
 

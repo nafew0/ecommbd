@@ -1,4 +1,12 @@
-import { bdPaymentType, bdStatusOf, LIVE_BOOKING_STATUSES, orderProfit, profitCountState, type OrderProfit } from '@ecommbd/shared';
+import {
+    bdPaymentType,
+    bdStatusOf,
+    isManualCourier,
+    LIVE_BOOKING_STATUSES,
+    orderProfit,
+    profitCountState,
+    type OrderProfit,
+} from '@ecommbd/shared';
 import { Injectable } from '@nestjs/common';
 import {
     type ID,
@@ -48,7 +56,8 @@ export class CostService {
     async profit(ctx: RequestContext, orderId: ID): Promise<OrderProfitView> {
         const order = await this.load(ctx, [orderId]);
         const found = order[0];
-        if (!found?.orderPlacedAt) throw new UserInputError('error.entity-not-found', { entityName: 'Order' });
+        if (!found?.orderPlacedAt)
+            throw new UserInputError('error.entity-not-found', { entityName: 'Order' });
         return this.one(ctx, found);
     }
 
@@ -57,11 +66,16 @@ export class CostService {
      * profit and loss report uses this instead of the live number. `partial` keeps the delivered
      * split; `delivered` counts the whole order.
      */
-    async recognized(ctx: RequestContext, orderId: ID, mode: 'delivered' | 'partial'): Promise<OrderProfitView> {
+    async recognized(
+        ctx: RequestContext,
+        orderId: ID,
+        mode: 'delivered' | 'partial',
+    ): Promise<OrderProfitView> {
         const order = await this.load(ctx, [orderId]);
         const found = order[0];
-        if (!found?.orderPlacedAt) throw new UserInputError('error.entity-not-found', { entityName: 'Order' });
-        return this.one(ctx, found, mode);
+        if (!found?.orderPlacedAt)
+            throw new UserInputError('error.entity-not-found', { entityName: 'Order' });
+        return this.one(ctx, found, mode, true);
     }
 
     async profits(ctx: RequestContext, orderIds: ID[]): Promise<OrderProfitView[]> {
@@ -69,7 +83,9 @@ export class CostService {
             throw new UserInputError('error.bd-cost.too-many', { max: String(PROFIT_BATCH) });
         }
         const orders = await this.load(ctx, orderIds);
-        const views = await Promise.all(orders.filter(order => order.orderPlacedAt).map(order => this.one(ctx, order)));
+        const views = await Promise.all(
+            orders.filter(order => order.orderPlacedAt).map(order => this.one(ctx, order)),
+        );
         const byId = new Map(views.map(view => [String(view.orderId), view]));
         return orderIds.map(id => byId.get(String(id))).filter((view): view is OrderProfitView => !!view);
     }
@@ -93,7 +109,7 @@ export class CostService {
             const done = await Promise.all(
                 chunk.map(item => {
                     const order = byId.get(String(item.orderId));
-                    return order?.orderPlacedAt ? this.one(ctx, order, item.mode ?? undefined) : null;
+                    return order?.orderPlacedAt ? this.one(ctx, order, item.mode ?? undefined, true) : null;
                 }),
             );
             for (const view of done) if (view) views.set(String(view.orderId), view);
@@ -117,6 +133,11 @@ export class CostService {
         ctx: RequestContext,
         order: Order,
         mode?: 'delivered' | 'partial',
+        /**
+         * For the profit and loss report: damaged returns are left out here, because the report
+         * adds their cost on the day the parcel was received (from the return record).
+         */
+        forReport = false,
     ): Promise<OrderProfitView> {
         const settings = await this.settings.get(ctx);
         const payments = order.payments ?? [];
@@ -135,7 +156,11 @@ export class CostService {
             }, 0);
         const booking = await this.booking(ctx, order.id);
         const state =
-            mode === 'delivered' ? 'delivered' : mode === 'partial' ? 'partiallyDelivered' : profitCountState(bdStatusOf(order.state));
+            mode === 'delivered'
+                ? 'delivered'
+                : mode === 'partial'
+                  ? 'partiallyDelivered'
+                  : profitCountState(bdStatusOf(order.state));
         const delivered = state === 'partiallyDelivered' ? await this.deliveredByLine(ctx, order) : null;
         const paymentType =
             pendingOnline > 0 && codDue === 0 ? 'prepaid' : bdPaymentType(order.totalWithTax, paid);
@@ -143,7 +168,8 @@ export class CostService {
             state,
             lines: order.lines.map(line => ({
                 quantity: line.quantity,
-                returnedQuantity: mode === 'delivered' ? 0 : this.keptBack(line, state, delivered),
+                returnedQuantity: mode === 'delivered' ? 0 : this.keptBack(line, state, delivered, forReport),
+                damagedQuantity: forReport ? 0 : (line.customFields.damagedQuantity ?? 0),
                 linePriceWithTax: line.linePriceWithTax,
                 proratedLinePriceWithTax: line.proratedLinePriceWithTax,
                 unitCost: line.customFields.unitCost ?? null,
@@ -153,6 +179,8 @@ export class CostService {
                 .filter(surcharge => surcharge.sku === COD_FEE_SKU)
                 .reduce((sum, surcharge) => sum + surcharge.priceWithTax, 0),
             courierDeliveryFee: booking?.deliveryFee ?? null,
+            courierReturnFee: order.customFields.courierReturnFee ?? null,
+            actualCodCharge: order.customFields.courierCodFee ?? null,
             booked: !!booking && booking.status !== 'failed',
             courierName: booking ? courierLabel(booking) : null,
             paymentType,
@@ -180,17 +208,23 @@ export class CostService {
         line: OrderLine,
         state: ReturnType<typeof profitCountState>,
         delivered: Map<string, number> | null,
+        forReport: boolean,
     ): number {
         const recorded = line.customFields.returnedQuantity ?? 0;
         if (state !== 'partiallyDelivered' || !delivered) return recorded;
         const got = delivered.get(String(line.id));
         if (got == null) return recorded;
+        // The report wants the sale as it was on the delivery day: what the parcel delivered,
+        // whatever came back later (a later return has its own line in the report).
+        if (forReport) return Math.max(0, line.quantity - got);
         return Math.max(recorded, line.quantity - got);
     }
 
     private async deliveredByLine(ctx: RequestContext, order: Order): Promise<Map<string, number>> {
         const fulfillments = await this.orders.getOrderFulfillments(ctx, order);
-        const ids = fulfillments.filter(fulfillment => fulfillment.state === 'Delivered').map(fulfillment => fulfillment.id);
+        const ids = fulfillments
+            .filter(fulfillment => fulfillment.state === 'Delivered')
+            .map(fulfillment => fulfillment.id);
         const delivered = new Map<string, number>();
         if (!ids.length) return delivered;
         const rows = await this.connection.getRepository(ctx, Fulfillment).find({
@@ -228,6 +262,7 @@ export class CostService {
 }
 
 function courierLabel(booking: BdCourierBooking): string | null {
-    if (booking.courier === 'manual') return booking.courierName;
+    // Booked by hand (any courier, the store's own, Forces Courier): the name staff or the store gave.
+    if (booking.courier === 'manual' || isManualCourier(booking.courier)) return booking.courierName;
     return booking.courier || null;
 }

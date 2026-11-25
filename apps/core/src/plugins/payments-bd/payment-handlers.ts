@@ -16,7 +16,7 @@ import {
 } from '@vendure/core';
 import { lockAndCheckStock } from '../bd-catalog';
 import { CheckoutRateLimiter } from '../bd-checkout';
-import { COD_HANDLER_CODE, EDIT_REFUND_REASON, MFS_HANDLER_CODE, STAFF_HANDLER_CODE } from './constants';
+import { COD_HANDLER_CODE, isRefundDueReason, MFS_HANDLER_CODE, STAFF_HANDLER_CODE } from './constants';
 import type { ShopperPaymentMessage } from './i18n';
 import { type CodUnavailableReason, PaymentRulesService } from './payment-rules.service';
 import { PaymentSettingsService } from './payment-settings.service';
@@ -77,7 +77,8 @@ async function soldOut(ctx: RequestContext, order: Order, amount: number) {
  * collected yet it only means less to collect (the edit removes that refund again).
  */
 function refundOf(input: { reason?: string | null }, payment: Payment) {
-    if (input.reason === EDIT_REFUND_REASON) {
+    // A price drop from an edit (phase 05), or goods that came back after payment (phase 25).
+    if (isRefundDueReason(input.reason)) {
         // Vendure creates every refund as Pending and keeps it so when the handler returns nothing.
         return payment.state === 'Settled'
             ? (undefined as never)

@@ -14,6 +14,7 @@ import { Injectable } from '@nestjs/common';
 import { Order, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
 import { In } from 'typeorm';
 import { CostService } from '../bd-cost/cost.service';
+import { BdOrderReturn } from '../bd-returns/entities';
 import { BdExpense, BdExpenseHead } from './entities';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,7 +67,10 @@ export class ReportService {
         const previousDays = assertDhakaRange(previous.dateFrom, previous.dateTo);
         const windowFrom = previousDays[0]!;
         const windowTo = days[days.length - 1]!;
-        const movements = await this.movements(ctx, windowFrom, windowTo);
+        const movements = [
+            ...(await this.movements(ctx, windowFrom, windowTo)),
+            ...(await this.returnMovements(ctx, windowFrom, windowTo)),
+        ];
         const expenses = await this.expenses(ctx, windowFrom, windowTo);
         const current = profitAndLoss({ days, movements, expenses });
         const before = profitAndLoss({ days: previousDays, movements, expenses });
@@ -141,6 +145,46 @@ export class ReportService {
                     returnDate: item.returnDay,
                 }),
             );
+        }
+        return movements;
+    }
+
+    /**
+     * What phase 25's return records add, each on its own day:
+     * - items returned from an order that stays delivered take their sale and cost back
+     *   (a whole order going to Returned is already reversed above);
+     * - units written off as damaged when a parcel was received cost what they cost.
+     */
+    private async returnMovements(ctx: RequestContext, windowFrom: string, windowTo: string): Promise<PlMovement[]> {
+        const rows = await this.connection
+            .getRepository(ctx, BdOrderReturn)
+            .createQueryBuilder('ret')
+            .where('(ret.day >= :from AND ret.day <= :to AND ret.salesReversed > 0)', { from: windowFrom, to: windowTo })
+            .orWhere(
+                '(ret.receivedDay >= :from AND ret.receivedDay <= :to AND (ret.damagedCost IS NULL OR ret.damagedCost > 0))',
+            )
+            .getMany();
+        const movements: PlMovement[] = [];
+        const base = { returnDate: null, deliveryAndCod: 0, gatewayFee: 0 };
+        for (const row of rows) {
+            if (row.salesReversed > 0 && inWindow(row.day, windowFrom, windowTo)) {
+                movements.push({
+                    ...base,
+                    orderCode: row.returnNumber,
+                    saleDate: row.day,
+                    sales: -row.salesReversed,
+                    productCost: row.costReversed == null ? null : -row.costReversed,
+                });
+            }
+            if (row.receivedDay && inWindow(row.receivedDay, windowFrom, windowTo) && row.damagedCost !== 0) {
+                movements.push({
+                    ...base,
+                    orderCode: row.returnNumber,
+                    saleDate: row.receivedDay,
+                    sales: 0,
+                    productCost: row.damagedCost,
+                });
+            }
         }
         return movements;
     }

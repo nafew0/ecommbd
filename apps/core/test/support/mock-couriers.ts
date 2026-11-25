@@ -2,9 +2,18 @@ import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 
 /**
- * A stand-in for Steadfast and Pathao (phase 19) for end-to-end tests: their documented endpoints
- * and answers, with switches for refusals, an expired token, unclear answers to a create call, and
- * status changes. Pathao is under `/pathao`, Steadfast under `/steadfast`.
+ * A stand-in for Steadfast, Pathao (phase 19) and RedX (phase 25) for end-to-end tests: their
+ * documented endpoints and answers, with switches for refusals, an expired token, unclear answers to
+ * a create call, and status changes. Pathao is under `/pathao`, Steadfast under `/steadfast`, RedX
+ * under `/redx`.
+ *
+ * Each also answers a "customer history" lookup (the courier score card, phase 25) from `history`,
+ * with `historyTrouble` for errors, timeouts and rate limits. Those lookups are not in the couriers'
+ * public API pages: the paths and answers here are the assumptions the drivers are built on
+ * (`drivers/fraud-check.ts`).
+ *
+ * To try the admin by hand without courier accounts: `npm run mock:couriers -w @ecommbd/core`
+ * (see `mock-couriers-server.ts`).
  */
 
 /**
@@ -22,8 +31,29 @@ export const PATHAO_CREDENTIALS = {
     password: 'pw',
 };
 
+export const REDX_CREDENTIALS = { accessToken: 'rx-token' };
+
+/** RedX's areas by the district name it knows (the old spelling for Chattogram, on purpose). */
+export const REDX_AREAS: Record<string, Array<{ id: number; name: string }>> = {
+    Dhaka: [
+        { id: 101, name: 'Mirpur' },
+        { id: 102, name: 'Dhanmondi' },
+        { id: 103, name: 'Gulshan' },
+    ],
+    Chittagong: [{ id: 201, name: 'Kotwali' }],
+};
+
+/** How a customer history lookup goes wrong. `timeout` answers after `slowMs`. */
+export type HistoryTrouble = 'error' | 'timeout' | 'rateLimited';
+
+export interface MockHistory {
+    total: number;
+    delivered: number;
+    cancelled: number;
+}
+
 export interface MockParcel {
-    courier: 'steadfast' | 'pathao';
+    courier: 'steadfast' | 'pathao' | 'redx';
     consignmentId: string;
     invoice: string;
     body: Record<string, unknown>;
@@ -43,6 +73,21 @@ export class MockCouriers {
     createCalls = 0;
     /** Steadfast's status_by_invoice answers 500 while set. */
     invoiceLookupDown = false;
+    /** RedX refuses to cancel while set (like a parcel already picked up). */
+    redxRefusesCancel = false;
+    /** What the couriers know about a phone (`01…`). A phone not listed has no history (404). */
+    readonly history = new Map<string, MockHistory>();
+    /** Trouble for history lookups, by phone (`01…`). */
+    readonly historyTrouble = new Map<string, HistoryTrouble>();
+    /** History lookups received, by courier. */
+    readonly historyCalls = { steadfast: 0, pathao: 0, redx: 0 };
+    /** How long a `timeout` lookup takes to answer. */
+    slowMs = 2500;
+    /**
+     * For trying the admin by hand: a phone not in `history` gets one made up from its last digit
+     * (10 parcels, that many delivered; 0: no history), so every order shows something.
+     */
+    autoHistory = false;
     private server?: http.Server;
     private nextId = 1000;
 
@@ -58,7 +103,11 @@ export class MockCouriers {
             req.on('data', chunk => (body += chunk));
             req.on('end', () => this.handle(req, res, body));
         });
-        return new Promise(resolve => this.server!.listen(this.port, '127.0.0.1', () => resolve()));
+        // Rejects when the port is taken, so a caller can use a mock that is already running.
+        return new Promise((resolve, reject) => {
+            this.server!.once('error', reject);
+            this.server!.listen(this.port, '127.0.0.1', () => resolve());
+        });
     }
 
     stop(): Promise<void> {
@@ -90,6 +139,30 @@ export class MockCouriers {
         };
         const url = new URL(req.url ?? '/', this.url);
         const input = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        /**
+         * A customer history lookup for `phone` (`01…`): trouble first, then the history as `answer`
+         * shapes it, or `notFound`.
+         */
+        const customerHistory = (
+            courier: 'steadfast' | 'pathao' | 'redx',
+            phone: string,
+            answer: (history: MockHistory) => unknown,
+            notFound: () => void,
+        ) => {
+            this.historyCalls[courier]++;
+            const trouble = this.historyTrouble.get(phone);
+            if (trouble === 'rateLimited') return json(429, { message: 'Too Many Attempts.' });
+            if (trouble === 'error') return json(500, { message: 'Server Error' });
+            const last = Number(phone.slice(-1));
+            const history =
+                this.history.get(phone) ??
+                (this.autoHistory && last > 0
+                    ? { total: 10, delivered: last, cancelled: 10 - last }
+                    : undefined);
+            const reply = () => (history ? json(200, answer(history)) : notFound());
+            if (trouble === 'timeout') return void setTimeout(reply, this.slowMs).unref();
+            reply();
+        };
 
         if (url.pathname.startsWith('/steadfast/')) {
             if (
@@ -100,6 +173,19 @@ export class MockCouriers {
             }
             const path = url.pathname.replace('/steadfast/', '');
             if (path === 'get_balance') return json(200, { status: 200, current_balance: 0 });
+            const fraud = /^fraud_check\/(\d+)$/.exec(path);
+            if (fraud) {
+                return customerHistory(
+                    'steadfast',
+                    fraud[1]!,
+                    history => ({
+                        total_parcels: history.total,
+                        total_delivered: history.delivered,
+                        total_cancelled: history.cancelled,
+                    }),
+                    () => json(404, { status: 404, message: 'Not found' }),
+                );
+            }
             if (path === 'create_order') {
                 this.createCalls++;
                 if (this.refusePhones.has(String(input.recipient_phone))) {
@@ -168,6 +254,27 @@ export class MockCouriers {
             if (this.expirePathaoToken) {
                 this.expirePathaoToken = false;
                 return json(401, { message: 'Unauthenticated' });
+            }
+            if (path === 'user/success' && req.method === 'POST') {
+                return customerHistory(
+                    'pathao',
+                    String(input.phone),
+                    history => ({
+                        code: 200,
+                        data: {
+                            customer: {
+                                total_delivery: history.total,
+                                successful_delivery: history.delivered,
+                            },
+                        },
+                    }),
+                    // Pathao answers a phone it doesn't know with zeros.
+                    () =>
+                        json(200, {
+                            code: 200,
+                            data: { customer: { total_delivery: 0, successful_delivery: 0 } },
+                        }),
+                );
             }
             if (path === 'countries/1/city-list') {
                 return json(200, {
@@ -240,6 +347,71 @@ export class MockCouriers {
                           },
                       })
                     : json(404, { code: 404 });
+            }
+            return json(404, {});
+        }
+
+        if (url.pathname.startsWith('/redx/')) {
+            if (req.headers['api-access-token'] !== `Bearer ${REDX_CREDENTIALS.accessToken}`) {
+                return json(401, { message: 'Unauthorized', status_code: 401 });
+            }
+            const path = url.pathname.replace('/redx/', '');
+            if (path === 'pickup/stores') {
+                return json(200, { pickup_stores: [{ id: 77, name: 'Main store', area_id: 101 }] });
+            }
+            if (path === 'areas') {
+                return json(200, { areas: REDX_AREAS[url.searchParams.get('district_name') ?? ''] ?? [] });
+            }
+            if (path === 'customer-success-return-rate') {
+                return customerHistory(
+                    'redx',
+                    // `8801…` → `01…`
+                    String(url.searchParams.get('phoneNumber') ?? '').replace(/^88/, ''),
+                    history => ({
+                        data: { totalParcels: history.total, deliveredParcels: history.delivered },
+                    }),
+                    () => json(404, { message: 'Customer not found' }),
+                );
+            }
+            if (path === 'parcel' && req.method === 'POST') {
+                this.createCalls++;
+                if (this.refusePhones.has(String(input.customer_phone))) {
+                    return json(400, {
+                        message: 'Validation failed',
+                        validation_errors: [{ field: 'customer_phone', message: 'Invalid customer phone.' }],
+                    });
+                }
+                const id = `RX${this.nextId++}BD`;
+                const parcel: MockParcel = {
+                    courier: 'redx',
+                    consignmentId: id,
+                    invoice: String(input.merchant_invoice_id),
+                    body: input,
+                    status: 'pickup-pending',
+                };
+                return created(parcel, () => json(201, { tracking_id: id }));
+            }
+            if (path === 'parcels' && req.method === 'PATCH') {
+                const parcel = this.parcels.get(`redx:${String(input.entity_id)}`);
+                if (!parcel) return json(404, { message: 'Parcel not found' });
+                if (this.redxRefusesCancel || parcel.status !== 'pickup-pending') {
+                    return json(400, { message: 'This parcel can no longer be cancelled.' });
+                }
+                parcel.status = 'cancelled';
+                return json(200, { success: true, message: 'Parcel updated' });
+            }
+            const info = /^parcel\/info\/(\w+)$/.exec(path);
+            if (info) {
+                const parcel = this.parcels.get(`redx:${info[1]}`);
+                return parcel
+                    ? json(200, {
+                          parcel: {
+                              tracking_id: parcel.consignmentId,
+                              merchant_invoice_id: parcel.invoice,
+                              status: parcel.status,
+                          },
+                      })
+                    : json(404, { message: 'Parcel not found' });
             }
             return json(404, {});
         }

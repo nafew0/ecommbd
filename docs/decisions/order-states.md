@@ -39,7 +39,8 @@ Our order process adds the custom states and refuses every transition between pl
 | `PartiallyShipped` | `Shipped`, `PartiallyDelivered` |
 | `Shipped` | `Delivered`, `PartiallyDelivered`, `Returned` |
 | `PartiallyDelivered` | `Delivered`, `Returned` |
-| `Delivered`, `Returned`, `Cancelled` | nothing |
+| `Delivered` | `Returned` (phase 25: the goods came back after delivery; staff confirm, and the refund is recorded as due) |
+| `Returned`, `Cancelled` | nothing |
 
 **Guards:**
 
@@ -55,6 +56,10 @@ Order editing (roadmap phase 11a, built with phase 05 on Imtiaz's branch) moves 
 ## Return, stock and payment contract (2026-10-21 review)
 
 These are the rules for order editing and the item-level returns/payment implementation. They do not change the roadmap's phase order.
+
+### Since phase 25 (2026-11-25)
+
+The item-level flow below is built (plugin `bd-returns`; decisions.md, phase 25 part B). Marking an order Returned makes a return record that waits in "Returned parcels"; stock moves only when staff receive it, per item restocked or damaged, once. A partial delivery records what was kept and the amount collected. Goods returned after delivery use `returnBdOrderItems`, which records a pending refund and never a settled one. A partly delivered order stays `PartiallyDelivered` when the rest comes back; `PartiallyDelivered → Returned` after a partial delivery recorded in our admin means the kept items came back too. The "current boundary" paragraph that follows describes the time before phase 25.
 
 ### Current boundary
 

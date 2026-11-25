@@ -11,11 +11,16 @@ import { RequestContext } from '@vendure/core';
 import { COURIERS_OPTIONS } from './constants';
 import { CourierSettingsService } from './courier-settings.service';
 import { pathaoDriver } from './drivers/pathao';
+import { redxDriver } from './drivers/redx';
 import { steadfastDriver } from './drivers/steadfast';
 import type { CourierCall, CourierDriver } from './drivers/types';
 import type { CouriersPluginOptions } from './types';
 
-const DRIVERS: Record<Courier, CourierDriver> = { steadfast: steadfastDriver, pathao: pathaoDriver };
+const DRIVERS: Record<Courier, CourierDriver> = {
+    steadfast: steadfastDriver,
+    pathao: pathaoDriver,
+    redx: redxDriver,
+};
 
 const MINUTE = 60_000;
 
@@ -34,6 +39,11 @@ export interface CourierHandle {
 @Injectable()
 export class CourierClients implements OnApplicationShutdown {
     readonly http: HttpClient;
+    /**
+     * For the courier score card's lookups: a short timeout, no retries, and a breaker of its own, so
+     * a failing lookup never pauses bookings.
+     */
+    readonly scoreHttp: HttpClient;
     private readonly breaker = new CircuitBreaker({ failureThreshold: 5, cooldownMs: 3 * MINUTE });
 
     constructor(
@@ -46,10 +56,18 @@ export class CourierClients implements OnApplicationShutdown {
             ssrfProtection: !options.baseUrls,
             userAgent: 'EcommBD-Couriers',
         });
+        this.scoreHttp = createHttpClient({
+            timeoutMs: options.scoreTimeoutMs ?? 8_000,
+            maxRetries: 0,
+            circuitBreaker: { failureThreshold: 5, cooldownMs: 3 * MINUTE },
+            ssrfProtection: !options.baseUrls,
+            userAgent: 'EcommBD-Couriers',
+        });
     }
 
     async onApplicationShutdown() {
         await this.http.close();
+        await this.scoreHttp.close();
     }
 
     /** The courier, ready to call: on (unless a mode is asked for), with complete credentials. */

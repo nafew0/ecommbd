@@ -71,6 +71,17 @@ export const orderWorkflowCustomFields: CustomFieldConfig[] = [
     internal({ name: 'pickedByUserId', type: 'string', length: 40, index: true }),
     internal({ name: 'pickedByName', type: 'string', length: 120 }),
     internal({ name: 'pickedAt', type: 'datetime' }),
+    // Returns and exchanges (phase 25). A replacement order points at the order it replaces, and
+    // the original at its latest replacement.
+    internal({ name: 'replacementOfId', type: 'int', index: true }),
+    internal({ name: 'replacedById', type: 'int' }),
+    // Poisha: what the customer kept and owes for (goods, delivery, COD fee) after a partial
+    // delivery or a return of some items. Null: the whole order.
+    internal({ name: 'keptTotal', type: 'int' }),
+    // Poisha: the courier's charge for bringing the parcel back, and the COD charge its payout
+    // statement shows. Null: not known. Profit (phase 51) reads both.
+    internal({ name: 'courierReturnFee', type: 'int' }),
+    internal({ name: 'courierCodFee', type: 'int' }),
 ];
 
 export const orderLineWorkflowCustomFields: CustomFieldConfig[] = [
@@ -85,6 +96,19 @@ export const orderLineWorkflowCustomFields: CustomFieldConfig[] = [
         description: text(
             'For partial deliveries: how many came back (returns workflow in phase 25)',
             'আংশিক ডেলিভারিতে কতগুলো ফেরত এসেছে',
+        ),
+    },
+    {
+        name: 'damagedQuantity',
+        type: 'int',
+        defaultValue: 0,
+        nullable: false,
+        public: false,
+        readonly: true,
+        label: text('Damaged quantity', 'নষ্ট পরিমাণ'),
+        description: text(
+            'Of the returned units, how many were written off as damaged',
+            'ফেরত আসা পণ্যের মধ্যে কতগুলো নষ্ট',
         ),
     },
 ];
