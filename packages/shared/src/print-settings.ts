@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { type SettingsFieldError, toSettingsFieldErrors } from './store-settings';
 import { cleanText } from './text';
+import { isVatPercent } from './vat';
 
 /**
  * Print settings (roadmap phase 06, Vendure's settings store `bdPrint.settings`): which invoice and
- * sticker size to use, what they show, the language and digits, and a footer line.
+ * sticker size to use, what they show, the language and digits, and a footer line. Phase 27 added
+ * the VAT rate shown on invoices and a logo of the invoice's own.
  */
 
 export const PRINT_DOCUMENTS = ['invoice', 'slip', 'receipt', 'sticker'] as const;
@@ -36,6 +38,8 @@ export const printSettingsSchema = z.object({
         showNote: z.boolean(),
         /** The first part of the return policy (or the footer text) at the bottom. */
         showReturnPolicy: z.boolean(),
+        /** A logo for printed invoices only (phase 27); null: the store's own logo. */
+        logoAssetId: z.string().max(40).nullable().default(null),
     }),
     sticker: z.object({
         size: z.enum(STICKER_SIZES),
@@ -51,6 +55,11 @@ export const printSettingsSchema = z.object({
     banglaDigits: z.boolean(),
     /** Replaces the return policy line at the bottom of invoices when not empty. */
     footerText: z.object({ bn: footer, en: footer }),
+    /**
+     * VAT in percent (phase 27), 0 for none. Prices include it: invoices show "VAT included" and
+     * its part of the products' price (see vat.ts).
+     */
+    vatPercent: z.number().refine(isVatPercent, 'invalid').default(0),
 });
 
 export type PrintSettings = z.output<typeof printSettingsSchema>;
@@ -63,11 +72,13 @@ export function defaultPrintSettings(): PrintSettings {
             showStoreAddress: true,
             showNote: true,
             showReturnPolicy: true,
+            logoAssetId: null,
         },
         sticker: { size: '4x6', showItems: true, showSender: true, showNote: true },
         language: 'bn',
         banglaDigits: false,
         footerText: { bn: '', en: '' },
+        vatPercent: 0,
     };
 }
 

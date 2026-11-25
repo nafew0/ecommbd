@@ -42,8 +42,8 @@ export function routeKind(path: string): string {
  * True for a request whose answer is personal or must not be shared: anything but GET/HEAD,
  * signed-in staff or API clients, personal routes (by path prefix, never by file extension:
  * `/account/x.css` is still private), a sales page's order and thank-you pages, addresses carrying
- * a preview, token or personal data, and a session cookie. An address that can't be decoded is
- * private too.
+ * a preview, token or personal data, a session cookie, and the staff preview link of a closed
+ * store or its cookie (phase 27). An address that can't be decoded is private too.
  */
 export function privateRequest(request: Request): boolean {
     const url = new URL(request.url);
@@ -57,8 +57,8 @@ export function privateRequest(request: Request): boolean {
     }
     const personalRoute =
         /^\/(?:admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|r|health)(?:\/|[?.]|$)/;
-    const personalQuery = /^(preview|token|auth|session|code|password|email|phone)$/i;
-    const sessionCookie = /(?:^|;\s*)[^=;]*(?:session|admin|auth|csrf)[^=;]*=/i;
+    const personalQuery = /^(preview|store-preview|token|auth|session|code|password|email|phone)$/i;
+    const sessionCookie = /(?:^|;\s*)(?:[^=;]*(?:session|admin|auth|csrf)[^=;]*|bd-store-preview)=/i;
     return (
         !['GET', 'HEAD'].includes(request.method) ||
         request.headers.has('authorization') ||

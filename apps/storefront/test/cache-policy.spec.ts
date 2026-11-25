@@ -37,6 +37,23 @@ describe('which requests stay private', () => {
         expect(privateRequest(new Request('http://shop.test/product/x/', { method: 'POST' }))).toBe(true);
     });
 
+    it('keeps the staff preview of a closed store private: the link and its cookie (phase 27)', () => {
+        expect(privateRequest(new Request('http://shop.test/?store-preview=abc'))).toBe(true);
+        expect(
+            privateRequest(
+                new Request('http://shop.test/product/x/', { headers: { cookie: 'bd-store-preview=abc' } }),
+            ),
+        ).toBe(true);
+        expect(
+            privateRequest(
+                new Request('http://shop.test/product/x/', {
+                    headers: { cookie: 'cart_count=1; bd-store-preview=abc' },
+                }),
+            ),
+        ).toBe(true);
+        expect(privateRequest(new Request('http://shop.test/?preview-store=abc'))).toBe(false);
+    });
+
     it('marks private answers no-store, without tags', () => {
         const response = tagResponse(
             new Response('personal'),

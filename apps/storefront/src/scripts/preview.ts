@@ -28,6 +28,9 @@ const THEME_ATTRIBUTES = [
     'data-header',
     'data-cards',
     'data-logo',
+    // Storefront switches (phase 27): the back-to-top link shows as soon as it is switched on.
+    'data-cart-opens',
+    'data-back-to-top',
 ];
 
 let selected: string | null = null;

@@ -35,6 +35,23 @@ export interface ThemeSettings {
     announcement: { enabled: boolean; text: Bilingual };
     /** Named text and button looks that elements on any page can use (phase 62). */
     styles: SavedStyle[];
+    /** How the shop behaves (phase 27): not part of a theme's look, so switching themes keeps them. */
+    switches: ThemeSwitches;
+}
+
+/** Storefront switches (roadmap phase 27). */
+export interface ThemeSwitches {
+    /** After "Add to cart": open the cart drawer on the same page, or go to the cart page. */
+    cart: 'drawer' | 'page';
+    /** The "Home › Category › Product" line above product and category pages. */
+    breadcrumbs: boolean;
+    /** A "back to top" link at the bottom corner of long pages (a plain link: no script). */
+    backToTop: boolean;
+}
+
+/** The shop as it behaved before the switches existed. */
+export function defaultThemeSwitches(): ThemeSwitches {
+    return { cart: 'drawer', breadcrumbs: true, backToTop: false };
 }
 
 export const THEME_INFO: Record<ThemeName, { name: Bilingual; description: Bilingual }> = {
@@ -74,7 +91,10 @@ const DEFAULT_ANNOUNCEMENT: Bilingual = {
     en: 'Cash on delivery all over Bangladesh',
 };
 
-const THEME_DEFAULTS: Record<ThemeName, Omit<ThemeSettings, 'theme' | 'announcement' | 'styles'>> = {
+const THEME_DEFAULTS: Record<
+    ThemeName,
+    Omit<ThemeSettings, 'theme' | 'announcement' | 'styles' | 'switches'>
+> = {
     minimal: {
         colours: { background: '#ffffff', text: '#121212', accent: '#121212', sale: '#b3261e' },
         font: 'system',
@@ -94,10 +114,14 @@ const THEME_DEFAULTS: Record<ThemeName, Omit<ThemeSettings, 'theme' | 'announcem
     },
 };
 
-/** A theme's own defaults, keeping the announcement (switching themes keeps the merchant's text). */
+/**
+ * A theme's own defaults, keeping the announcement and the storefront switches (switching themes
+ * keeps the merchant's text and how the shop behaves).
+ */
 export function defaultThemeSettings(
     theme: ThemeName = 'minimal',
     announcement?: ThemeSettings['announcement'],
+    switches?: ThemeSwitches,
 ): ThemeSettings {
     return {
         theme,
@@ -106,6 +130,7 @@ export function defaultThemeSettings(
             ? structuredClone(announcement)
             : { enabled: true, text: { ...DEFAULT_ANNOUNCEMENT } },
         styles: [],
+        switches: switches ? { ...switches } : defaultThemeSwitches(),
     };
 }
 
@@ -123,6 +148,8 @@ export function readThemeSettings(value: unknown): ThemeSettings {
     const colours = isRecord(raw.colours) ? raw.colours : {};
     const announcement = isRecord(raw.announcement) ? raw.announcement : {};
     const announcementText = isRecord(announcement.text) ? announcement.text : {};
+    const switches = isRecord(raw.switches) ? raw.switches : {};
+    const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
     const line = (text: unknown, fallback: string) =>
         typeof text === 'string' ? cleanText(text).slice(0, 120) : fallback;
     return {
@@ -147,6 +174,11 @@ export function readThemeSettings(value: unknown): ThemeSettings {
             },
         },
         styles: readSavedStyles(raw.styles),
+        switches: {
+            cart: oneOf(['drawer', 'page'] as const, switches.cart, base.switches.cart),
+            breadcrumbs: flag(switches.breadcrumbs, base.switches.breadcrumbs),
+            backToTop: flag(switches.backToTop, base.switches.backToTop),
+        },
     };
 }
 
@@ -251,7 +283,12 @@ export function themeVariables(settings: ThemeSettings): Record<string, string> 
     };
 }
 
-/** Data attributes on `<html>` that switch the theme's look in the stylesheet. */
+/**
+ * Data attributes on `<html>` that switch the theme's look in the stylesheet, and two of the
+ * storefront switches (phase 27): `data-cart-opens` tells the cart script whether "Add to cart"
+ * opens the drawer, `data-back-to-top` shows the link (so the theme screen's preview follows the
+ * switch). Not `data-cart`: the cart's own contents carry that one.
+ */
 export function themeAttributes(settings: ThemeSettings): Record<string, string> {
     return {
         'data-theme': settings.theme,
@@ -260,6 +297,8 @@ export function themeAttributes(settings: ThemeSettings): Record<string, string>
         'data-header': settings.header,
         'data-cards': settings.cards,
         'data-logo': settings.logoSize,
+        'data-cart-opens': settings.switches.cart,
+        'data-back-to-top': settings.switches.backToTop ? 'on' : 'off',
     };
 }
 

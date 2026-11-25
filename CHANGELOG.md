@@ -6,6 +6,14 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Store controls (phase 27).**
+  - **Store status (Online store → Store status):** close the store for maintenance. Shoppers then see a "We'll be back soon" page (in Bangla and English, with your logo, your own message and the time you expect to be back), and can't order from the store. Search engines are asked to come back later, so your pages keep their place. A **staff preview link** lets you and your staff see the live store while it is closed; make a new link at any time and the old one stops working. **Hide the store from search engines** asks Google and others not to show it, until you turn it off. The home page warns you while either is on.
+  - **VAT on invoices (Settings → Invoices):** set your VAT rate; prices already include it, and invoices and receipts show "VAT included" with the amount.
+  - **Invoice logo (Settings → Invoices):** a logo for printed invoices only, such as a black-and-white one; without one, your store logo prints.
+  - **Theme (Online store → Theme → Cart and pages):** after "Add to cart", open the cart drawer or go to the cart page; show or hide the page path above products and categories; a back-to-top button on long pages.
+  - **Returns:** accepting a return after your return window now asks for a short reason, written in the order's timeline.
+  - Not yet: showing the return window to shoppers; VAT on delivery and the Mushak 6.3 VAT invoice.
+  - For servers: one migration (`store-controls`, a column on the purge outbox); a new store-defaults step (`store-preview-token`); Varnish's VCL changed (`infra/varnish/default.vcl`: rebuild the image); no new permission or environment setting.
 - **Merchandising extras: coupons, reviews, quantity offers, bulk edit, import and export, stock alerts and custom scripts (phase 26).**
   - **Coupons and automatic offers (Marketing → Coupons):** an amount off, a percent off, free delivery, or "buy X, get ৳Y off"; with a minimum order, chosen products or categories, first order only, a total limit, a limit per phone number, and start and end dates in Bangladesh time. Every discount is whole taka. An order takes one coupon, plus the best automatic offer, plus free delivery. Shoppers type the code at checkout (it works without JavaScript); staff can type one in a phone order. Editing an order shows when its coupon no longer fits, before you save. Coupons from WooCommerce are in the same list; ones that could not be copied exactly say "Needs review".
   - **Customer tags and order tags:** Fraud, New, Regular and VIP, or your own, shown on orders and usable as a filter. **Draft orders:** save a phone order half done and finish it later. **Duplicate order:** start a new order from an old one, at today's prices.

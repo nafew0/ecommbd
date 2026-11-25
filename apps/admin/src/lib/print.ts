@@ -45,6 +45,8 @@ export interface PrintOrder {
     total: number | null;
     paid: number | null;
     codDue: number | null;
+    /** The VAT inside the products' price (phase 27), whole taka; null without a VAT rate and on slips. */
+    vatIncluded: number | null;
     paymentType: 'cod' | 'advance' | 'prepaid';
     paymentMethods: string[];
     printedAt: string | null;
@@ -77,7 +79,8 @@ export const PRINT_DATA = `
                 id orderNumber placedAt customerName phone alternatePhone streetLine1 area districtId thanaId
                 landmark note
                 lines { name sku quantity unitPrice linePrice unit }
-                subtotal discount delivery total paid codDue paymentType paymentMethods printedAt courierConsignment
+                subtotal discount delivery total paid codDue vatIncluded paymentType paymentMethods printedAt
+                courierConsignment
             }
             store {
                 name { bn en } phones addressLine area districtId thanaId

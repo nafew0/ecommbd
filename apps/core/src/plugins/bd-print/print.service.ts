@@ -7,6 +7,7 @@ import {
     PRODUCT_SETTINGS_KEY,
     type ProductSettings,
     unitName,
+    vatIncluded,
 } from '@ecommbd/shared';
 import { Injectable } from '@nestjs/common';
 import {
@@ -60,6 +61,11 @@ export interface PrintOrder {
     total: number | null;
     paid: number | null;
     codDue: number | null;
+    /**
+     * The VAT inside the products' price after discounts (phase 27; delivery not included), whole
+     * taka. Null when the store has no VAT rate, and on packing slips.
+     */
+    vatIncluded: number | null;
     paymentType: string;
     paymentMethods: string[];
     /** When this document was last printed for the order; null the first time. */
@@ -124,11 +130,12 @@ export class PrintService {
         const byId = new Map(orders.map(order => [String(order.id), order]));
         const methodNames = await this.methodNames(ctx);
         const store = await this.storeSettings.get(ctx);
+        const settings = await this.settings.get(ctx);
         const { profile, policies } = store;
         const printed = orderIds
             .map(id => byId.get(String(id)))
             .filter((order): order is Order => !!order)
-            .map(order => this.toPrintOrder(ctx, order, doc, methodNames, units));
+            .map(order => this.toPrintOrder(ctx, order, doc, methodNames, units, settings.vatPercent));
         // The courier's consignment ID once booked (phase 19), for the sticker's barcode.
         for (const order of printed) {
             order.courierConsignment = (await shipmentInfo(ctx, order.id))?.consignmentId ?? null;
@@ -143,15 +150,18 @@ export class PrintService {
                 area: profile.address.area,
                 districtId: profile.address.districtId,
                 thanaId: profile.address.thanaId,
-                logo: profile.logoAssetId
-                    ? ((await this.assets.findOne(ctx, profile.logoAssetId)) ?? null)
-                    : null,
+                // The invoice's own logo (phase 27), else the store's.
+                logo:
+                    (await this.settings.logo(ctx, settings.invoice.logoAssetId)) ??
+                    (profile.logoAssetId
+                        ? ((await this.assets.findOne(ctx, profile.logoAssetId)) ?? null)
+                        : null),
                 returnPolicy: {
                     bn: summary(policies.returnPolicy.bn),
                     en: summary(policies.returnPolicy.en),
                 },
             },
-            settings: await this.settings.get(ctx),
+            settings,
         };
     }
 
@@ -185,6 +195,7 @@ export class PrintService {
         document: PrintDocument,
         methodNames: Map<string, string>,
         units: Pick<ProductSettings, 'customUnits'>,
+        vatPercent: number,
     ): PrintOrder {
         const money = document !== 'slip';
         const address = order.shippingAddress ?? {};
@@ -226,6 +237,9 @@ export class PrintService {
             total: money ? order.totalWithTax : null,
             paid: money ? paid : null,
             codDue: money ? Math.max(0, order.totalWithTax - paid) : null,
+            // Prices include VAT: the part of the products' price (after discounts) that is VAT.
+            vatIncluded:
+                money && vatPercent > 0 ? vatIncluded(Math.max(0, order.subTotalWithTax), vatPercent) : null,
             paymentType: bdPaymentType(order.totalWithTax, paid),
             paymentMethods: [
                 ...new Set(settled.map(payment => methodNames.get(payment.method) ?? payment.method)),

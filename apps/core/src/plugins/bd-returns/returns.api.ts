@@ -135,6 +135,8 @@ export const returnsAdminApiExtensions = gql`
         confirm: Boolean!
         "Accept a return after the return window"
         confirmLate: Boolean
+        "Why a late return is accepted (phase 27): required after the return window, at most 200 characters; written in the order's timeline"
+        lateReason: String
     }
 
     input BdExchangeLineInput {

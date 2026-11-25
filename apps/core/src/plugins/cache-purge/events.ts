@@ -23,6 +23,12 @@ export class StorefrontChangedEvent extends VendureEvent {
         public tags: string[],
         /** Refresh the whole store and warm it up (a theme switch). */
         public all = false,
+        /**
+         * Remove the stored pages outright instead of marking them stale (phase 27: maintenance mode
+         * and "hide from search engines"), so not even one shopper gets an old copy while the new
+         * one renders.
+         */
+        public hard = false,
     ) {
         super();
     }

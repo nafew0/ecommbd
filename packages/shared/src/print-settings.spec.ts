@@ -43,6 +43,27 @@ describe('print settings', () => {
         });
     });
 
+    it('keeps the VAT rate and the invoice logo (phase 27), with older saves read as "none"', () => {
+        const settings = defaultPrintSettings();
+        expect(settings).toMatchObject({ vatPercent: 0, invoice: { logoAssetId: null } });
+        const parsed = parsePrintSettings({
+            ...settings,
+            vatPercent: 7.5,
+            invoice: { ...settings.invoice, logoAssetId: '42' },
+        });
+        expect(parsed.ok && [parsed.settings.vatPercent, parsed.settings.invoice.logoAssetId]).toEqual([
+            7.5,
+            '42',
+        ]);
+        const { vatPercent: _vat, ...older } = settings;
+        const { logoAssetId: _logo, ...olderInvoice } = settings.invoice;
+        expect(parsePrintSettings({ ...older, invoice: olderInvoice })).toEqual({ ok: true, settings });
+        expect(parsePrintSettings({ ...settings, vatPercent: 101 })).toEqual({
+            ok: false,
+            errors: [{ path: 'vatPercent', code: 'invalid' }],
+        });
+    });
+
     it('knows the paper for each document', () => {
         const size = { invoice: 'a4', sticker: '4x6' } as const;
         expect(pageSizeMm('invoice', size)).toEqual({ width: 210, height: 297 });

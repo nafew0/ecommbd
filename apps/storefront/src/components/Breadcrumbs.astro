@@ -6,20 +6,25 @@ interface Props {
 }
 
 const { crumbs, label } = Astro.props;
+// The theme's switch (phase 27). Only the line on the page: the BreadcrumbList for search engines
+// is the page's own structured data and stays.
+const show = Astro.locals.theme?.switches.breadcrumbs ?? true;
 ---
 
-<nav class="breadcrumbs" aria-label={label}>
-    <ol>
-        {
-            crumbs.map((crumb, index) =>
-                index === crumbs.length - 1 ? (
-                    <li aria-current="page">{crumb.name}</li>
-                ) : (
-                    <li>
-                        <a href={crumb.href}>{crumb.name}</a>
-                    </li>
-                ),
-            )
-        }
-    </ol>
-</nav>
+{
+    show && (
+        <nav class="breadcrumbs" aria-label={label}>
+            <ol>
+                {crumbs.map((crumb, index) =>
+                    index === crumbs.length - 1 ? (
+                        <li aria-current="page">{crumb.name}</li>
+                    ) : (
+                        <li>
+                            <a href={crumb.href}>{crumb.name}</a>
+                        </li>
+                    ),
+                )}
+            </ol>
+        </nav>
+    )
+}

@@ -1264,6 +1264,60 @@ main {
     background: var(--accent);
 }
 
+/*
+ * Back to top (phase 27, a theme switch): a plain link to the top of the page, no script. It runs
+ * in a track that starts a screen and a half down and ends at the bottom of the page, and sticks
+ * to the bottom of the screen inside it: so it appears once a long page has been scrolled, and
+ * never on a short one (the track is empty and clipped). Bottom left, clear of the floating
+ * WhatsApp button. Square corners, like every button.
+ */
+html[data-back-to-top='on'] body {
+    position: relative;
+}
+
+.back-to-top-track {
+    position: absolute;
+    top: 150vh;
+    bottom: 0;
+    left: 16px;
+    width: 48px;
+    overflow: clip;
+    pointer-events: none;
+    z-index: 10;
+}
+
+html[data-back-to-top='off'] .back-to-top-track {
+    display: none;
+}
+
+.back-to-top {
+    position: sticky;
+    top: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--background);
+    color: var(--text);
+    pointer-events: auto;
+    transition: border-color var(--speed) var(--ease);
+}
+
+.back-to-top:hover,
+.back-to-top:focus-visible {
+    border-color: var(--text);
+}
+
+/* The trip up glides, unless the shopper prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+    html[data-back-to-top='on'] {
+        scroll-behavior: smooth;
+    }
+}
+
 /* Cart (phase 14): count badge, drawer, lines */
 .cart-link {
     position: relative;

@@ -82,7 +82,8 @@ sub purge_listener {
             return (synth(400));
         }
         if (req.http.X-Purge-Mode == "hard") {
-            # Removes the copies outright (maintenance, suspension): nothing old is served after.
+            # Removes the copies outright (maintenance mode and "hide from search engines", phase
+            # 27; suspension): nothing old is served after.
             set req.http.X-Purged = xkey.purge(req.http.X-Purge-Tags);
         } else {
             # Marks them stale: shoppers keep getting them (grace) while new ones render.
@@ -120,8 +121,9 @@ sub pass_private {
     if (req.url ~ "^/(en/|bn/)?search/?(\?|$)") {
         return (pass);
     }
-    # Previews and anything that puts a token or personal data in the address.
-    if (req.url ~ "(?i)[?&](preview|token|auth|session|code|password|email|phone)(=|&|$)") {
+    # Previews (the staff preview link of a closed store too, phase 27) and anything that puts a
+    # token or personal data in the address.
+    if (req.url ~ "(?i)[?&](preview|store-preview|token|auth|session|code|password|email|phone)(=|&|$)") {
         return (pass);
     }
     # Old WordPress links (`/?p=123`, `/?product=slug`, `/?attachment_id=9`): the storefront looks
@@ -131,6 +133,11 @@ sub pass_private {
     }
     # A shopper's or staff member's session.
     if (req.http.Cookie ~ "(?i)(^|;[ ]*)([^=;]*(session|admin|auth|csrf)[^=;]*)=") {
+        return (pass);
+    }
+    # A staff member looking at a closed store through the preview link (phase 27): their pages
+    # are the live store, never the "back soon" page shoppers share, and are never stored.
+    if (req.http.Cookie ~ "(?i)(^|;[ ]*)bd-store-preview=") {
         return (pass);
     }
 }
@@ -202,6 +209,20 @@ sub vcl_backend_response {
     }
     # A passed request (personal routes, sessions): delivered as it is, never stored.
     if (bereq.uncacheable) {
+        return (deliver);
+    }
+
+    # The merchant's maintenance mode (phase 27): a deliberate "back soon" page (503, marked by the
+    # storefront). It replaces whatever copy is stored, even during a background refresh (where any
+    # other 503 is dropped to keep the stale copy, below), and is itself kept only 10 seconds, with
+    # no grace: opening the store shows it again at once. Switching maintenance on or off also
+    # removes every stored page (the core's hard purge), and these copies carry the `store` tag.
+    if (beresp.status == 503 && beresp.http.X-Store-Maintenance) {
+        unset beresp.http.Set-Cookie;
+        set beresp.ttl = 10s;
+        set beresp.grace = 0s;
+        set beresp.keep = 0s;
+        set beresp.storage = storage.volatile;
         return (deliver);
     }
 

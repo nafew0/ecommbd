@@ -1,4 +1,4 @@
-import { keptGoodsValue, RETURN_REASONS } from '@ecommbd/shared/returns';
+import { keptGoodsValue, RETURN_LIMITS, RETURN_REASONS } from '@ecommbd/shared/returns';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -440,6 +440,7 @@ function ReturnItemsDialog({
     const [touched, setTouched] = useState(false);
     const [reason, setReason] = useState('changedMind');
     const [note, setNote] = useState('');
+    const [lateReason, setLateReason] = useState('');
     const [confirmed, setConfirmed] = useState(false);
     useEffect(() => {
         if (open) {
@@ -448,6 +449,7 @@ function ReturnItemsDialog({
             setTouched(false);
             setReason('changedMind');
             setNote('');
+            setLateReason('');
             setConfirmed(false);
         }
     }, [open]);
@@ -467,6 +469,8 @@ function ReturnItemsDialog({
                     note,
                     confirm: confirmed,
                     confirmLate: late != null,
+                    // Past the return window, the reason is required (phase 27).
+                    lateReason: late != null ? lateReason : null,
                 },
             }),
         onSuccess: () => {
@@ -489,7 +493,12 @@ function ReturnItemsDialog({
                     </Button>
                     <Button
                         loading={save.isPending}
-                        disabled={!confirmed || units === 0 || amount == null}
+                        disabled={
+                            !confirmed ||
+                            units === 0 ||
+                            amount == null ||
+                            (late != null && !lateReason.trim())
+                        }
                         onClick={() => save.mutate()}
                     >
                         {o.returnSubmit}
@@ -498,7 +507,24 @@ function ReturnItemsDialog({
             }
         >
             <div className="space-y-4">
-                {late != null && <Alert tone="warning">{o.lateWarning(late)}</Alert>}
+                {late != null && (
+                    <>
+                        <Alert tone="warning">{o.lateWarning(late)}</Alert>
+                        <Field
+                            label={m.storeControls.returns.lateReason}
+                            hint={m.storeControls.returns.lateReasonHint}
+                        >
+                            {control => (
+                                <Input
+                                    {...control}
+                                    maxLength={RETURN_LIMITS.lateReason}
+                                    value={lateReason}
+                                    onChange={event => setLateReason(event.target.value)}
+                                />
+                            )}
+                        </Field>
+                    </>
+                )}
                 <ul className="divide-y divide-line rounded-md border border-line">
                     {lines.map(line => (
                         <li key={line.id} className="flex items-end justify-between gap-3 p-3">

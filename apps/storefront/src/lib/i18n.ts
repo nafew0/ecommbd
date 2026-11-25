@@ -397,6 +397,14 @@ const en = {
     editorGrid: 'Grid',
     editorRow: 'Row',
     editorColumn: 'Column',
+    // Store controls (phase 27): the "back soon" page, the staff preview bar, back to top.
+    closedTitle: 'We’ll be back soon',
+    closedText: 'We are working on the shop right now. Please come back a little later.',
+    closedBackBy: (time: string) => `We expect to be back by ${time}.`,
+    closedHelp: 'Questions about an order? We are here.',
+    closedCall: (phone: string) => `Call ${phone}`,
+    staffPreviewBar: 'The store is closed for maintenance. You see it through the staff preview link.',
+    backToTop: 'Back to top',
 };
 
 export type Strings = typeof en;
@@ -779,6 +787,13 @@ const bn: Strings = {
     editorGrid: 'গ্রিড',
     editorRow: 'সারি',
     editorColumn: 'কলাম',
+    closedTitle: 'শিগগিরই ফিরছি',
+    closedText: 'এখন দোকানে কাজ চলছে। একটু পরে আবার আসুন।',
+    closedBackBy: (time: string) => `${time}-এর মধ্যে আবার খুলবে বলে আশা করছি।`,
+    closedHelp: 'অর্ডার নিয়ে কোনো প্রশ্ন? আমরা আছি।',
+    closedCall: (phone: string) => `কল করুন ${phone}`,
+    staffPreviewBar: 'দোকান এখন মেইনটেন্যান্সের জন্য বন্ধ। স্টাফ প্রিভিউ লিংক দিয়ে আপনি দেখছেন।',
+    backToTop: 'উপরে যান',
 };
 
 export const STRINGS: Record<Lang, Strings> = { bn, en };

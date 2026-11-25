@@ -13,6 +13,7 @@ import Vitals from '../components/Vitals.astro';
 import SalesFooter from '../components/SalesFooter.astro';
 import SalesHeader from '../components/SalesHeader.astro';
 import StickyOrderBar from '../components/StickyOrderBar.astro';
+import Icon from '../components/Icon.astro';
 import { otherLang } from '../lib/i18n';
 import type { ImageAttributes } from '../lib/images';
 import type { Area } from '../lib/sections';
@@ -90,6 +91,13 @@ const trackMeta =
     !preview && (Astro.locals.meta?.pixelIds.length ?? 0) > 0 && !isPrivateMetaPath(Astro.url.pathname);
 const editorOrigin = preview?.mode === 'editor' ? (env().EDITOR_ORIGIN ?? undefined) : undefined;
 const htmlAttributes = { ...themeAttributes(theme), ...(sales?.font ? { 'data-font': sales.font } : {}) };
+// Store controls (phase 27): hidden from search engines, a staff member looking at a closed store,
+// and the back-to-top link (always there in the theme screen's preview, so its switch shows live;
+// never on a sales page, whose order bar sits at the bottom of the screen).
+const status = Astro.locals.storeStatus;
+const hiddenFromSearch = !!status?.hideFromSearch;
+const staffSeesClosedStore = !!status?.maintenance && !!Astro.locals.staffPreview;
+const backToTop = !sales && (theme.switches.backToTop || preview?.mode === 'editor');
 const header = sales?.header ?? 'store';
 // The header and footer layouts (phase 60), loaded by the middleware so their styles are in the CSP.
 const chrome = Astro.locals.chrome;
@@ -109,7 +117,13 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
         {!hasDefaultColours(theme) && <link rel="stylesheet" href={`/theme.css?v=${themeVersion(theme)}`} />}
         {layoutStyles.map(pageCss => <style is:inline data-layout-css set:html={pageCss} />)}
         {description && <meta name="description" content={description} />}
-        {(noindex || preview) && <meta name="robots" content="noindex, follow" />}
+        {
+            hiddenFromSearch ? (
+                <meta name="robots" content="noindex, nofollow" />
+            ) : (
+                (noindex || preview) && <meta name="robots" content="noindex, follow" />
+            )
+        }
         {canonical && <link rel="canonical" href={canonical} />}
         {alternates.map(link => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
         {
@@ -208,7 +222,24 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
             )
         }
         {sales?.sticky && <StickyOrderBar price={sales.sticky} />}
+        {
+            backToTop && (
+                <div class="back-to-top-track">
+                    <a class="back-to-top" href="#top">
+                        <Icon name="arrow-up" size={22} />
+                        <span class="visually-hidden">{s.backToTop}</span>
+                    </a>
+                </div>
+            )
+        }
         <PreviewBar />
+        {
+            staffSeesClosedStore && (
+                <aside class="preview-bar" role="status" data-staff-preview>
+                    <strong>{s.staffPreviewBar}</strong>
+                </aside>
+            )
+        }
         {preview?.mode === 'editor' && <PreviewTools />}
         <script>
             // One script on every page, always a file (Astro inlines a small script without imports; its

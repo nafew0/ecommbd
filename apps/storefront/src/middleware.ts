@@ -3,16 +3,28 @@ import { env } from './env';
 import { CoreUnavailableError, RateLimitedError } from './lib/core';
 import { parseLocalePath } from './lib/urls';
 import { getTheme, loadChrome } from './lib/sections';
-import { getCustomScripts, getMenus, getMetaConfig, getSettings } from './lib/store';
+import { getCustomScripts, getMenus, getMetaConfig, getSettings, getStoreStatus } from './lib/store';
 import { contentSecurityPolicy } from './lib/csp';
 import { type PageScripts, scriptsForPage } from './lib/custom-scripts';
 import { systemPage } from './lib/system-pages';
 import { isLegacyQueryLink, legacyRedirect, legacyUrl } from './lib/migration';
 import { tagResponse } from './lib/cache-policy';
+import { shopQuery } from './lib/core';
+import { STORE_PREVIEW_VALID } from './lib/queries';
+import {
+    closedPage,
+    openWhileClosed,
+    previewCookie,
+    previewCookieToken,
+    previewLinkResponse,
+} from './lib/store-status';
+import { STORE_PREVIEW_PARAM } from '@ecommbd/shared/store-status';
 
 /**
  * Every request (roadmap phase 12):
- * - a suspended or maintenance store gets the 503 page;
+ * - a suspended or maintenance store gets the 503 page (STOREFRONT_STATE, set by provisioning);
+ * - the merchant's own maintenance mode (phase 27) gets the "back soon" page, except for staff
+ *   with the preview link; "hide from search engines" adds `X-Robots-Tag` to every answer;
  * - the language comes from the `/en/` or `/bn/` prefix (the store's default has none);
  * - the path is normalized (trailing slash, case, Unicode, percent-encoding) and the page renders
  *   at that path; each page then 301s once to its canonical URL if the request spelled it otherwise;
@@ -61,23 +73,69 @@ function withHeaders(response: Response, options: HeaderOptions = {}): Response 
     return response;
 }
 
+/** Sets headers where it can: a redirect's headers can't be changed, and needn't be. */
+function setHeaders(response: Response, headers: Record<string, string>): Response {
+    try {
+        for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    } catch {
+        // Immutable headers (a redirect): left as they are.
+    }
+    return response;
+}
+
+/** Whether the store's current preview token is this one: asked of the core, never cached. */
+async function isPreviewToken(token: string): Promise<boolean> {
+    return (await shopQuery(STORE_PREVIEW_VALID, { token }, 'bn')).bdStorePreviewValid;
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
     const state = env().STOREFRONT_STATE;
     if (state !== 'live') return withHeaders(systemPage(state));
     if (context.url.pathname.startsWith('/_astro/')) return next();
 
     try {
-        const [settings, theme, meta, customScripts] = await Promise.all([
+        const [settings, theme, meta, customScripts, status] = await Promise.all([
             getSettings(),
             // A preview is never cached, and shows the theme as it is now.
             getTheme(context.url.searchParams.has('preview')),
             getMetaConfig(),
             getCustomScripts(),
+            getStoreStatus(),
         ]);
+        context.locals.storeStatus = status;
+        const secure = env().SECURE_COOKIES;
+        // The staff preview link (phase 27): checked, kept in a cookie, then the clean address.
+        const previewToken = context.url.searchParams.get(STORE_PREVIEW_PARAM);
+        if (previewToken !== null) {
+            const valid = previewToken.length > 0 && (await isPreviewToken(previewToken));
+            return withHeaders(previewLinkResponse(context.url, valid, secure));
+        }
+        // A browser with the cookie is a staff member's: its pages are never stored (see below).
+        // While the store is closed, the cookie's token must still be the current one.
+        const staffToken = previewCookieToken(context.request.headers.get('cookie'));
+        const staffPreview = !!staffToken && (!status.maintenance || (await isPreviewToken(staffToken)));
+        context.locals.staffPreview = staffPreview;
         const defaultLang = settings.locale.defaultLanguage === 'en' ? 'en' : 'bn';
         // The path as sent: Astro's `context.url` has its percent-encoding already redone.
         const requestPath = new URL(context.request.url).pathname;
         const { lang, path } = parseLocalePath(requestPath, defaultLang);
+        const robots: Record<string, string> = status.hideFromSearch
+            ? { 'x-robots-tag': 'noindex, nofollow' }
+            : {};
+        // Maintenance mode (phase 27): every page, the cart and checkout too (GET and POST), shows
+        // the "back soon" page; a few files and the pages of orders already placed keep working.
+        if (status.maintenance && !staffPreview && !openWhileClosed(path)) {
+            const closed = closedPage({
+                lang,
+                settings,
+                theme,
+                status,
+                storeId: env().CACHE_STORE_ID ?? env().REDIS_KEY_PREFIX,
+            });
+            // An old or renewed link's cookie: removed, so the browser stops asking.
+            if (staffToken) closed.headers.append('set-cookie', previewCookie(null, secure));
+            return withHeaders(setHeaders(closed, robots));
+        }
         context.locals.lang = lang;
         context.locals.defaultLang = defaultLang;
         context.locals.settings = settings;
@@ -96,7 +154,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         const queryLink = canResolve && isLegacyQueryLink(context.url.searchParams);
         if (queryLink) {
             const redirect = legacyRedirect(await legacyUrl(legacyPath), legacyPath);
-            if (redirect) return withHeaders(redirect);
+            if (redirect) return withHeaders(setHeaders(redirect, robots));
         }
         // The header and footer layouts (phase 60), before the page renders: their generated styles
         // must be in the Content Security Policy, which is written once the page has answered.
@@ -123,7 +181,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         if (canResolve && !queryLink && response.status === 404) {
             // One call looks the path up and, when there's no rule, counts it for the 404 list.
             const redirect = legacyRedirect(await legacyUrl(legacyPath, true), legacyPath);
-            if (redirect) return withHeaders(redirect);
+            if (redirect) return withHeaders(setHeaders(redirect, robots));
         }
         // Cache tags (phase 17): without a header menu, every page's header lists the top
         // categories, so a category change must refresh every page. The menus are in the data
@@ -132,7 +190,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
             menus => menus.header.length > 0,
             () => false,
         );
-        return tagResponse(
+        const tagged = tagResponse(
             withHeaders(response, {
                 editorFrame: context.locals.preview?.mode === 'editor',
                 preview: !!context.locals.preview,
@@ -151,6 +209,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
                 ...(context.locals.chrome?.footer?.data.tags ?? []),
             ],
         );
+        // A staff preview browser (phase 27): its own, never stored (tagResponse already left it
+        // untagged: the cookie makes the request private, as in the VCL).
+        return setHeaders(tagged, staffToken ? { ...robots, 'cache-control': 'private, no-store' } : robots);
     } catch (error) {
         if (error instanceof CoreUnavailableError) return withHeaders(systemPage('unavailable'));
         if (error instanceof RateLimitedError) return withHeaders(systemPage('busy'));

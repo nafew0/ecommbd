@@ -100,6 +100,8 @@ Phase 26 (bulk edit, CSV, alerts, custom scripts) added one permission, **`Impor
 - **Stock alert settings** (the store's alert quantity, where the digest goes) are `UpdateProduct`, like the product settings; the home page's low-stock list is `ReadProduct`.
 - **Custom scripts** are `ManageTracking` or `UpdateStoreSettings`: the people who install tracking tags (owner, manager, marketing). **Turning them on for the cart and checkout pages needs `UpdateStoreSettings`** (the owner): those pages hold the customer's phone and address.
 
+Phase 27 (store controls) added no permission. Store status (maintenance mode, hide from search engines) is visible to every role (`ReadSettings`) and changed only with `UpdateStoreSettings` (the owner). The staff preview link is shown to holders of `UpdateStoreSettings` or `EditStorefront` (owner, manager, marketing), and only the owner can make a new one. VAT and the invoice logo are print settings (`ReadSettings` to see, `UpdateStoreSettings` to change); the storefront switches are theme settings (`EditStorefront`).
+
 ## Rules that hold for everyone
 
 - **The last owner stays.** The only active holder of the Owner role can't be demoted or deactivated. A deactivated owner doesn't count as another owner.

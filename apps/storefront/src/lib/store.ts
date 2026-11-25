@@ -3,7 +3,7 @@ import { DataCache } from './cache';
 import { type ResultOf, shopQuery } from './core';
 import type { Lang } from './i18n';
 import { type CustomScriptsConfig, NO_CUSTOM_SCRIPTS } from './custom-scripts';
-import { CUSTOM_SCRIPTS, MENUS, META_CONFIG, SETTINGS, TOP_COLLECTIONS } from './queries';
+import { CUSTOM_SCRIPTS, MENUS, META_CONFIG, SETTINGS, STORE_STATUS, TOP_COLLECTIONS } from './queries';
 
 /** Store-wide data every page needs, through the data cache (see cache.ts). */
 
@@ -11,6 +11,7 @@ export type StoreSettings = ResultOf<typeof SETTINGS>['bdStoreSettings'];
 export type Menus = ResultOf<typeof MENUS>['bdMenus'];
 export type TopCollections = ResultOf<typeof TOP_COLLECTIONS>['collections']['items'];
 export type MetaConfig = ResultOf<typeof META_CONFIG>['bdMetaConfig'];
+export type StorefrontStatus = ResultOf<typeof STORE_STATUS>['bdStorefrontStatus'];
 
 let instance: DataCache | undefined;
 
@@ -39,6 +40,19 @@ export function getSettings(): Promise<StoreSettings> {
         'settings',
         ['settings'],
         async () => (await shopQuery(SETTINGS, {}, 'bn')).bdStoreSettings,
+    );
+}
+
+/**
+ * Maintenance mode and "hide from search engines" (phase 27), with the store's settings in the data
+ * cache: a save purges it at once, and it expires within `CACHE_TTL_SECONDS` (60) anyway. When the
+ * core can't say, the page can't render either: the middleware shows its "unavailable" page.
+ */
+export function getStoreStatus(): Promise<StorefrontStatus> {
+    return dataCache().get(
+        'store-status',
+        ['settings'],
+        async () => (await shopQuery(STORE_STATUS, {}, 'bn')).bdStorefrontStatus,
     );
 }
 

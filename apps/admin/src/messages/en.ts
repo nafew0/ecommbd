@@ -3,6 +3,7 @@ import { couriers2En } from './couriers2';
 import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
 import { returnsEn } from './returns';
+import { storeControlsEn } from './store-controls';
 import { quantityOffersEn, reviewsEn } from './reviews';
 import { staffEn } from './staff';
 
@@ -19,6 +20,7 @@ export const en = {
     merchandising: merchandisingEn,
     couriers2: couriers2En,
     returns: returnsEn,
+    storeControls: storeControlsEn,
     appName: 'Store admin',
     common: {
         save: 'Save',
@@ -156,6 +158,7 @@ export const en = {
         reconciliation: 'COD reconciliation',
         reconciliationSettings: 'Reconciliation',
         activityLog: 'Activity log',
+        storeStatus: 'Store status',
     },
     attention: {
         title: 'Work waiting',
@@ -216,6 +219,7 @@ export const en = {
             menus: 'The links in your header and footer.',
             theme: 'Colours, font, buttons, header and the announcement bar for the whole store.',
             search: 'Other words for the same product, and searches that found nothing.',
+            storeStatus: 'Close the store for maintenance, or hide it from search engines.',
         },
         shopPages: 'Shop pages',
         shopPagesHint:
@@ -759,6 +763,7 @@ export const en = {
             page: (page: number, pages: number) => `Page ${page} of ${pages}`,
             reprint: 'Reprint',
             thanks: 'Thank you for your order!',
+            vatIncluded: 'VAT included',
             paymentTypes: { cod: 'Cash on delivery', advance: 'Advance paid', prepaid: 'Paid' },
         },
     },

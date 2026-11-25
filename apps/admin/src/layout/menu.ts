@@ -155,6 +155,8 @@ export const MENU: MenuGroup[] = [
             // The announcement bar and header layout are in Theme, footer links in Menus.
             link('theme', '/store/theme', '15', true, 'EditStorefront'),
             link('search', '/store/search', '13', true, 'ManageContent'),
+            // Maintenance mode and "hide from search engines": every role sees it, the owner changes it.
+            link('storeStatus', '/store/status', '27', true, 'ReadSettings'),
         ],
     },
     {

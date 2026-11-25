@@ -4,9 +4,11 @@ import {
     type PrintSettings,
     STICKER_SIZES,
 } from '@ecommbd/shared/print-settings';
+import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Field } from '../components/form/field';
+import { ImageUpload, type UploadedImage } from '../components/form/image-upload';
 import { Input, Select } from '../components/ui/input';
 import { SaveBar } from '../components/ui/save-bar';
 import { CollapsibleCard } from '../components/ui/disclosure';
@@ -26,7 +28,17 @@ const UPDATE = `
     }
 `;
 
-/** Settings → Invoices and stickers (roadmap phase 06): paper sizes, what shows, language, digits, footer. */
+/** The VAT rate as typed ("7.5", "১৫") → a number, or null while it isn't one. */
+function vatValue(text: string): number | null {
+    const ascii = banglaToAsciiDigits(text).trim();
+    if (!/^\d{1,2}(?:\.\d{1,2})?$/.test(ascii)) return null;
+    return Number(ascii);
+}
+
+/**
+ * Settings → Invoices and stickers (roadmap phase 06): paper sizes, what shows, language, digits,
+ * footer. Phase 27 added the VAT rate printed on invoices and a logo of the invoice's own.
+ */
 export function PrintSettingsPage() {
     const { messages: m } = useI18n();
     const { can } = useAuth();
@@ -36,12 +48,20 @@ export function PrintSettingsPage() {
     const query = useQuery({
         queryKey: ['printSettings'],
         queryFn: () =>
-            adminApi<{ bdPrintSettings: PrintSettings }>('{ bdPrintSettings }').then(r => r.bdPrintSettings),
+            adminApi<{ bdPrintSettings: PrintSettings; bdInvoiceLogo: UploadedImage | null }>(
+                '{ bdPrintSettings bdInvoiceLogo { id preview } }',
+            ),
     });
     const { draft, setDraft, load, dirty, discard } = useDraft<PrintSettings>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [logo, setLogo] = useState<UploadedImage | null>(null);
+    const [vatText, setVatText] = useState('');
     useEffect(() => {
-        if (query.data && !draft) load(query.data);
+        if (query.data && !draft) {
+            load(query.data.bdPrintSettings);
+            setLogo(query.data.bdInvoiceLogo);
+            setVatText(String(query.data.bdPrintSettings.vatPercent));
+        }
     }, [query.data, draft]);
     const save = useMutation({
         mutationFn: (input: PrintSettings) =>
@@ -55,6 +75,7 @@ export function PrintSettingsPage() {
             setErrors(errorMap(result.errors));
             if (result.settings) {
                 load(result.settings);
+                setVatText(String(result.settings.vatPercent));
                 toast.success(m.printSettings.saved);
                 void queryClient.invalidateQueries({ queryKey: ['printSettings'] });
             } else {
@@ -65,6 +86,7 @@ export function PrintSettingsPage() {
     });
     if (!draft) return <PageSkeleton />;
     const s = m.printSettings;
+    const c = m.storeControls.print;
     const invoice = (patch: Partial<PrintSettings['invoice']>) =>
         setDraft({ ...draft, invoice: { ...draft.invoice, ...patch } });
     const sticker = (patch: Partial<PrintSettings['sticker']>) =>
@@ -114,6 +136,27 @@ export function PrintSettingsPage() {
                             disabled={!canEdit}
                             onChange={value => invoice({ showLogo: value })}
                         />
+                        {draft.invoice.showLogo && (
+                            <Field
+                                label={c.invoiceLogo}
+                                hint={c.invoiceLogoHint}
+                                error={errors['invoice.logoAssetId']}
+                                optional
+                            >
+                                {control => (
+                                    <ImageUpload
+                                        {...control}
+                                        value={logo}
+                                        maxMegabytes={2}
+                                        disabled={!canEdit}
+                                        onChange={image => {
+                                            setLogo(image);
+                                            invoice({ logoAssetId: image?.id ?? null });
+                                        }}
+                                    />
+                                )}
+                            </Field>
+                        )}
                         <Switch
                             label={s.showStoreAddress}
                             checked={draft.invoice.showStoreAddress}
@@ -132,6 +175,30 @@ export function PrintSettingsPage() {
                             disabled={!canEdit}
                             onChange={value => invoice({ showReturnPolicy: value })}
                         />
+                    </CardBody>
+                </Card>
+                <Card>
+                    <CardHeader title={c.vat} />
+                    <CardBody>
+                        <Field label={c.vatPercent} hint={c.vatHint} error={errors.vatPercent}>
+                            {control => (
+                                <Input
+                                    {...control}
+                                    inputMode="decimal"
+                                    className="w-32"
+                                    value={vatText}
+                                    maxLength={5}
+                                    disabled={!canEdit}
+                                    aria-invalid={vatValue(vatText) === null ? true : undefined}
+                                    onChange={event => {
+                                        setVatText(event.target.value);
+                                        const value = vatValue(event.target.value);
+                                        if (value !== null) setDraft({ ...draft, vatPercent: value });
+                                    }}
+                                    onBlur={() => setVatText(String(draft.vatPercent))}
+                                />
+                            )}
+                        </Field>
                     </CardBody>
                 </Card>
                 <Card>
@@ -243,7 +310,11 @@ export function PrintSettingsPage() {
                         dirty={dirty}
                         saving={save.isPending}
                         saveLabel={m.settings.save}
-                        onDiscard={discard}
+                        onDiscard={() => {
+                            discard();
+                            setLogo(query.data?.bdInvoiceLogo ?? null);
+                            setVatText(String(query.data?.bdPrintSettings.vatPercent ?? 0));
+                        }}
                     />
                 )}
             </form>

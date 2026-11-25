@@ -3,6 +3,7 @@ import {
     checkThemeInput,
     contrastRatio,
     defaultThemeSettings,
+    defaultThemeSwitches,
     hasDefaultColours,
     luminance,
     mix,
@@ -57,6 +58,27 @@ describe('theme settings', () => {
     it('keeps the announcement when switching themes', () => {
         const announcement = { enabled: false, text: { bn: 'ঈদ অফার', en: 'Eid offer' } };
         expect(defaultThemeSettings('bazaar', announcement).announcement).toEqual(announcement);
+    });
+
+    it('keeps the storefront switches when switching themes (phase 27)', () => {
+        expect(defaultThemeSettings('minimal').switches).toEqual(defaultThemeSwitches());
+        expect(defaultThemeSwitches()).toEqual({ cart: 'drawer', breadcrumbs: true, backToTop: false });
+        const switches = { cart: 'page', breadcrumbs: false, backToTop: true } as const;
+        expect(defaultThemeSettings('bazaar', undefined, switches).switches).toEqual(switches);
+    });
+
+    it('reads the storefront switches, keeping the old behaviour for anything missing or wrong', () => {
+        expect(
+            readThemeSettings({ switches: { cart: 'page', breadcrumbs: false, backToTop: true } }).switches,
+        ).toEqual({
+            cart: 'page',
+            breadcrumbs: false,
+            backToTop: true,
+        });
+        expect(
+            readThemeSettings({ switches: { cart: 'popup', breadcrumbs: 'no', backToTop: 1 } }).switches,
+        ).toEqual(defaultThemeSwitches());
+        expect(readThemeSettings({ switches: 'on' }).switches).toEqual(defaultThemeSwitches());
     });
 
     it('reads stored settings leniently', () => {
@@ -141,6 +163,16 @@ describe('stylesheet', () => {
             'data-header': 'left',
             'data-cards': 'plain',
             'data-logo': 'm',
+            'data-cart-opens': 'drawer',
+            'data-back-to-top': 'off',
+        });
+        const switched = {
+            ...settings,
+            switches: { cart: 'page', breadcrumbs: true, backToTop: true },
+        } as const;
+        expect(themeAttributes(switched)).toMatchObject({
+            'data-cart-opens': 'page',
+            'data-back-to-top': 'on',
         });
         const changed = { ...settings, colours: { ...settings.colours, accent: '#006a4e' } };
         expect(themeVersion(changed)).not.toBe(themeVersion(settings));

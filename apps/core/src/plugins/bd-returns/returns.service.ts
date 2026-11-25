@@ -73,6 +73,8 @@ export interface ReturnItemsInput {
     confirm: boolean;
     /** Staff accept a return that comes after the store's return window. */
     confirmLate?: boolean | null;
+    /** Why a late return is accepted (phase 27): required then, written in the order's timeline. */
+    lateReason?: string | null;
 }
 
 export interface ExchangeInput {
@@ -514,6 +516,8 @@ export class ReturnsService {
         if (!isReturnReason(input.reason)) throw refuse('invalid-reason');
         const note = cleanText(input.note ?? '');
         if (textLength(note) > RETURN_LIMITS.note) throw refuse('note-too-long');
+        const lateReason = cleanText(input.lateReason ?? '');
+        if (textLength(lateReason) > RETURN_LIMITS.lateReason) throw refuse('late-reason-too-long');
         const refundAmount = input.refundAmount ?? 0;
         if (!Number.isSafeInteger(refundAmount) || refundAmount < 0 || !isWholeTaka(refundAmount))
             throw refuse('invalid-amount');
@@ -528,8 +532,10 @@ export class ReturnsService {
             if (order.state !== 'Delivered' && order.state !== 'PartiallyDelivered')
                 throw refuse('not-delivered');
             const deliveredAt = await this.deliveredAt(txCtx, order.id);
-            if (returnWindowPassed(deliveredAt, returns.returnWindowDays) && !input.confirmLate)
-                throw refuse('return-window');
+            // After the return window, staff may still accept it, with a reason (phase 27).
+            const late = returnWindowPassed(deliveredAt, returns.returnWindowDays);
+            if (late && !input.confirmLate) throw refuse('return-window');
+            if (late && !lateReason) throw refuse('late-reason-required');
             const lines = order.lines.filter(line => line.quantity > 0);
             const back: Array<{ line: OrderLine; quantity: number }> = [];
             for (const given of input.lines) {
@@ -559,12 +565,10 @@ export class ReturnsService {
                 // Everything came back: the order is reversed. The order process makes the record.
                 const moved = await this.orderService.transitionToState(txCtx, order.id, 'Returned' as never);
                 if (isGraphQlErrorResult(moved)) throw refuse('already-changed');
-                record = await this.connection
-                    .getRepository(txCtx, BdOrderReturn)
-                    .findOneOrFail({
-                        where: { orderId: order.id, status: 'awaiting' },
-                        order: { id: 'DESC' },
-                    });
+                record = await this.connection.getRepository(txCtx, BdOrderReturn).findOneOrFail({
+                    where: { orderId: order.id, status: 'awaiting' },
+                    order: { id: 'DESC' },
+                });
             } else {
                 let salesReversed = 0;
                 let costReversed: number | null = 0;
@@ -593,17 +597,15 @@ export class ReturnsService {
                     { salesReversed, costReversed },
                 );
             }
-            await this.connection
-                .getRepository(txCtx, BdOrderReturn)
-                .update(record.id, {
-                    reason: input.reason,
-                    note: note || record.note,
-                    refundDue: refundAmount,
-                });
+            await this.connection.getRepository(txCtx, BdOrderReturn).update(record.id, {
+                reason: input.reason,
+                note: note || record.note,
+                refundDue: refundAmount,
+            });
             await this.orderService.addNoteToOrder(txCtx, {
                 id: order.id,
                 isPublic: false,
-                note: `Returned after delivery: ${backUnits} of ${keptUnits} items (${record.returnNumber}, ${input.reason}); refund due ${refundAmount / 100}${note ? `. ${note}` : ''}`,
+                note: `Returned after delivery: ${backUnits} of ${keptUnits} items (${record.returnNumber}, ${input.reason}); refund due ${refundAmount / 100}${note ? `. ${note}` : ''}${late ? `. Accepted after the ${returns.returnWindowDays}-day return window: ${lateReason}` : ''}`,
             });
             await this.events.publish(
                 new BdActivityEvent(txCtx, {
@@ -616,6 +618,7 @@ export class ReturnsService {
                         items: backUnits,
                         refundDue: refundAmount,
                         reason: input.reason,
+                        ...(late ? { lateReason } : {}),
                     },
                 }),
             );

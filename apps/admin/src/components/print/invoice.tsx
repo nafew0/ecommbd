@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { type PrintOrder, quantityWithUnit } from '../../lib/print';
 import { paginateRows, PX_PER_MM } from '../../lib/paginate';
 import { Barcode } from './barcode';
-import { footerLine, Page, ReprintStamp, storeName, type TemplateProps } from './common';
+import { footerLine, Page, ReprintStamp, storeName, type TemplateProps, vatLine } from './common';
 
 type Kind = 'invoice' | 'slip';
 
@@ -219,7 +219,9 @@ function LineRow({
                 {line.name}
                 {line.sku && <span className="block text-[8pt] text-black/60">{line.sku}</span>}
             </td>
-            <td className={`${cell} text-right`}>{quantityWithUnit(format.number(line.quantity), line.unit)}</td>
+            <td className={`${cell} text-right`}>
+                {quantityWithUnit(format.number(line.quantity), line.unit)}
+            </td>
             {kind === 'invoice' ? (
                 <>
                     <td className={`${cell} text-right whitespace-nowrap`}>
@@ -238,6 +240,7 @@ function LineRow({
 
 function Totals({ order, settings, labels, format, kind }: PartProps) {
     const row = 'flex justify-between gap-4';
+    const vat = vatLine(order, settings, labels, format);
     return (
         <div className="mt-3 space-y-2 text-[10pt]">
             {kind === 'invoice' && (
@@ -260,6 +263,12 @@ function Totals({ order, settings, labels, format, kind }: PartProps) {
                         <span>{labels.total}</span>
                         <span>{format.money(order.total ?? 0)}</span>
                     </p>
+                    {vat && (
+                        <p className={`${row} text-[9pt]`} data-vat>
+                            <span>{vat.label}</span>
+                            <span>{vat.amount}</span>
+                        </p>
+                    )}
                     {(order.paid ?? 0) > 0 && (
                         <p className={row}>
                             <span>{labels.paid}</span>

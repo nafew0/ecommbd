@@ -31,7 +31,14 @@ const order: PrintOrder = {
             linePrice: 250000,
             unit: null,
         },
-        { name: 'Silk Saree', sku: 'SAREE-1', quantity: 1, unitPrice: 450000, linePrice: 450000, unit: 'পিস' },
+        {
+            name: 'Silk Saree',
+            sku: 'SAREE-1',
+            quantity: 1,
+            unitPrice: 450000,
+            linePrice: 450000,
+            unit: 'পিস',
+        },
     ],
     subtotal: 700000,
     discount: 20000,
@@ -39,6 +46,7 @@ const order: PrintOrder = {
     total: 686000,
     paid: 6000,
     codDue: 680000,
+    vatIncluded: null,
     paymentType: 'advance',
     paymentMethods: ['bKash'],
     printedAt: null,
@@ -113,6 +121,25 @@ describe('print templates', () => {
         expect(html).toContain('৳৬,৮০০');
         // Phone numbers keep Latin digits for couriers.
         expect(html).toContain('01712-345678');
+    });
+
+    it('shows "VAT included" with its amount when the store has a VAT rate (phase 27)', () => {
+        const withVat = (language: PrintLanguage) => ({
+            ...props(language, settings => {
+                settings.vatPercent = 7.5;
+            }),
+            orders: [{ ...order, vatIncluded: 47_000 }],
+        });
+        const invoice = renderToStaticMarkup(<InvoiceDocuments {...withVat('both')} kind="invoice" />);
+        expect(invoice).toContain('ভ্যাট অন্তর্ভুক্ত / VAT included (7.5%)');
+        expect(invoice).toContain('৳470');
+        const receipt = renderToStaticMarkup(
+            <ReceiptDocuments {...withVat('en')} onHeight={() => undefined} />,
+        );
+        expect(receipt).toContain('VAT included (7.5%)');
+        // No rate, no line.
+        const none = renderToStaticMarkup(<InvoiceDocuments {...props('en')} kind="invoice" />);
+        expect(none).not.toContain('VAT');
     });
 
     it('renders an 80 mm receipt', () => {

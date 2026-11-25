@@ -46,6 +46,8 @@ export * from './sms';
 export * from './sslcommerz-sign';
 export * from './ssrf';
 export * from './store-settings';
+export * from './store-status';
 export * from './text';
 export * from './time';
+export * from './vat';
 export * from './woo';

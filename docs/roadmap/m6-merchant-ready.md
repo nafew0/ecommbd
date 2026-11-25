@@ -374,6 +374,28 @@ Loyalty points, gift cards (later).
 | Depends on | 12, 06, 17 |
 | Size | M |
 
+**Built 2026-11-26 (status: Review).** New plugin `bd-store-status`, one add-only migration (`store-controls`: hard purges), no new permission or environment setting. Decisions are in [decisions.md](../decisions.md) (rows "Phase 27").
+
+- **Built:**
+  - Maintenance mode in Online store → Store status: a "back soon" page (503 with `Retry-After`, no script, Bangla and English, the store's name or logo, a message and "back by" time). Cart and checkout are closed; thank-you and tracking pages stay open.
+  - A staff preview link: a random token, a cookie, `private, no-store`, passed by Varnish, renewable by the owner.
+  - Hide from search engines: `noindex, nofollow` meta and header, robots.txt `Disallow: /`, warnings on the screen and the home page.
+  - Both purge the whole store hard, again 10 s later, and Varnish keeps the "back soon" page only 10 s. Checked against the real Varnish image: no stale page either way, robots.txt and meta within seconds.
+  - VAT rate on invoices and receipts ("VAT included", products after discounts, whole taka half up).
+  - A separate invoice logo through the image pipeline.
+  - Storefront switches in the theme: cart drawer or cart page, breadcrumbs, back to top (CSS only).
+  - A reason required for returns after the return window.
+- **Already there:** order, return and replacement number prefixes (phases 04 and 25; tests now show earlier numbers stay); the return window (phase 25).
+- **Not built:**
+  - Showing the return window to shoppers.
+  - A block on the Shop API during maintenance (a direct API client could still order).
+  - A rate limit on the preview-token check (the token can't be guessed).
+  - VAT on delivery, VAT per line, the store's BIN and the Mushak 6.3 invoice.
+  - A logo on the 80 mm receipt.
+  - A Bangla help draft, and the hard purge in `docs/runbooks/storefront-cache.md`.
+- **Verified:** the full `npm run test:speed` (Lighthouse) runs after phase 29; here only its new maintenance test ran, through Varnish.
+- **Done when:** both items are demonstrated (real Varnish run; browser spec `tests/browser/store-controls.spec.ts`, desktop and phone, Bangla).
+
 **Goal.** The small store settings competitors have, done properly.
 
 ### Build

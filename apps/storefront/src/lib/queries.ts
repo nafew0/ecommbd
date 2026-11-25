@@ -624,6 +624,28 @@ export const CUSTOM_SCRIPTS = graphql(`
     }
 `);
 
+/** Maintenance mode and "hide from search engines" (phase 27), read by the middleware for every request. */
+export const STORE_STATUS = graphql(`
+    query StorefrontStatus {
+        bdStorefrontStatus {
+            maintenance
+            maintenanceMessage {
+                bn
+                en
+            }
+            backBy
+            hideFromSearch
+        }
+    }
+`);
+
+/** Whether a staff preview link's token is the store's current one (phase 27). Never cached. */
+export const STORE_PREVIEW_VALID = graphql(`
+    query StorePreviewValid($token: String!) {
+        bdStorePreviewValid(token: $token)
+    }
+`);
+
 export const META_CONFIG = graphql(`
     query MetaConfig {
         bdMetaConfig {

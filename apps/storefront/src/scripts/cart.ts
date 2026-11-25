@@ -155,7 +155,9 @@ export async function openCart(): Promise<boolean> {
 
 /**
  * The product page's form: "Add to cart" adds in place and opens the drawer; "Buy now" posts as
- * usual and lands on checkout. The price follows the chosen variation.
+ * usual and lands on checkout. The price follows the chosen variation. When the theme says "go to
+ * the cart page" (phase 27, `data-cart-opens="page"` on `<html>`), "Add to cart" posts as usual
+ * too and lands on the cart page.
  */
 export function enhanceBuyForm(form: HTMLFormElement) {
     const price = document.querySelector<HTMLElement>('.price-large .price-now');
@@ -166,7 +168,12 @@ export function enhanceBuyForm(form: HTMLFormElement) {
     });
     form.addEventListener('submit', event => {
         const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
-        if (submitter?.value !== 'add' || form.dataset.plain) return;
+        if (
+            submitter?.value !== 'add' ||
+            form.dataset.plain ||
+            document.documentElement.dataset.cartOpens === 'page'
+        )
+            return;
         event.preventDefault();
         parts ??= build();
         submitter.disabled = true;

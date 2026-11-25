@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react';
 import { Link } from 'react-router';
 import { Dashboard } from '../components/dashboard';
 import { Page } from '../components/ui/layout';
-import { Card, CardBody, CardHeader, PageHeader } from '../components/ui/misc';
+import { Alert, Card, CardBody, CardHeader, PageHeader } from '../components/ui/misc';
 import { StatTile } from '../components/ui/stat';
 import { adminApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -31,6 +31,7 @@ export function HomePage() {
     return (
         <Page width="full">
             <PageHeader title={m.home.greeting(user?.name ?? '')} description={m.home.intro} />
+            {can('ReadSettings') && <StoreStatusNotice />}
             {can('ReadOrder') && <OrderWidgets />}
             {can('ReadOrder') && <CourierWidgets />}
             {(can('ReadProduct') || can('ReadCatalog')) && <LowStockWidget />}
@@ -51,6 +52,36 @@ export function HomePage() {
                 </Card>
             )}
         </Page>
+    );
+}
+
+/**
+ * Store controls (roadmap phase 27): a warning while the store is closed for maintenance or hidden
+ * from search engines, so nobody forgets to switch it back. Nothing at all otherwise.
+ */
+function StoreStatusNotice() {
+    const { messages: m } = useI18n();
+    const t = m.storeControls.home;
+    const query = useQuery({
+        queryKey: ['storeStatus', 'home'],
+        queryFn: () =>
+            adminApi<{
+                bdStoreStatus: { settings: { maintenance: { enabled: boolean }; hideFromSearch: boolean } };
+            }>('{ bdStoreStatus { settings } }').then(result => result.bdStoreStatus.settings),
+        refetchInterval: 5 * 60_000,
+    });
+    const status = query.data;
+    if (!status || (!status.maintenance.enabled && !status.hideFromSearch)) return null;
+    return (
+        <div className="mb-6 max-w-3xl" data-testid="store-status-notice">
+            <Alert tone="warning">
+                {status.maintenance.enabled && <p className="font-semibold">{t.closed}</p>}
+                {status.hideFromSearch && <p className="font-semibold">{t.hidden}</p>}
+                <Link to="/store/status" className="mt-1 inline-block font-semibold underline">
+                    {t.manage}
+                </Link>
+            </Alert>
+        </div>
     );
 }
 

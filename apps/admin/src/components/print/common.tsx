@@ -61,6 +61,23 @@ export function storeName(store: PrintStore, language: PrintLanguage): string {
     return bilingual(store.name, language);
 }
 
+/**
+ * "VAT included (15%)" and its amount (phase 27): prices include VAT, so it is shown, not added.
+ * Null when the store has no VAT rate (or on a packing slip).
+ */
+export function vatLine(
+    order: { vatIncluded: number | null },
+    settings: PrintSettings,
+    labels: DocLabels,
+    format: PrintFormat,
+): { label: string; amount: string } | null {
+    if (order.vatIncluded === null || !settings.vatPercent) return null;
+    return {
+        label: `${labels.vatIncluded} (${format.number(settings.vatPercent)}%)`,
+        amount: format.money(order.vatIncluded),
+    };
+}
+
 /** The footer line: the merchant's own text, or the start of the return policy. */
 export function footerLine(store: PrintStore, settings: PrintSettings): string {
     const own = bilingual(settings.footerText, settings.language);

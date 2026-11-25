@@ -73,6 +73,15 @@ const SETTLE = 'listing-settle';
 const SETTLE_READY = 'listing-settle:ready';
 /** `boundary` of the purge-all that ends a WooCommerce import (or replaces it if the import dies). */
 const IMPORT_CATCHUP = 'import-catchup';
+/** `boundary` of the second hard purge that follows each hard one (phase 27). */
+const HARD_FOLLOW_UP = 'hard-follow-up';
+
+/**
+ * A hard purge (the store opened, closed or hid itself, phase 27) is sent again this much later:
+ * a page that was being drawn with the old setting at the moment of the first is stored after it,
+ * and the second removes it. Longer than a page can take (the storefront gives the core 5 s).
+ */
+const HARD_FOLLOW_UP_MS = 10_000;
 
 /** While the search index is busy, look again this often. */
 const SETTLE_RECHECK_MS = 2000;
@@ -105,8 +114,9 @@ const UNCACHED_PATH = /^\/(?:en\/|bn\/)?(?:cart|checkout|account|track|t|search)
  *    transaction (blocking event handlers run inside it), so a rolled-back change purges nothing
  *    and a committed one is never lost.
  * 2. **Delivery.** The worker (only where jobs run, every 250 ms) delivers due rows per channel: the
- *    data cache first, then a soft purge in Varnish. Rows written within the 2-second batching
- *    window go out together, so a bulk edit is one purge. A failed delivery keeps its rows.
+ *    data cache first, then a soft purge in Varnish (a hard one for a store status change, phase
+ *    27). Rows written within the 2-second batching window go out together, so a bulk edit is one
+ *    purge. A failed delivery keeps its rows.
  * 3. **Precise tags.** A product change refreshes that product's pages and the listings, not the
  *    content pages (see tags.ts). Listings get a second refresh once the search index, which
  *    the worker updates on its own, has caught up.
@@ -237,7 +247,9 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
     private listen() {
         // Our own plugins (pages, menus, settings, theme, layouts, sales pages): the tags they name.
         this.on('cache-storefront-changed', [StorefrontChangedEvent], e =>
-            isWooImportContext(e.ctx) ? Promise.resolve() : this.enqueue(e.ctx, e.tags, { all: e.all }),
+            isWooImportContext(e.ctx)
+                ? Promise.resolve()
+                : this.enqueue(e.ctx, e.tags, { all: e.all, hard: e.hard }),
         );
 
         // A product, its variants or the channels it's in: its own pages (product, sales pages,
@@ -419,9 +431,15 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
 
     /**
      * Writes a purge to the outbox, in `ctx`'s transaction when there is one. It goes out with the
-     * next batch (about `batchMs` from now). `settle` also schedules the listing follow-up.
+     * next batch (about `batchMs` from now). `settle` also schedules the listing follow-up; `hard`
+     * makes the delivery it goes out with a hard purge (see {@link purgeVarnish}), and schedules the
+     * same hard purge once more, 10 seconds later (see HARD_FOLLOW_UP_MS).
      */
-    async enqueue(ctx: RequestContext, tags: string[], options: { all?: boolean; settle?: boolean } = {}) {
+    async enqueue(
+        ctx: RequestContext,
+        tags: string[],
+        options: { all?: boolean; settle?: boolean; hard?: boolean } = {},
+    ) {
         const clean = cleanTags(tags);
         if (!clean.length && !options.all) return;
         const channelId = Number(ctx.channelId);
@@ -431,9 +449,22 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
                 channelId,
                 tags: clean,
                 all: !!options.all,
+                hard: !!options.hard,
                 dueAt: new Date(Date.now() + this.batchMs),
             }),
         );
+        if (options.hard) {
+            await repo.save(
+                new CachePurgeRequest({
+                    channelId,
+                    tags: clean,
+                    all: false,
+                    hard: true,
+                    boundary: HARD_FOLLOW_UP,
+                    dueAt: new Date(Date.now() + this.batchMs + HARD_FOLLOW_UP_MS),
+                }),
+            );
+        }
         if (options.settle) await this.scheduleSettle(repo, channelId);
     }
 
@@ -603,7 +634,11 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
                     all,
                 );
                 await this.invalidateData(delivery.dataTags);
-                if (this.options.purgeUrl) await this.purgeVarnish(delivery.header);
+                if (this.options.purgeUrl)
+                    await this.purgeVarnish(
+                        delivery.header,
+                        rows.some(row => row.hard),
+                    );
                 await repo.delete({ id: In(rows.map(row => row.id)) });
                 warm = all;
             })
@@ -680,11 +715,19 @@ export class CachePurgeService implements OnApplicationBootstrap, OnModuleDestro
         );
     }
 
-    /** One soft purge in Varnish: the old pages stay available (grace) while new ones render. */
-    private async purgeVarnish(header: string) {
+    /**
+     * One purge in Varnish: soft (the old pages stay available, grace, while new ones render), or
+     * hard (phase 27: the store opened or closed, or was hidden from search engines; the pages are
+     * removed outright, so no shopper or crawler gets an old copy).
+     */
+    private async purgeVarnish(header: string, hard = false) {
         const response = await this.varnish.request(this.options.purgeUrl!, {
             method: 'PURGE',
-            headers: { 'X-Purge-Token': this.options.purgeSecret!, 'X-Purge-Tags': header },
+            headers: {
+                'X-Purge-Token': this.options.purgeSecret!,
+                'X-Purge-Tags': header,
+                ...(hard ? { 'X-Purge-Mode': 'hard' } : {}),
+            },
         });
         if (response.status !== 200) throw new Error(`Varnish refused the purge (HTTP ${response.status})`);
     }

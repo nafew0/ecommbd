@@ -41,6 +41,8 @@ export const printAdminApiExtensions = gql`
         paid: Money
         "What the courier collects"
         codDue: Money
+        "The VAT inside the products' price after discounts (phase 27), whole taka; null without a VAT rate and on packing slips"
+        vatIncluded: Money
         "cod, advance or prepaid"
         paymentType: String!
         paymentMethods: [String!]!
@@ -58,6 +60,7 @@ export const printAdminApiExtensions = gql`
         area: String!
         districtId: String!
         thanaId: String!
+        "The invoice logo (phase 27), else the store logo"
         logo: Asset
         "The first paragraph of the return policy"
         returnPolicy: BdPrintText!
@@ -94,12 +97,14 @@ export const printAdminApiExtensions = gql`
         bdPrintData(orderIds: [ID!]!, document: String!): BdPrintData!
         "PrintSettings from @ecommbd/shared"
         bdPrintSettings: JSON!
+        "The invoice's own logo (phase 27), or null"
+        bdInvoiceLogo: Asset
     }
 
     extend type Mutation {
         "Records that a document was printed, so later prints say Reprint. Returns how many orders."
         markBdOrdersPrinted(orderIds: [ID!]!, document: String!): Int!
-        "Needs the UpdateStoreSettings permission."
+        "Needs the UpdateStoreSettings permission. A VAT rate and an invoice logo since phase 27."
         updateBdPrintSettings(input: JSON!): BdUpdatePrintSettingsResult!
     }
 `;

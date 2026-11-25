@@ -16,6 +16,8 @@ export class CachePurgeRequest extends VendureEntity {
     @Column({ type: 'jsonb' }) tags: string[];
     /** Purge the whole store, then warm it up (imports, theme switches). */
     @Column({ default: false }) all: boolean;
+    /** Remove the pages outright, without serving the old copy meanwhile (phase 27: store status). */
+    @Column({ default: false }) hard: boolean;
     @Column() dueAt: Date;
     /**
      * Null for an ordinary change, delivered with the next batch. Otherwise a scheduled purge that

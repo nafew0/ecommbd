@@ -145,8 +145,10 @@ const query = Astro.url.pathname.endsWith('/search/') ? (Astro.url.searchParams.
     }
 
     // The cart (phase 14): the count from the cookie the cart sets (no request, pages stay
-    // cacheable); the cart button opens the drawer, loaded on first use.
+    // cacheable); the cart button opens the drawer, loaded on first use, unless the theme says
+    // "go to the cart page" (phase 27): then it is a plain link.
     const cart = document.querySelector<HTMLAnchorElement>('[data-cart-link]');
+    const cartPage = document.documentElement.dataset.cartOpens === 'page';
     const count = Number(/(?:^|; )cart_count=(\d+)/.exec(document.cookie)?.[1] ?? 0);
     const badge = cart?.querySelector<HTMLElement>('[data-cart-count]');
     if (badge && count > 0) {
@@ -155,7 +157,8 @@ const query = Astro.url.pathname.endsWith('/search/') ? (Astro.url.searchParams.
     }
     const onCartPages = /\/(cart|checkout)\//.test(location.pathname);
     cart?.addEventListener('click', event => {
-        if (onCartPages || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        if (cartPage || onCartPages || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+            return;
         event.preventDefault();
         void import('../scripts/cart').then(async module => {
             if (!(await module.openCart())) location.assign(cart.href);

@@ -44,6 +44,8 @@ import { BdStaffPlugin } from './bd-staff';
 import { BdBulkPlugin } from './bd-bulk';
 import { BdCustomScriptsPlugin } from './bd-custom-scripts';
 import { BdStockAlertsPlugin } from './bd-stock-alerts';
+// Phase 27: maintenance mode and "hide from search engines" (its store-defaults step runs last).
+import { BdStoreStatusPlugin } from './bd-store-status';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -206,6 +208,7 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
         BdBulkPlugin,
         BdStockAlertsPlugin,
         BdCustomScriptsPlugin,
+        BdStoreStatusPlugin.init({ storefrontUrl: options.previewStorefrontUrl ?? options.storefrontUrl }),
         MerchantAdminPlugin.init({
             appDir: ADMIN_APP_DIR,
             imageOrigins: options.assetUrlPrefix ? [new URL(options.assetUrlPrefix).origin] : [],

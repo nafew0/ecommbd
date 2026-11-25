@@ -100,6 +100,8 @@ describe('menu', () => {
             '/store/menus',
             '/store/theme',
             '/store/search',
+            // Phase 27: maintenance mode and hiding from search engines.
+            '/store/status',
         ]);
         expect(areaOf('/sales-pages')).toBe('store');
         expect(areaOf('/store')).toBe('store');

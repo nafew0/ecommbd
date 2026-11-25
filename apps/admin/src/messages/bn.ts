@@ -5,6 +5,7 @@ import { couriers2Bn } from './couriers2';
 import { merchandisingBn } from './merchandising';
 import { migrationBn } from './migration';
 import { returnsBn } from './returns';
+import { storeControlsBn } from './store-controls';
 import { quantityOffersBn, reviewsBn } from './reviews';
 import { staffBn } from './staff';
 
@@ -22,6 +23,7 @@ export const bn: Messages = {
     merchandising: merchandisingBn,
     couriers2: couriers2Bn,
     returns: returnsBn,
+    storeControls: storeControlsBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',
@@ -159,6 +161,7 @@ export const bn: Messages = {
         reconciliation: 'COD রিকনসিলিয়েশন',
         reconciliationSettings: 'রিকনসিলিয়েশন',
         activityLog: 'কার্যক্রমের লগ',
+        storeStatus: 'স্টোরের অবস্থা',
     },
     attention: {
         title: 'বাকি কাজ',
@@ -219,6 +222,7 @@ export const bn: Messages = {
             menus: 'হেডার আর ফুটারের লিংক।',
             theme: 'পুরো স্টোরের রং, ফন্ট, বাটন, হেডার আর ঘোষণার বার।',
             search: 'একই পণ্যের অন্য নাম, আর যে খোঁজে কিছু পাওয়া যায়নি।',
+            storeStatus: 'মেইনটেন্যান্সের জন্য স্টোর বন্ধ রাখুন, বা সার্চ ইঞ্জিন থেকে লুকান।',
         },
         shopPages: 'শপের পেজ',
         shopPagesHint:
@@ -760,6 +764,7 @@ export const bn: Messages = {
             page: (page: number, pages: number) => `পেজ ${n(page)} / ${n(pages)}`,
             reprint: 'আবার প্রিন্ট',
             thanks: 'অর্ডারের জন্য ধন্যবাদ!',
+            vatIncluded: 'ভ্যাট অন্তর্ভুক্ত',
             paymentTypes: {
                 cod: 'ক্যাশ অন ডেলিভারি',
                 advance: 'অগ্রিম পেমেন্ট হয়েছে',

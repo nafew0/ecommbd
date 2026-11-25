@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { PX_PER_MM } from '../../lib/paginate';
 import { quantityWithUnit } from '../../lib/print';
 import { Barcode } from './barcode';
-import { footerLine, ReprintStamp, storeName, type TemplateProps } from './common';
+import { footerLine, ReprintStamp, storeName, type TemplateProps, vatLine } from './common';
 
 export const RECEIPT_WIDTH_MM = 80;
 
@@ -54,7 +54,8 @@ export function ReceiptDocuments(props: TemplateProps & { onHeight(mm: number): 
                             <p className="break-words">{line.name}</p>
                             <p className={row}>
                                 <span>
-                                    {quantityWithUnit(format.number(line.quantity), line.unit)} × {format.money(line.unitPrice ?? 0)}
+                                    {quantityWithUnit(format.number(line.quantity), line.unit)} ×{' '}
+                                    {format.money(line.unitPrice ?? 0)}
                                 </span>
                                 <span>{format.money(line.linePrice ?? 0)}</span>
                             </p>
@@ -79,6 +80,7 @@ export function ReceiptDocuments(props: TemplateProps & { onHeight(mm: number): 
                         <span>{labels.total}</span>
                         <span>{format.money(order.total ?? 0)}</span>
                     </p>
+                    <VatRow vat={vatLine(order, settings, labels, format)} className={`${row} text-[8pt]`} />
                     {(order.paid ?? 0) > 0 && (
                         <p className={row}>
                             <span>{labels.paid}</span>
@@ -101,5 +103,16 @@ export function ReceiptDocuments(props: TemplateProps & { onHeight(mm: number): 
                 </section>
             ))}
         </div>
+    );
+}
+
+/** "VAT included (15%)" with its amount (phase 27), when the store has a VAT rate. */
+function VatRow({ vat, className }: { vat: { label: string; amount: string } | null; className: string }) {
+    if (!vat) return null;
+    return (
+        <p className={className} data-vat>
+            <span>{vat.label}</span>
+            <span>{vat.amount}</span>
+        </p>
     );
 }

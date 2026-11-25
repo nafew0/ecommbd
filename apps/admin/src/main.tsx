@@ -698,6 +698,13 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'store/status',
+                            lazy: () =>
+                                import('./pages/store-status').then(module => ({
+                                    Component: module.StoreStatusPage,
+                                })),
+                        },
+                        {
                             path: 'ui-kit',
                             lazy: () =>
                                 import('./pages/ui-kit').then(module => ({ Component: module.UiKitPage })),

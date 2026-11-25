@@ -611,6 +611,16 @@ describe('a parcel that comes back undelivered', () => {
         );
     });
 
+    it('keeps its number when the return prefix changes (phase 27: numbers are stored)', async () => {
+        const before = (await adminClient.query(LOOKUP, { code: order.consignment })).bdReturnLookup;
+        const number = before.returns[0].returnNumber as string;
+        await setReturns({ returnNumberPrefix: 'RX' });
+        const after = (await adminClient.query(LOOKUP, { code: number })).bdReturnLookup;
+        expect(after.returns[0]).toMatchObject({ id: returnId, returnNumber: number });
+        expect(number).toMatch(/^RT-\d+$/);
+        await setReturns({});
+    });
+
     it('refuses a split that does not add up, a missing reason and a charge with poisha', async () => {
         const line = { orderLineId: order.lineId, restock: 1, damaged: 1 };
         const refused = async (input: Record<string, unknown>) =>
@@ -926,10 +936,28 @@ describe('goods returned after delivery', () => {
             confirm: true,
         };
         await expect(adminClient.query(RETURN_ITEMS, { input })).rejects.toThrow(/return window has passed/);
+        // Phase 27: past the window, staff say why they accept it; the reason goes in the timeline.
+        await expect(
+            adminClient.query(RETURN_ITEMS, { input: { ...input, confirmLate: true, lateReason: '   ' } }),
+        ).rejects.toThrow(/write why you are accepting/);
+        await expect(
+            adminClient.query(RETURN_ITEMS, {
+                input: { ...input, confirmLate: true, lateReason: 'ক'.repeat(201) },
+            }),
+        ).rejects.toThrow(/reason for a late return is too long/);
         const { returnBdOrderItems } = await adminClient.query(RETURN_ITEMS, {
-            input: { ...input, confirmLate: true },
+            input: { ...input, confirmLate: true, lateReason: ' Regular customer,  size was wrong ' },
         });
         expect(returnBdOrderItems.state).toBe('Delivered');
+        const notes = await sql(
+            `SELECT data::jsonb->>'note' AS note FROM history_entry WHERE "orderId" = $1 AND type = 'ORDER_NOTE'`,
+            [raw(order.id)],
+        );
+        expect(notes.map(row => row.note)).toContainEqual(
+            expect.stringContaining(
+                'Accepted after the 2-day return window: Regular customer, size was wrong',
+            ),
+        );
 
         const placed = await waitFor(
             () => orderOf(order.id),
@@ -993,6 +1021,10 @@ describe('an exchange', () => {
             })
         ).createBdExchangeOrder;
         expect(fixed.order.customFields.orderNumber).toMatch(/^EX-\d+$/);
+        // Phase 27: the earlier replacement keeps the number it was given (numbers are stored).
+        expect((await orderOf(free.order.id)).customFields.orderNumber).toBe(
+            free.order.customFields.orderNumber,
+        );
         expect(fixed.order.shippingWithTax).toBe(tk(40));
 
         await setReturns({});

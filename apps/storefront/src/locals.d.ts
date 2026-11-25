@@ -26,5 +26,9 @@ declare namespace App {
         customScripts?: import('./lib/custom-scripts').PageScripts | null;
         /** SHA-256 hashes of the page's generated <style> (phase 16's Design options), for the CSP. */
         styleHashes?: string[];
+        /** Maintenance mode and "hide from search engines" (phase 27), read by the middleware. */
+        storeStatus?: import('./lib/store').StorefrontStatus;
+        /** This browser has the staff preview cookie (phase 27): the live store while it is closed. */
+        staffPreview?: boolean;
     }
 }

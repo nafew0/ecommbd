@@ -3566,6 +3566,12 @@ type Query {
   wooResolvePath(path: String!, recordMiss: Boolean): JSON
   bdMetaConfig: BdMetaConfig!
   bdCustomScripts: BdCustomScripts!
+  bdStorefrontStatus: BdStorefrontStatus!
+
+  """
+  Whether a staff preview token is the store's current one (the storefront asks while the store is closed)
+  """
+  bdStorePreviewValid(token: String!): Boolean!
   bdSearch(input: BdSearchInput!): BdSearchResult!
 
   """
@@ -4585,6 +4591,22 @@ type BdCustomScripts {
 
   """Checked entries: { uid, position, kind, attrs, body | items }"""
   entries: JSON!
+}
+
+type BdStorefrontStatus {
+  """Maintenance mode: shoppers see the 'back soon' page"""
+  maintenance: Boolean!
+
+  """
+  The merchant's message for that page in both languages; empty: the standard sentence
+  """
+  maintenanceMessage: BdBilingualText!
+
+  """When the store expects to be back (UTC), or null"""
+  backBy: DateTime
+
+  """noindex, nofollow on every page and Disallow: / in robots.txt"""
+  hideFromSearch: Boolean!
 }
 
 enum BdSearchSort {

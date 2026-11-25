@@ -46,7 +46,13 @@ export function isClaimStatus(value: unknown): value is ClaimStatus {
     return (CLAIM_STATUSES as readonly unknown[]).includes(value);
 }
 
-export const RETURN_LIMITS = { note: 500, maxCharge: 1_000_000_00, windowDays: 365 } as const;
+/** `lateReason`: why staff accept a return after the return window (phase 27). */
+export const RETURN_LIMITS = {
+    note: 500,
+    maxCharge: 1_000_000_00,
+    windowDays: 365,
+    lateReason: 200,
+} as const;
 
 /**
  * The charge to put on an exchange order. `null` means "use the delivery rules" (nothing is

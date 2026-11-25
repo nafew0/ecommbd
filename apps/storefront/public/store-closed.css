@@ -1,0 +1,153 @@
+/*
+ * The "back soon" page of maintenance mode (roadmap phase 27, apps/storefront/src/lib/store-status.ts).
+ * A file of its own: the page carries no script and none of the store's bundles. It follows the
+ * storefront design standard: white page, near-black text, the store's accent for buttons, square
+ * corners, generous space. The theme's own colours come from /theme.css when the merchant changed
+ * them; these are the two themes' defaults.
+ */
+:root {
+    --background: #ffffff;
+    --text: #121212;
+    --text-soft: #4d4d4d;
+    --line: #e3e3e3;
+    --line-strong: #b5b5b5;
+    --accent: #121212;
+    --on-accent: #ffffff;
+    --radius: 2px;
+}
+
+html[data-theme='bazaar'] {
+    --text: #1a1a1a;
+    --text-soft: #4f4f4f;
+    --line: #e2e6e4;
+    --line-strong: #aab3af;
+    --accent: #006a4e;
+    --radius: 4px;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        'Noto Sans Bengali',
+        'Noto Sans',
+        Roboto,
+        sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+}
+
+.closed {
+    box-sizing: border-box;
+    max-width: 36rem;
+    margin: 0 auto;
+    padding: 12vh 16px 64px;
+}
+
+.closed-brand {
+    margin: 0 0 48px;
+}
+
+.closed-brand img {
+    display: block;
+    width: auto;
+    max-width: 200px;
+    height: auto;
+    max-height: 56px;
+}
+
+.closed-name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+h1 {
+    margin: 0 0 16px;
+    font-size: clamp(1.75rem, 7vw, 2.5rem);
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.closed-text {
+    margin: 0 0 12px;
+    font-size: 1.0625rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.closed-when {
+    margin: 0;
+    color: var(--text-soft);
+}
+
+.closed-help {
+    margin-top: 40px;
+}
+
+.closed-help p {
+    margin: 0;
+}
+
+.closed-help .closed-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.closed-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.closed-button-plain {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--text);
+}
+
+.closed-button:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+.closed-other {
+    margin-top: 56px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    color: var(--text-soft);
+}
+
+.closed-other h2 {
+    margin: 0 0 8px;
+    color: var(--text);
+    font-size: 1.125rem;
+    line-height: 1.3;
+    font-weight: 600;
+}
+
+.closed-other p {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+@media (min-width: 750px) {
+    .closed {
+        padding-top: 18vh;
+    }
+}

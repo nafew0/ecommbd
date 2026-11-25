@@ -26,6 +26,12 @@ export class PrintAdminResolver {
         return this.settings.get(ctx);
     }
 
+    @Query()
+    @Allow(Permission.ReadSettings)
+    bdInvoiceLogo(@Ctx() ctx: RequestContext) {
+        return this.settings.logo(ctx);
+    }
+
     @Mutation()
     @Allow(printOrdersPermission.Permission)
     markBdOrdersPrinted(@Ctx() ctx: RequestContext, @Args() args: { orderIds: ID[]; document: string }) {

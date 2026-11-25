@@ -73,6 +73,7 @@ function ThemeEditor({ saved }: { saved: ThemeSettings }) {
     const { messages: m, language: ui } = useI18n();
     const t = m.themeEditor;
     const d = m.design;
+    const c = m.storeControls.theme;
     const toast = useToast();
     const queryClient = useQueryClient();
     const [settings, setSettings] = useState<ThemeSettings>(saved);
@@ -145,7 +146,8 @@ function ThemeEditor({ saved }: { saved: ThemeSettings }) {
     const set = (patch: Partial<ThemeSettings>) => setSettings(current => ({ ...current, ...patch }));
     const switchTheme = (theme: ThemeName) => {
         if (theme === settings.theme) return;
-        setSettings(defaultThemeSettings(theme, settings.announcement));
+        // The announcement and the storefront switches (phase 27) are the merchant's, not the theme's.
+        setSettings(defaultThemeSettings(theme, settings.announcement, settings.switches));
         setDrafts({});
         toast.info(t.switchedTheme);
     };
@@ -491,6 +493,34 @@ function ThemeEditor({ saved }: { saved: ThemeSettings }) {
                                 ))}
                             </div>
                         )}
+                    </Group>
+
+                    <Group title={c.shop}>
+                        <Segmented
+                            label={c.afterAdd}
+                            value={settings.switches.cart}
+                            onChange={cart => set({ switches: { ...settings.switches, cart } })}
+                            options={(['drawer', 'page'] as const).map(value => ({
+                                value,
+                                label: c.afterAddOptions[value]!,
+                            }))}
+                        />
+                        <div className="mt-4 space-y-4">
+                            <Switch
+                                checked={settings.switches.breadcrumbs}
+                                onChange={breadcrumbs =>
+                                    set({ switches: { ...settings.switches, breadcrumbs } })
+                                }
+                                label={c.breadcrumbs}
+                                description={c.breadcrumbsHint}
+                            />
+                            <Switch
+                                checked={settings.switches.backToTop}
+                                onChange={backToTop => set({ switches: { ...settings.switches, backToTop } })}
+                                label={c.backToTop}
+                                description={c.backToTopHint}
+                            />
+                        </div>
                     </Group>
                 </aside>
 

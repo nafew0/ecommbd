@@ -335,6 +335,86 @@ test('a crawl of the store: the second pass is served from the cache', async ({ 
     expect(ratio).toBeGreaterThan(0.9);
 });
 
+test('maintenance mode (phase 27): closed and opened without a stale page, the staff preview never stored', async ({
+    request,
+}) => {
+    test.setTimeout(120_000);
+    const save = async (patch: Record<string, unknown>) => {
+        const { bdStoreStatus } = await admin.query('{ bdStoreStatus { settings previewUrl } }');
+        const { updateBdStoreStatus } = await admin.query(
+            'mutation($input:JSON!){ updateBdStoreStatus(input:$input){ errors { path } } }',
+            { input: { ...bdStoreStatus.settings, ...patch } },
+        );
+        expect(updateBdStoreStatus.errors).toEqual([]);
+        return bdStoreStatus.previewUrl as string;
+    };
+    const pages = [product(), contentPage(), `${SITE}/en/`];
+    /**
+     * Asks for every page every 200 ms for `ms`: once one answers `expected`, none may answer
+     * anything else (the hard purge, and its follow-up 10 seconds later, leave no old copy).
+     */
+    const flip = async (expected: number, ms: number) => {
+        let first: number | null = null;
+        const wrong: string[] = [];
+        const start = Date.now();
+        while (Date.now() - start < ms) {
+            for (const url of pages) {
+                const status = (await request.get(url, { maxRedirects: 0 })).status();
+                if (status === expected) first ??= Date.now() - start;
+                else if (first !== null) wrong.push(`${url}: ${status}`);
+            }
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        return { first, wrong };
+    };
+    const closedBody = { enabled: true, message: { bn: '', en: '' }, backBy: null };
+    try {
+        for (const url of pages) await request.get(url);
+        expect((await request.get(product())).headers()['x-cache']).toBe('HIT');
+
+        const previewUrl = await save({ maintenance: closedBody });
+        const closing = await flip(503, 15_000);
+        expect(closing.first, 'the "back soon" page within 5 seconds').toBeLessThan(5_000);
+        expect(closing.wrong).toEqual([]);
+        // Kept briefly by Varnish, marked, and asking search engines to come back.
+        const closed = await request.get(product());
+        expect(closed.headers()).toMatchObject({ 'x-store-maintenance': '1', 'retry-after': '3600' });
+        expect(Number(closed.headers()['age'] ?? 0)).toBeLessThanOrEqual(10);
+        expect((await request.get(SITE + '/robots.txt')).status()).toBe(200);
+
+        // The staff preview: passed to the storefront and private, never the copy shoppers share.
+        const link = await fetch(`${SITE}/${new URL(previewUrl).search}`, { redirect: 'manual' });
+        expect(link.status).toBe(302);
+        expect(link.headers.get('x-cache')).toBe('PASS');
+        const cookie = (link.headers.get('set-cookie') ?? '').split(';')[0]!;
+        expect(cookie).toMatch(/^bd-store-preview=/);
+        for (let i = 0; i < 2; i++) {
+            const staff = await request.get(product(), { headers: { cookie } });
+            expect(staff.status()).toBe(200);
+            expect(staff.headers()['x-cache']).toBe('PASS');
+            expect(staff.headers()['cache-control']).toBe('private, no-store');
+        }
+        expect((await request.get(product())).status()).toBe(503);
+
+        await save({ maintenance: { ...closedBody, enabled: false } });
+        const opening = await flip(200, 15_000);
+        expect(opening.first, 'the store within 5 seconds').toBeLessThan(5_000);
+        expect(opening.wrong).toEqual([]);
+        expect((await request.get(product())).headers()['x-cache']).toBe('HIT');
+
+        // Hidden from search engines: robots.txt and every page, through the cache, within seconds.
+        await save({ hideFromSearch: true });
+        await expect
+            .poll(async () => (await request.get(SITE + '/robots.txt')).text(), { timeout: 10_000 })
+            .toBe('User-agent: *\nDisallow: /\n');
+        const hidden = await request.get(product());
+        expect(hidden.headers()['x-robots-tag']).toBe('noindex, nofollow');
+        expect(await hidden.text()).toContain('<meta name="robots" content="noindex, nofollow">');
+    } finally {
+        await save({ maintenance: { ...closedBody, enabled: false }, hideFromSearch: false });
+    }
+});
+
 test('the speed beacon: a sampled visit’s browser sends anonymous measurements that are stored', async ({
     page,
 }) => {
