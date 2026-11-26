@@ -1,8 +1,10 @@
+import { GA4_MEASUREMENT_ID_PATTERN, GTM_CONTAINER_ID_PATTERN } from '@ecommbd/shared/ga4';
 import { checkoutEventId, purchaseEventId } from '@ecommbd/shared/meta';
+import { TIKTOK_PIXEL_PATTERN } from '@ecommbd/shared/tiktok';
 import { env } from '../env';
-import { META_ADDED_COOKIE, type MetaEvent } from '../scripts/meta';
+import { type MarketingData, META_ADDED_COOKIE, type MetaEvent } from '../scripts/meta';
 import { type CartActionResult, type CartOrder, formInteger } from './cart';
-import type { MetaConfig } from './store';
+import type { MarketingConfig, MetaConfig } from './store';
 
 /**
  * Meta events the storefront's server puts on a page (phase 20), for `scripts/meta.ts` to send.
@@ -11,6 +13,28 @@ import type { MetaConfig } from './store';
  */
 
 const taka = (minor: number) => Math.round(minor / 100);
+
+/**
+ * What the tracker needs to know about TikTok, GA4 and Tag Manager (phase 31), as it travels in
+ * `data-marketing` on `<body>`; null when none of it concerns the browser (GA4 without its browser
+ * tag is the server's alone). The IDs are checked again here: they end up in script addresses.
+ */
+export function browserMarketing(marketing: MarketingConfig | undefined): MarketingData | null {
+    const data: MarketingData = {};
+    const { tiktok, ga4, gtm } = marketing ?? {};
+    if (tiktok && TIKTOK_PIXEL_PATTERN.test(tiktok.pixelCode)) {
+        data.tt = tiktok.pixelCode;
+        if (tiktok.browserPixel) data.ttb = 1;
+    }
+    if (ga4?.browserTag && GA4_MEASUREMENT_ID_PATTERN.test(ga4.measurementId)) data.ga = ga4.measurementId;
+    if (gtm && GTM_CONTAINER_ID_PATTERN.test(gtm.containerId)) data.gtm = gtm.containerId;
+    return Object.keys(data).length ? data : null;
+}
+
+/** Whether the store's pages carry the tracker at all: a Meta Pixel, or any of phase 31's. */
+export function tracksEvents(meta: MetaConfig, marketing: MarketingConfig | undefined): boolean {
+    return meta.pixelIds.length > 0 || !!browserMarketing(marketing);
+}
 
 type OrderLines = Pick<CartOrder, 'lines'>['lines'];
 
@@ -50,17 +74,24 @@ export function initiateCheckoutEvent(
 }
 
 /**
- * The thank-you pages' Purchase (the store's checkout and sales pages): only for the browser Pixel,
- * only when the store sends Purchase on placing, and not while an online payment is still awaited.
- * Its ID is the server's (`purchase-<code>`), so Meta keeps one of the two.
+ * The thank-you pages' Purchase (the store's checkout and sales pages): only for the browser scripts
+ * (Meta's Pixel, TikTok's Pixel, Tag Manager's dataLayer; never GA4's own tag, whose purchase is the
+ * server's alone), only when the store sends Purchase on placing, and not while an online payment
+ * is still awaited. Its ID is the server's (`purchase-<code>`), so Meta and TikTok keep one of the two.
  */
 export function purchaseEvents(
-    order: Pick<CartOrder, 'code' | 'state' | 'lines' | 'totalWithTax' | 'shippingWithTax'> | null,
+    order:
+        | (Pick<CartOrder, 'code' | 'state' | 'lines' | 'totalWithTax' | 'shippingWithTax'> & {
+              customFields?: { orderNumber?: string | null } | null;
+          })
+        | null,
     meta: MetaConfig,
+    marketing?: MarketingConfig,
 ): MetaEvent[] {
+    const scripts = browserMarketing(marketing);
     if (
         !order ||
-        !meta.browserPixel ||
+        !(meta.browserPixel || scripts?.ttb || scripts?.gtm) ||
         meta.purchaseTrigger !== 'placed' ||
         order.state === 'AwaitingPayment'
     )
@@ -71,6 +102,8 @@ export function purchaseEvents(
             name: 'Purchase',
             eventId: purchaseEventId(order.code),
             browserOnly: true,
+            // The number the merchant sees: the server's GA4 purchase has the same `transaction_id`.
+            order: order.customFields?.orderNumber ?? order.code,
             data: { ...contents(order.lines), value: taka(value), currency: 'BDT' },
         },
     ];
@@ -79,11 +112,10 @@ export function purchaseEvents(
 /**
  * After "Add to cart" or "Buy now": the cookie value telling the tracker the add worked
  * (`<variant ID>.<quantity>.<price in taka>`), or null when it didn't (a stock or cart limit) or the
- * store has no Pixel.
+ * store tracks nothing (`tracksEvents`).
  */
-export function metaAddedValue(meta: MetaConfig, result: CartActionResult, form: FormData): string | null {
-    if (!meta.pixelIds.length || result.message || (result.intent !== 'add' && result.intent !== 'buy'))
-        return null;
+export function metaAddedValue(tracking: boolean, result: CartActionResult, form: FormData): string | null {
+    if (!tracking || result.message || (result.intent !== 'add' && result.intent !== 'buy')) return null;
     const id = form.get('variantId');
     const line = result.order?.lines.find(item => item.productVariant.id === id);
     if (!line || typeof id !== 'string' || !/^[\w-]{1,40}$/.test(id)) return null;

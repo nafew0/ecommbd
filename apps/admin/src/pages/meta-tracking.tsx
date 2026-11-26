@@ -1,6 +1,7 @@
 import { BROWSER_EVENTS, type MetaSettings, PURCHASE_TRIGGERS, PURCHASE_VALUES } from '@ecommbd/shared/meta';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Field } from '../components/form/field';
 import { Button } from '../components/ui/button';
 import { Input, Select } from '../components/ui/input';
@@ -239,6 +240,13 @@ export function MetaTrackingPage() {
                             disabled={!canEdit}
                             onChange={checked => setDraft({ ...draft, sendManualOrders: checked })}
                         />
+                        {/* Phase 31: one Purchase trigger for every platform. */}
+                        <p className="text-sm text-ink-muted" data-testid="trigger-applies">
+                            {m.marketingTracking.metaTriggerNote}{' '}
+                            <Link to="/marketing/tiktok-google" className="font-medium text-accent underline">
+                                {m.marketingTracking.metaTriggerLink}
+                            </Link>
+                        </p>
                     </CardBody>
                 </Card>
                 {canEdit && (

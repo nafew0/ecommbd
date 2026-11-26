@@ -4,17 +4,13 @@ import {
     EventBus,
     LanguageCode,
     Logger,
-    OrderPlacedEvent,
-    OrderStateTransitionEvent,
     Permission,
     PluginCommonModule,
     ScheduledTask,
     type Type,
     VendurePlugin,
 } from '@vendure/core';
-import type { PurchaseTrigger } from '@ecommbd/shared';
 import { BdCheckoutPlugin } from '../bd-checkout';
-import { BdOrderConfirmedEvent } from '../bd-orders';
 import { metaAdminApiExtensions, metaShopApiExtensions } from './api';
 import {
     EVENTS_ROUTE,
@@ -27,6 +23,7 @@ import { BdMetaEvent } from './entities';
 import { MetaEventsController, metaEventsBodyParser } from './events.controller';
 import { MetaService } from './meta.service';
 import { MetaSettingsService } from './meta-settings.service';
+import { onPurchaseTrigger } from './purchase-trigger';
 import { MetaAdminResolver, MetaShopResolver } from './resolvers';
 import type { MetaCapiPluginOptions } from './types';
 
@@ -89,7 +86,7 @@ const retentionTask = new ScheduledTask({
         MetaSettingsService,
         MetaService,
     ],
-    exports: [MetaService],
+    exports: [MetaService, MetaSettingsService],
     shopApiExtensions: { schema: metaShopApiExtensions, resolvers: [MetaShopResolver] },
     adminApiExtensions: { schema: metaAdminApiExtensions, resolvers: [MetaAdminResolver] },
     configuration: config => {
@@ -143,22 +140,12 @@ export class MetaCapiPlugin implements OnApplicationBootstrap {
     ) {}
 
     onApplicationBootstrap() {
-        const purchase =
-            (trigger: PurchaseTrigger) =>
-            (event: { ctx: Parameters<MetaService['purchase']>[0]; order: { id: string | number } }) =>
+        onPurchaseTrigger(
+            this.eventBus,
+            (ctx, orderId, trigger) =>
                 void this.meta
-                    .purchase(event.ctx, event.order.id, trigger)
-                    .catch(error => Logger.error(`Could not queue Purchase: ${String(error)}`, loggerCtx));
-        // Placed: at once, or for an online order once it's paid (phase 18). The state the order is
-        // placed into, from the event itself (the order object may already have moved on).
-        this.eventBus.ofType(OrderPlacedEvent).subscribe(event => {
-            if (event.toState !== 'AwaitingPayment') purchase('placed')(event);
-        });
-        this.eventBus.ofType(OrderStateTransitionEvent).subscribe(event => {
-            if (event.fromState === 'AwaitingPayment' && event.toState !== 'Cancelled')
-                purchase('placed')(event);
-            if (event.toState === 'Delivered') purchase('delivered')(event);
-        });
-        this.eventBus.ofType(BdOrderConfirmedEvent).subscribe(event => purchase('confirmed')(event));
+                    .purchase(ctx, orderId, trigger)
+                    .catch(error => Logger.error(`Could not queue Purchase: ${String(error)}`, loggerCtx)),
+        );
     }
 }

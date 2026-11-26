@@ -6,6 +6,7 @@ import { merchandisingBn } from './merchandising';
 import { migrationBn } from './migration';
 import { returnsBn } from './returns';
 import { mediaBn } from './media';
+import { marketingTrackingBn } from './marketing-tracking';
 import { reportsBn } from './reports';
 import { orderConfirmationBn } from './order-confirmation';
 import { storeControlsBn } from './store-controls';
@@ -30,6 +31,7 @@ export const bn: Messages = {
     orderConfirmation: orderConfirmationBn,
     media: mediaBn,
     reports: reportsBn,
+    marketingTracking: marketingTrackingBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',
@@ -135,7 +137,9 @@ export const bn: Messages = {
         mediaLibrary: 'ছবির লাইব্রেরি',
         importExport: 'ইমপোর্ট ও এক্সপোর্ট',
         customScripts: 'কাস্টম স্ক্রিপ্ট',
-        tracking: 'ট্র্যাকিং',
+        tracking: 'মেটা ট্র্যাকিং',
+        otherTracking: 'TikTok ও Google',
+        productFeeds: 'পণ্যের ফিড',
         settings: 'সেটিংস',
         migration: 'WooCommerce মাইগ্রেশন',
         store: 'স্টোর',

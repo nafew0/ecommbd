@@ -617,6 +617,26 @@ Custom report builder and data warehouse (later).
 | Depends on | 20 |
 | Size | M |
 
+**Built 2026-11-26 (status: Review).** New plugin `bd-marketing` (with `meta-capi` refactored to share the Purchase trigger and the `/bd-events` intake), one add-only migration (`marketing`: two tables and four hidden order columns), a new environment setting `FEEDS_DIR`, and no new permission (`ManageTracking` covers it). Decisions are in [decisions.md](../decisions.md) (rows "Phase 31").
+
+- **Decided at start:** Meta's catalog takes JPEG or PNG only, so both feeds link JPEG pictures. Feeds are rebuilt within 10 minutes of a product change and every night, and always served from the last good file.
+- **Built:**
+  - TikTok Pixel + Events API: every storefront event and Purchase from the server with the same `event_id` as the browser pixel; user data hashed as TikTok specifies; a refused token holds sending and warns the merchant.
+  - GA4: the browser tag (optional, loaded after the page is idle or touched) and one `purchase` per order through the Measurement Protocol. The browser tag never sends `purchase`.
+  - Google Tag Manager: container ID, loaded after idle or first touch, with a speed warning; ecommerce events are pushed to the `dataLayer`.
+  - One Purchase trigger (placed, confirmed or delivered) for Meta, TikTok and GA4.
+  - Product feeds: Meta catalog and Google Merchant Center (RSS 2.0 with `g:`), IDs matching `content_ids`, a secret link by default or public, streamed building, products without a picture or price left out and listed.
+  - Admin: Marketing → "TikTok and Google" (settings, test events, event log) and Marketing → "Product feeds".
+- **Changed from the phase text:** `item_group_id` is `p-<product ID>` (Meta requires group IDs to differ from item IDs); out-of-stock items stay in the feed as "out of stock"; the script hosts are added to the CSP only while that platform's browser script is on, and GTM tags with inline code (Custom HTML) are blocked.
+- **Measured:** feeds for 4,002 variations built in under a second (3 MB each). The tracker script grew from 1.7 kB to 2.0 kB; the new platforms' code is its own 1.4 kB file, loaded only by stores that use them.
+- **Not built or not verified:**
+  - Nothing has been checked against a real TikTok Pixel, GA4 property, GTM container or Meta catalog: all tests use mock servers. Both "Done when" boxes need real accounts.
+  - Bangladesh is not a Google Merchant Center country today; the screen says so.
+  - Feed links open the product page, not the chosen variation (product addresses have no variation parameter).
+  - Sale price comes from the old price only, not from automatic offers. No GTIN or MPN is sent.
+  - A saved token or secret can't be deleted, only replaced.
+  - Live servers: Nginx must route `/feeds/` to the core and keep the `token` out of access logs (the manual deploy runbook's location list needs `feeds`).
+
 **Goal.** The other ad and analytics platforms merchants use, with the same deduplicated server-side approach as Meta, plus product feeds for dynamic ads.
 
 ### Decide at start

@@ -5,6 +5,7 @@ import type { AstroGlobal } from 'astro';
 import { ACTIVE_ORDER, ADD_TO_CART, ADJUST_LINE, REMOVE_LINE } from './checkout-queries';
 import { clientIpOf, type ResultOf, shopQuery } from './core';
 import type { Lang, Strings } from './i18n';
+import type { MarketingConfig } from './store';
 import { cartCountCookie, deviceCookie, parseCookies, SALES_SESSION_COOKIE, ShopSession } from './session';
 
 /**
@@ -21,7 +22,16 @@ export interface ShopperContext {
     /** Where the shopper came from (phase 16's cookie), copied onto the order when it's placed. */
     attribution?: Attribution | null;
     /** Meta's cookies and the browser (phase 20), saved on the order for a Purchase sent later. */
-    meta?: { fbp: string | null; fbc: string | null; userAgent: string | null };
+    meta?: {
+        fbp: string | null;
+        fbc: string | null;
+        userAgent: string | null;
+        /** TikTok's and Google Analytics' cookies (phase 31), as they are: the core checks them. */
+        ttp?: string | null;
+        ttclid?: string | null;
+        gaClientId?: string | null;
+        gaSessionId?: string | null;
+    };
     /** This browser's device ID (phase 28): the core limits orders per device. */
     device?: string;
 }
@@ -51,7 +61,34 @@ export function shopperContext(Astro: AstroGlobal, kind: 'cart' | 'sales' = 'car
             fbp: parseCookies(cookies).get('_fbp') ?? null,
             fbc: parseCookies(cookies).get('_fbc') ?? null,
             userAgent: Astro.request.headers.get('user-agent'),
+            ...marketingCookies(parseCookies(cookies), Astro.locals.marketing),
         },
+    };
+}
+
+/**
+ * TikTok's and Google Analytics' cookies for the order (phase 31), each only while its platform is
+ * on: `_ttp` and `ttclid`, and `_ga` with `_ga_<measurement ID without "G-">`, whole (the core
+ * reads the IDs out of them and drops anything else). Read by the server, so it works without
+ * JavaScript whenever the cookies are there.
+ */
+export function marketingCookies(
+    cookies: Map<string, string>,
+    marketing: MarketingConfig | undefined,
+): { ttp?: string; ttclid?: string; gaClientId?: string; gaSessionId?: string } {
+    const read = (name: string, max: number) => {
+        const value = cookies.get(name);
+        return value && value.length <= max ? value : undefined;
+    };
+    const { tiktok, ga4 } = marketing ?? {};
+    return {
+        ...(tiktok ? { ttp: read('_ttp', 64), ttclid: read('ttclid', 1000) } : {}),
+        ...(ga4
+            ? {
+                  gaClientId: read('_ga', 100),
+                  gaSessionId: read(`_ga_${ga4.measurementId.replace(/^G-/, '')}`, 300),
+              }
+            : {}),
     };
 }
 

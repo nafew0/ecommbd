@@ -139,7 +139,7 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 | Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 26 ships) |
 | Customers | Customer list · Block list | |
 | Sales pages | (one link) | |
-| Marketing | Tracking | (Coupons, when phase 26 ships) |
+| Marketing | Meta tracking · TikTok and Google (phase 31) · Coupons · Quantity offers | Product feeds (phase 31; needs `ManageTracking`) · Custom scripts |
 | *divider* | | |
 | Online store | opens the store area (3.3) | |
 | Settings | opens the settings area (3.3) | |
@@ -420,6 +420,8 @@ A starting point for each existing screen. **Before changing a screen, read it, 
 | `sales-pages` | A | title, product, status, orders. Main button "Add sales page" | — |
 | `content-pages`, `content-menus`, `content-page-edit`, `search-settings` | A / B / C | as today | synonyms and "searches with no result" on the search screen as two tabs |
 | `meta-tracking` | C | pixel ID, access token, on/off, the Purchase trigger | test-event code, event log, per-event switches → collapsed cards |
+| `other-tracking` (TikTok and Google) | C | one card each for TikTok, Google Analytics 4 and Google Tag Manager: on/off, the ID, the browser script switch, the write-only token or secret with "Send test event" (its own action, after the ID is saved), the note that Purchase follows the trigger on Meta tracking. GTM's speed warning sits at the top of its card | TikTok's test-event code → `MoreFields`; the event log (platform, event, status, order filters) → a collapsed card |
+| `product-feeds` | C | on/off, secret link or public; one card per feed (Meta catalog, Google Merchant Center): the link with "Copy link", status badge, last made, items, file size. Main button "Rebuild now" | products left out (open only when there are any), the Meta Commerce Manager steps, how the feeds work, "New secret link" (confirm first) → collapsed cards |
 | `store-settings` | C with `Tabs` (it already has tabs) | Profile tab: name, logo, phone, address | social links, about text → collapsed cards |
 | `order-settings` | C | order number format, packing options | unanswered-call rules → collapsed |
 | `fraud-settings` | C | on/off switches with their main number | fine limits → `MoreFields` |

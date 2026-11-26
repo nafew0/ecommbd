@@ -49,6 +49,7 @@
     "@swc/core": "1.16.18",
     "@vendure/cli": "3.8.0",
     "@vendure/testing": "3.8.0",
+    "fast-xml-parser": "5.12.1",
     "ts-node": "10.9.2",
     "typescript": "5.8.2",
     "unplugin-swc": "2.0.0",

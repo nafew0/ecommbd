@@ -615,6 +615,11 @@ enum Permission {
 
   """Read the activity log: who did what, when and from where"""
   ReadActivityLog
+
+  """
+  See the reports: sales, products, orders, delivery, campaigns, customers, usage and speed
+  """
+  ReadReports
 }
 
 enum SortOrder {
@@ -3565,6 +3570,7 @@ type Query {
   bdReviewRequest(token: String!): BdReviewRequest
   wooResolvePath(path: String!, recordMiss: Boolean): JSON
   bdMetaConfig: BdMetaConfig!
+  bdMarketingConfig: BdMarketingConfig!
   bdCustomScripts: BdCustomScripts!
   bdStorefrontStatus: BdStorefrontStatus!
 
@@ -4573,6 +4579,47 @@ input BdMetaBrowserInput {
 
   """The shopper's browser"""
   userAgent: String
+
+  """TikTok's _ttp cookie"""
+  ttp: String
+
+  """TikTok's click ID (the ttclid cookie or URL parameter)"""
+  ttclid: String
+
+  """Google Analytics' client ID, or the whole _ga cookie"""
+  gaClientId: String
+
+  """Google Analytics' session ID, or the whole _ga_<measurement ID> cookie"""
+  gaSessionId: String
+}
+
+type BdGa4Config {
+  measurementId: String!
+
+  """
+  Load Google's gtag in the browser (it never sends the purchase: the server does)
+  """
+  browserTag: Boolean!
+}
+
+type BdTiktokConfig {
+  pixelCode: String!
+
+  """Load TikTok's own script in the browser too"""
+  browserPixel: Boolean!
+}
+
+type BdGtmConfig {
+  containerId: String!
+}
+
+"""
+What the storefront needs for each integration that is on (null: off). No secrets.
+"""
+type BdMarketingConfig {
+  ga4: BdGa4Config
+  tiktok: BdTiktokConfig
+  gtm: BdGtmConfig
 }
 
 type BdCustomScripts {
@@ -4890,6 +4937,9 @@ input BdAttributionInput {
 
   """The sales page ID"""
   salesPage: String
+
+  """The path the visit landed on, without the query string (phase 30)"""
+  landing: String
 
   """When the visit happened, ms since 1970"""
   at: Float

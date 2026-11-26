@@ -27,8 +27,8 @@ const proxyCore = (process.env.PROXY_CORE ?? (live ? 'false' : 'true')) === 'tru
 // The core's own paths: images and uploads, the APIs, the merchant admin and Dashboard, bd-geo,
 // the WooCommerce helper's upload endpoint and the cache metrics (phases 17 and 22), and
 // /bd-pay (gateways send shoppers back and notify the core, phase 18), /bd-courier (courier
-// status webhooks, phase 19), /bd-events (Meta events, phase 20) and /bd-sms (SMS delivery
-// reports, phase 23).
+// status webhooks, phase 19), /bd-events (Meta events, phase 20), /bd-sms (SMS delivery
+// reports, phase 23) and /feeds (product feeds for Meta and Google, phase 31).
 const CORE_PATHS = [
     '/img',
     '/assets',
@@ -43,6 +43,7 @@ const CORE_PATHS = [
     '/bd-courier',
     '/bd-events',
     '/bd-sms',
+    '/feeds',
 ];
 const isCorePath = pathname =>
     CORE_PATHS.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));

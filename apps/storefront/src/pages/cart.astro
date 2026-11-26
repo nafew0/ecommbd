@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import { activeOrder, applyCartCookies, cartAction, type CartActionResult, shopperContext } from '../lib/cart';
 import { isSameSite } from '../lib/csrf';
 import { canonicalRedirect, pageContext, privatePage } from '../lib/page';
-import { metaAddedCookie, metaAddedValue } from '../lib/meta';
+import { metaAddedCookie, metaAddedValue, tracksEvents } from '../lib/meta';
 import { addAreaTags, loadArea } from '../lib/sections';
 
 /**
@@ -27,7 +27,11 @@ if (Astro.request.method === 'POST') {
         const headers = new Headers({ location: href(result.intent === 'buy' ? '/checkout/' : '/cart/') });
         applyCartCookies(headers, shopper, result.order);
         // Meta (phase 20): the next page's tracker sends AddToCart, now that the add worked.
-        const added = metaAddedValue(Astro.locals.meta, result, form);
+        const added = metaAddedValue(
+            tracksEvents(Astro.locals.meta, Astro.locals.marketing),
+            result,
+            form,
+        );
         if (added) headers.append('set-cookie', metaAddedCookie(added));
         return new Response(null, { status: 303, headers });
     }

@@ -28,6 +28,7 @@ import { BdAccountsPlugin } from './bd-accounts';
 import { BdReturnsPlugin } from './bd-returns';
 import { BdReconciliationPlugin } from './bd-reconciliation';
 import { MetaCapiPlugin } from './meta-capi';
+import { BdMarketingPlugin } from './bd-marketing';
 import { ShippingBdPlugin } from './shipping-bd';
 import { WooImportPlugin } from './woo-import';
 // Last: its store-defaults step runs after the others (the order files load in).
@@ -107,6 +108,11 @@ export interface CustomPluginOptions {
     courierScoreWaitMs?: number;
     /** Tests only: Meta's Graph API at a mock server. */
     metaGraphUrl?: string;
+    /** Tests only: TikTok's Events API and GA4's Measurement Protocol at mock servers. */
+    tiktokApiUrl?: string;
+    ga4ApiUrl?: string;
+    /** FEEDS_DIR: where the built product feeds are kept. */
+    feedsDir?: string;
     /** Rate limits for search (tests set high ones). */
     searchRateLimits?: Partial<SearchRateLimits>;
     /** How long search reuses a loaded catalog, in ms (tests use 0). */
@@ -212,6 +218,15 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             publicUrl: options.storefrontUrl,
             keyring: options.secretsKeyring,
             graphUrl: options.metaGraphUrl,
+        }),
+        // After Meta: TikTok and GA4 use its event intake and Purchase settings (phase 31).
+        BdMarketingPlugin.init({
+            publicUrl: options.storefrontUrl,
+            keyring: options.secretsKeyring,
+            feedsDir: options.feedsDir,
+            assetUrlPrefix: options.assetUrlPrefix,
+            tiktokUrl: options.tiktokApiUrl,
+            ga4Url: options.ga4ApiUrl,
         }),
         // After the catalog (they save through its product form and stock) and notifications.
         BdBulkPlugin,

@@ -316,14 +316,11 @@ async function placeOrder(shopper: ShopperContext, form: FormData, s: Strings): 
     if (shopper.attribution) {
         await ask(SET_ATTRIBUTION, { input: { ...shopper.attribution } }).catch(() => undefined);
     }
-    // Meta (phase 20). Never stops the order either.
-    if (shopper.meta?.fbp || shopper.meta?.fbc) {
+    // Meta (phase 20) and TikTok and GA4 (phase 31), in one call. Never stops the order either.
+    const { userAgent, ...browserIds } = shopper.meta ?? { userAgent: null };
+    if (Object.values(browserIds).some(Boolean)) {
         await ask(SET_META_BROWSER, {
-            input: {
-                fbp: shopper.meta.fbp,
-                fbc: shopper.meta.fbc,
-                userAgent: shopper.meta.userAgent?.slice(0, 400) ?? null,
-            },
+            input: { ...browserIds, userAgent: userAgent?.slice(0, 400) ?? null },
         }).catch(() => undefined);
     }
 

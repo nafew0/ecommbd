@@ -55,6 +55,7 @@ export function createTestConfig(
             },
             redisKeyPrefix: `test-${port}-${Date.now()}`,
             imagesDir: path.join(files, 'images'),
+            feedsDir: path.join(files, 'feeds'),
             // Tests read what was "sent" from this driver.
             smsDriver: new LogSmsDriver(),
             storefrontUrl: 'https://shop.example.com',

@@ -38,7 +38,7 @@ const css = loaded ? pageStyle(Astro, null, salesColoursCss(Astro.locals.theme, 
 if (!loaded) Astro.response.status = 404;
 // Meta (phase 20): the same browser Purchase as the store's own thank-you page (sales pages are where
 // ads land, so this matters most here). The server sends its copy with the same ID.
-const metaEvents = purchaseEvents(placed, Astro.locals.meta);
+const metaEvents = purchaseEvents(placed, Astro.locals.meta, Astro.locals.marketing);
 ---
 
 {

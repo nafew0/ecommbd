@@ -8,6 +8,8 @@ declare namespace App {
         settings: import('./lib/store').StoreSettings;
         /** Meta tracking (phase 20): Pixels, browser script, Purchase trigger. */
         meta: import('./lib/store').MetaConfig;
+        /** TikTok, GA4 and Tag Manager (phase 31); each null when off. */
+        marketing: import('./lib/store').MarketingConfig;
         /** The path exactly as requested (with the language prefix), to compare with the canonical one. */
         requestPath: string;
         /** The store's theme (phase 15), read by the middleware for every page. */

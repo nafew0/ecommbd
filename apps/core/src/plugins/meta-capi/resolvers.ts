@@ -5,6 +5,7 @@ import { updateStoreSettingsPermission } from '../bd-core';
 import { manageTrackingPermission } from './constants';
 import { MetaService } from './meta.service';
 import { MetaSettingsService } from './meta-settings.service';
+import type { CheckoutBrowserInput } from './tracking-sink';
 
 @Resolver()
 export class MetaShopResolver {
@@ -29,10 +30,7 @@ export class MetaShopResolver {
     @Mutation()
     @Transaction()
     @Allow(Permission.Public)
-    async setBdMetaBrowser(
-        @Ctx() ctx: RequestContext,
-        @Args() args: { input: { fbp?: string | null; fbc?: string | null; userAgent?: string | null } },
-    ) {
+    async setBdMetaBrowser(@Ctx() ctx: RequestContext, @Args() args: { input: CheckoutBrowserInput }) {
         const order = await this.activeOrders.getActiveOrder(ctx, undefined);
         if (!order) return false;
         await this.meta.saveCheckoutContext(ctx, order, args.input);

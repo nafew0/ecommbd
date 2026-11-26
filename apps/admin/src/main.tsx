@@ -398,6 +398,20 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'marketing/tiktok-google',
+                            lazy: () =>
+                                import('./pages/other-tracking').then(module => ({
+                                    Component: module.OtherTrackingPage,
+                                })),
+                        },
+                        {
+                            path: 'marketing/feeds',
+                            lazy: () =>
+                                import('./pages/product-feeds').then(module => ({
+                                    Component: module.ProductFeedsPage,
+                                })),
+                        },
+                        {
                             path: 'marketing/tracking',
                             lazy: () =>
                                 import('./pages/meta-tracking').then(module => ({

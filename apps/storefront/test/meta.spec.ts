@@ -97,8 +97,8 @@ describe('AddToCart only for an add that worked', () => {
     const added: CartActionResult = { intent: 'add', order };
 
     it('tells the next page what was added, Bangla digits too', () => {
-        expect(metaAddedValue(meta, added, form('12'))).toBe('12.2.1250');
-        expect(metaAddedValue(meta, { ...added, intent: 'buy' }, form('12', '1'))).toBe('12.1.1250');
+        expect(metaAddedValue(true, added, form('12'))).toBe('12.2.1250');
+        expect(metaAddedValue(true, { ...added, intent: 'buy' }, form('12', '1'))).toBe('12.1.1250');
         expect(addedEvent('12.2.1250')).toEqual({
             name: 'AddToCart',
             data: {
@@ -112,10 +112,10 @@ describe('AddToCart only for an add that worked', () => {
     });
 
     it('says nothing when the add failed, the item isn’t in the cart, or the store has no Pixel', () => {
-        expect(metaAddedValue(meta, { ...added, message: 'Only 1 left' }, form('12'))).toBeNull();
-        expect(metaAddedValue(meta, { ...added, intent: 'remove' }, form('12'))).toBeNull();
-        expect(metaAddedValue(meta, added, form('99'))).toBeNull();
-        expect(metaAddedValue({ ...meta, pixelIds: [] }, added, form('12'))).toBeNull();
+        expect(metaAddedValue(true, { ...added, message: 'Only 1 left' }, form('12'))).toBeNull();
+        expect(metaAddedValue(true, { ...added, intent: 'remove' }, form('12'))).toBeNull();
+        expect(metaAddedValue(true, added, form('99'))).toBeNull();
+        expect(metaAddedValue(false, added, form('12'))).toBeNull();
         expect(addedEvent(null)).toBeNull();
         expect(addedEvent('12.2.<script>')).toBeNull();
     });

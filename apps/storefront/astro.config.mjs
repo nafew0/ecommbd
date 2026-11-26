@@ -36,9 +36,16 @@ export default defineConfig({
         // `astro dev`: images and the Shop API come from the core, as Nginx does in production.
         server: {
             proxy: Object.fromEntries(
-                ['/img', '/assets', '/shop-api', '/bd-pay', '/bd-courier', '/bd-events', '/bd-sms'].map(
-                    prefix => [prefix, core],
-                ),
+                [
+                    '/img',
+                    '/assets',
+                    '/shop-api',
+                    '/bd-pay',
+                    '/bd-courier',
+                    '/bd-events',
+                    '/bd-sms',
+                    '/feeds',
+                ].map(prefix => [prefix, core]),
             ),
         },
     },

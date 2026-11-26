@@ -40,6 +40,8 @@ export const RESERVED_SLUGS: readonly string[] = [
     'dashboard',
     'health',
     'mailbox',
+    // Product feeds (phase 31): /feeds/meta.xml and /feeds/google.xml, answered by the core.
+    'feeds',
     'sitemap.xml',
     'robots.txt',
     ...Object.values(POLICY_SLUGS),

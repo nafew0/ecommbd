@@ -110,7 +110,7 @@ sub pass_private {
         return (pass);
     }
     # Personal routes, by path prefix, never by file extension: `/account/x.css` is still private.
-    if (req.url ~ "(?i)^/(en/|bn/)?(admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|cart|checkout|account|track|t|r|health)(/|[?.]|$)") {
+    if (req.url ~ "(?i)^/(en/|bn/)?(admin|dashboard|admin-api|shop-api|woo-migrate|cache-metrics|feeds|cart|checkout|account|track|t|r|health)(/|[?.]|$)") {
         return (pass);
     }
     # A sales page's order form and its thank-you page.

@@ -88,8 +88,10 @@ describe('menu', () => {
         ]);
         expect(menu[6]!.children!.map(child => child.to)).toEqual([
             '/marketing/tracking',
+            '/marketing/tiktok-google',
             '/marketing/coupons',
             '/marketing/quantity-offers',
+            '/marketing/feeds',
             '/marketing/scripts',
         ]);
         // Online store lands on its overview (the editors are full screen, with no menu), and

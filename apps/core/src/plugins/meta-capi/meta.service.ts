@@ -17,6 +17,8 @@ import {
     purchaseEventId,
     type PurchaseTrigger,
     redactText,
+    TTCLID_PATTERN,
+    TTP_PATTERN,
 } from '@ecommbd/shared';
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import {
@@ -43,6 +45,7 @@ import {
 } from './constants';
 import { BdMetaEvent, type MetaPayload } from './entities';
 import { MetaSettingsService } from './meta-settings.service';
+import type { CheckoutBrowserInput, TrackingSink } from './tracking-sink';
 import type { MetaCapiPluginOptions } from './types';
 
 const MINUTE = 60_000;
@@ -70,6 +73,9 @@ const browserEventSchema = z.object({
     url: z.string().max(2000),
     fbp: z.string().regex(FBP_PATTERN).optional(),
     fbc: z.string().regex(FBC_PATTERN).optional(),
+    // TikTok's cookie and click ID (phase 31), for the TikTok sink.
+    ttp: z.string().regex(TTP_PATTERN).optional(),
+    ttclid: z.string().regex(TTCLID_PATTERN).optional(),
     data: z
         .object({
             content_ids: z.array(contentId).max(50).optional(),
@@ -98,6 +104,34 @@ type PostResult =
     | { ok: true; body: MetaPayload }
     | { ok: false; kind: 'token' | 'pixel' | 'invalid' | 'retry'; message: string };
 
+/**
+ * An order that has just reached the store's Purchase trigger, with what every platform's Purchase
+ * needs. Money is whole taka.
+ */
+export interface PurchaseFacts {
+    settings: MetaSettings;
+    order: Order;
+    /** web, phone, messenger… */
+    source: string;
+    /** The order number the merchant sees (the code when it has none). */
+    orderNumber: string;
+    /** Per the store's "Purchase value" setting: with or without delivery. */
+    value: number;
+    /** The delivery charge. */
+    shipping: number;
+    items: Array<{ id: string; name: string; quantity: number; price: number }>;
+    customer: {
+        phone: string | null;
+        email: string | null;
+        fullName: string | null;
+        /** The district's English name. */
+        city: string | null;
+        externalId: string | null;
+    };
+    clientIp: string | null;
+    userAgent: string | null;
+}
+
 /** What one batch did: how many went, and whether to stop sending this Pixel in this run. */
 interface BatchOutcome {
     sent: number;
@@ -117,6 +151,8 @@ export class MetaService implements OnApplicationShutdown {
     private readonly http: HttpClient;
     /** Meta's deprecation and other warnings already logged by this process (each once). */
     private readonly warned = new Set<string>();
+    /** Other platforms fed by the same intake (TikTok and GA4, phase 31). */
+    private readonly sinks: TrackingSink[] = [];
 
     constructor(
         @Inject(META_OPTIONS) private options: MetaCapiPluginOptions,
@@ -142,6 +178,11 @@ export class MetaService implements OnApplicationShutdown {
         await this.http.close();
     }
 
+    /** Adds a platform to the storefront's two calls (`/bd-events` and `setBdMetaBrowser`). */
+    registerSink(sink: TrackingSink): void {
+        this.sinks.push(sink);
+    }
+
     background(): Promise<RequestContext> {
         return this.requestContextService.create({ apiType: 'admin' });
     }
@@ -151,7 +192,7 @@ export class MetaService implements OnApplicationShutdown {
     }
 
     /** An ID as the Shop API shows it, so server and browser events name products the same way. */
-    private publicId(id: ID): string {
+    publicId(id: ID): string {
         return String(this.configService.entityOptions.entityIdStrategy?.encodeId(id) ?? id);
     }
 
@@ -179,30 +220,54 @@ export class MetaService implements OnApplicationShutdown {
         if (!url || !this.sameStore(url) || isPrivateMetaPath(new URL(url).pathname)) return 'invalid';
         const ctx = await this.background();
         const settings = await this.settings.get(ctx);
-        if (!settings.enabled || !settings.pixelIds.length) return 'off';
+        const metaOn = settings.enabled && settings.pixelIds.length > 0;
+        const sinks: TrackingSink[] = [];
+        for (const sink of this.sinks) if (await sink.wantsBrowserEvents(ctx)) sinks.push(sink);
+        if (!metaOn && !sinks.length) return 'off';
+        // One limit for the event, however many platforms it goes to.
         if (input.ip && (await this.rateLimiter.hit(`meta:${input.ip}`, EVENT_RATE_LIMIT)) > 0)
             return 'limited';
         if ((await this.rateLimiter.hit('meta:store', STORE_EVENT_RATE_LIMIT)) > 0) return 'limited';
-        const userData: Record<string, unknown> = {};
-        if (event.fbp) userData.fbp = event.fbp;
-        if (event.fbc) userData.fbc = event.fbc;
-        await this.queue(ctx, settings, {
-            eventName: event.event,
-            eventId: event.eventId,
-            source: 'browser',
-            orderId: null,
-            eventTime: new Date(),
-            payload: {
-                event_name: event.event,
-                event_id: event.eventId,
-                action_source: 'website',
-                event_source_url: url,
-                user_data: userData,
-                ...(event.data ? { custom_data: event.data } : {}),
-            },
-            clientIp: input.ip,
-            userAgent: input.userAgent.slice(0, 400),
-        });
+        const time = new Date();
+        const userAgent = input.userAgent.slice(0, 400);
+        if (metaOn) {
+            const userData: Record<string, unknown> = {};
+            if (event.fbp) userData.fbp = event.fbp;
+            if (event.fbc) userData.fbc = event.fbc;
+            await this.queue(ctx, settings, {
+                eventName: event.event,
+                eventId: event.eventId,
+                source: 'browser',
+                orderId: null,
+                eventTime: time,
+                payload: {
+                    event_name: event.event,
+                    event_id: event.eventId,
+                    action_source: 'website',
+                    event_source_url: url,
+                    user_data: userData,
+                    ...(event.data ? { custom_data: event.data } : {}),
+                },
+                clientIp: input.ip,
+                userAgent,
+            });
+        }
+        for (const sink of sinks) {
+            // One platform's trouble never loses the event for the others.
+            await sink
+                .browserEvent(ctx, {
+                    event: event.event,
+                    eventId: event.eventId,
+                    url,
+                    data: event.data,
+                    ttp: event.ttp,
+                    ttclid: event.ttclid,
+                    ip: input.ip,
+                    userAgent,
+                    time,
+                })
+                .catch(error => Logger.error(`A tracking sink failed: ${String(error)}`, loggerCtx));
+        }
         return 'queued';
     }
 
@@ -215,11 +280,7 @@ export class MetaService implements OnApplicationShutdown {
      * Saved on the order at checkout: the Meta cookies, IP and browser, so a Purchase sent days later
      * (on confirm or delivery) still matches the shopper. The IP and browser are cleared after 90 days.
      */
-    async saveCheckoutContext(
-        ctx: RequestContext,
-        order: Order,
-        input: { fbp?: string | null; fbc?: string | null; userAgent?: string | null },
-    ): Promise<void> {
+    async saveCheckoutContext(ctx: RequestContext, order: Order, input: CheckoutBrowserInput): Promise<void> {
         await this.connection.getRepository(ctx, Order).update(order.id, {
             customFields: {
                 metaFbp: input.fbp && FBP_PATTERN.test(input.fbp) ? input.fbp : null,
@@ -228,6 +289,8 @@ export class MetaService implements OnApplicationShutdown {
                 metaUserAgent: input.userAgent ? input.userAgent.slice(0, 400) : null,
             },
         });
+        // The other platforms' browser IDs (TikTok, GA4), from the same call.
+        for (const sink of this.sinks) await sink.checkoutContext(ctx, order, input);
     }
 
     // ── Purchase ─────────────────────────────────────────────────────────────────────────────
@@ -240,37 +303,14 @@ export class MetaService implements OnApplicationShutdown {
     async purchase(ctx: RequestContext, orderId: ID, trigger: PurchaseTrigger): Promise<number> {
         const settings = await this.settings.get(ctx);
         if (!settings.enabled || settings.purchaseTrigger !== trigger || !settings.pixelIds.length) return 0;
-        const order = await this.orderService.findOne(ctx, orderId, [
-            'customer',
-            'lines',
-            'lines.productVariant',
-        ]);
-        if (!order?.orderPlacedAt) return 0;
+        const facts = await this.purchaseFacts(ctx, orderId, trigger);
+        if (!facts) return 0;
+        const { order } = facts;
+        const actionSource = metaActionSource(facts.source);
+        const userData: Record<string, unknown> = hashedUserData(facts.customer);
         const fields = order.customFields as Record<string, unknown>;
-        if (fields.imported) return 0;
-        const source = (fields.source as string | null) ?? 'web';
-        if (source !== 'web' && !settings.sendManualOrders) return 0;
-        const actionSource = metaActionSource(source);
-        const address = order.shippingAddress ?? {};
-        const districtId = (address.customFields as { districtId?: string } | undefined)?.districtId;
-        const lines = order.lines.filter(line => line.quantity > 0);
-        const total =
-            settings.purchaseValue === 'withDelivery'
-                ? order.totalWithTax
-                : order.totalWithTax - order.shippingWithTax;
-        const userData: Record<string, unknown> = hashedUserData({
-            phone:
-                address.phoneNumber ||
-                (order.customer?.customFields as { phone?: string } | undefined)?.phone,
-            email: order.customer?.emailAddress,
-            fullName: address.fullName,
-            city: districtId ? findDistrict(districtId)?.en : null,
-            externalId: order.customerId ? String(order.customerId) : null,
-        });
         if (fields.metaFbp) userData.fbp = fields.metaFbp;
         if (fields.metaFbc) userData.fbc = fields.metaFbc;
-        // The product IDs as the storefront shows them (its ViewContent and AddToCart use the same).
-        const ids = lines.map(line => this.publicId(line.productVariantId));
         await this.queue(ctx, settings, {
             eventName: 'Purchase',
             eventId: purchaseEventId(order.code),
@@ -289,22 +329,82 @@ export class MetaService implements OnApplicationShutdown {
                 user_data: userData,
                 custom_data: {
                     currency: 'BDT',
-                    value: Math.round(Math.max(0, total) / 100),
+                    value: facts.value,
                     content_type: 'product',
-                    content_ids: ids,
-                    contents: lines.map((line, index) => ({
-                        id: ids[index],
-                        quantity: line.quantity,
-                        item_price: Math.round(line.unitPriceWithTax / 100),
+                    // The product IDs as the storefront shows them (its ViewContent and AddToCart use the same).
+                    content_ids: facts.items.map(item => item.id),
+                    contents: facts.items.map(item => ({
+                        id: item.id,
+                        quantity: item.quantity,
+                        item_price: item.price,
                     })),
-                    num_items: lines.reduce((sum, line) => sum + line.quantity, 0),
-                    order_id: String((fields.orderNumber as string | null) ?? order.code),
+                    num_items: facts.items.reduce((sum, item) => sum + item.quantity, 0),
+                    order_id: facts.orderNumber,
                 },
+            },
+            clientIp: facts.clientIp,
+            userAgent: facts.userAgent,
+        });
+        return settings.pixelIds.length;
+    }
+
+    /**
+     * The order behind a Purchase, for every platform (Meta here; TikTok and GA4 in bd-marketing use
+     * the same trigger, value and manual-order settings, whether or not Meta itself is on). Null when
+     * this isn't the store's trigger, the order isn't placed, it was imported, or it is a manual
+     * order and the store doesn't send those.
+     */
+    async purchaseFacts(
+        ctx: RequestContext,
+        orderId: ID,
+        trigger: PurchaseTrigger,
+    ): Promise<PurchaseFacts | null> {
+        const settings = await this.settings.get(ctx);
+        if (settings.purchaseTrigger !== trigger) return null;
+        const order = await this.orderService.findOne(ctx, orderId, [
+            'customer',
+            'lines',
+            'lines.productVariant',
+        ]);
+        if (!order?.orderPlacedAt) return null;
+        const fields = order.customFields as Record<string, unknown>;
+        if (fields.imported) return null;
+        const source = (fields.source as string | null) ?? 'web';
+        if (source !== 'web' && !settings.sendManualOrders) return null;
+        const address = order.shippingAddress ?? {};
+        const districtId = (address.customFields as { districtId?: string } | undefined)?.districtId;
+        const total =
+            settings.purchaseValue === 'withDelivery'
+                ? order.totalWithTax
+                : order.totalWithTax - order.shippingWithTax;
+        return {
+            settings,
+            order,
+            source,
+            orderNumber: String((fields.orderNumber as string | null) ?? order.code),
+            value: Math.round(Math.max(0, total) / 100),
+            shipping: Math.round(Math.max(0, order.shippingWithTax) / 100),
+            items: order.lines
+                .filter(line => line.quantity > 0)
+                .map(line => ({
+                    id: this.publicId(line.productVariantId),
+                    name: line.productVariant?.name ?? '',
+                    quantity: line.quantity,
+                    price: Math.round(line.unitPriceWithTax / 100),
+                })),
+            customer: {
+                phone:
+                    address.phoneNumber ||
+                    (order.customer?.customFields as { phone?: string } | undefined)?.phone ||
+                    null,
+                email: order.customer?.emailAddress ?? null,
+                fullName: address.fullName ?? null,
+                city: (districtId ? findDistrict(districtId)?.en : null) ?? null,
+                externalId: order.customerId ? String(order.customerId) : null,
             },
             clientIp: (fields.metaClientIp as string | null) ?? null,
             userAgent: (fields.metaUserAgent as string | null) ?? null,
-        });
-        return settings.pixelIds.length;
+        };
     }
 
     private async queue(

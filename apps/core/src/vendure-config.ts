@@ -198,6 +198,7 @@ export const config: VendureConfig = {
             defaultLanguage: env.STORE_DEFAULT_LANGUAGE,
             assetUrlPrefix: env.ASSET_URL_PREFIX,
             imagesDir: env.IMAGES_DIR,
+            feedsDir: env.FEEDS_DIR,
             imageUrlPrefix: env.IMAGE_URL_PREFIX,
             cacheRedis: {
                 host: env.REDIS_CACHE_HOST,

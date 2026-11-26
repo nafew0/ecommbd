@@ -68,6 +68,12 @@ const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell]> = {
     'read cost and profit':                   [YES,   YES,     NO,     NO,     NO],
     'change store settings':                  [YES,   NO,      NO,     NO,     NO],
     'change tracking settings':               [YES,   YES,     NO,     NO,     YES],
+    'change TikTok, GA4, GTM and feed settings': [YES, YES,    NO,     NO,     YES],
+    'save a TikTok or GA4 secret':            [YES,   YES,     NO,     NO,     YES],
+    'send a TikTok or GA4 test event':        [YES,   YES,     NO,     NO,     YES],
+    'see the product feed addresses':         [YES,   YES,     NO,     NO,     YES],
+    'rebuild the product feeds':              [YES,   YES,     NO,     NO,     YES],
+    'make a new feed token':                  [YES,   YES,     NO,     NO,     YES],
     'change custom scripts':                  [YES,   YES,     NO,     NO,     YES],
     'allow custom scripts on the checkout':   [YES,   NO,      NO,     NO,     NO],
     'change the stock alert settings':        [YES,   YES,     NO,     NO,     NO],
@@ -251,6 +257,25 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
         allowedUnlessForbidden(
             await as(role, 'mutation { updateBdMetaSettings(input: {}) { errors { path code } } }'),
         ),
+    'change TikTok, GA4, GTM and feed settings': async role =>
+        allowedUnlessForbidden(
+            await as(role, 'mutation { updateBdMarketingSettings(input: {}) { errors { path code } } }'),
+        ),
+    'save a TikTok or GA4 secret': async role =>
+        allowedUnlessForbidden(
+            await as(role, 'mutation { saveBdMarketingSecret(platform: "none", secret: "x") { path code } }'),
+        ),
+    'send a TikTok or GA4 test event': async role =>
+        allowedUnlessForbidden(
+            await as(role, 'mutation { sendBdMarketingTestEvent(platform: "none") { ok code } }'),
+        ),
+    'see the product feed addresses': async role =>
+        allowedUnlessForbidden(await as(role, '{ bdProductFeeds { enabled token } }')),
+    // Feeds are off in this suite: allowed staff get "off", nothing is built.
+    'rebuild the product feeds': async role =>
+        allowedUnlessForbidden(await as(role, 'mutation { rebuildBdProductFeeds { outcome } }')),
+    'make a new feed token': async role =>
+        allowedUnlessForbidden(await as(role, 'mutation { newBdFeedToken { enabled } }')),
     'change custom scripts': async role =>
         allowedUnlessForbidden(
             await as(

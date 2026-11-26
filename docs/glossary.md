@@ -192,3 +192,18 @@ One word per idea everywhere: storefront, Dashboard, SMS, help articles. Banglad
 | Not reconciled yet | এখনো মেলানো হয়নি |
 | Good / Needs work / Poor (page speed) | ভালো / আরও ভালো করা দরকার / খারাপ |
 | Median time to confirm | কনফার্মে মাঝামাঝি সময় |
+| Meta tracking (menu) | মেটা ট্র্যাকিং |
+| TikTok and Google tracking | TikTok ও Google ট্র্যাকিং |
+| Product feed | পণ্যের ফিড |
+| Feed link | ফিডের লিংক |
+| Secret link / New secret link | গোপন লিংক / নতুন গোপন লিংক |
+| Pixel code (TikTok) | পিক্সেল কোড |
+| Measurement ID (Google Analytics) | মেজারমেন্ট আইডি |
+| Container ID (Google Tag Manager) | কন্টেইনার আইডি |
+| Access token | অ্যাক্সেস টোকেন |
+| API secret | API সিক্রেট |
+| Rebuild now (feeds) | এখনই নতুন করে তৈরি করুন |
+| Being rebuilt / Changes waiting / Up to date | নতুন করে তৈরি হচ্ছে / পরিবর্তন অপেক্ষায় / হালনাগাদ আছে |
+| Products left out (of a feed) | যে পণ্যগুলো বাদ পড়েছে |
+| No picture / No price | ছবি নেই / দাম নেই |
+| Platform (Meta, TikTok, Google) | প্ল্যাটফর্ম |

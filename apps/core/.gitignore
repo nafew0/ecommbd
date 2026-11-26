@@ -3,6 +3,7 @@ dist
 admin-ui
 static/assets
 static/images
+static/feeds
 static/email/test-emails
 # Commit the identity-only Project Link Manifest. Keep all other local Vendure state ignored.
 .vendure/*

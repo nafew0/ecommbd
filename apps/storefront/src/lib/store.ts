@@ -3,7 +3,15 @@ import { DataCache } from './cache';
 import { type ResultOf, shopQuery } from './core';
 import type { Lang } from './i18n';
 import { type CustomScriptsConfig, NO_CUSTOM_SCRIPTS } from './custom-scripts';
-import { CUSTOM_SCRIPTS, MENUS, META_CONFIG, SETTINGS, STORE_STATUS, TOP_COLLECTIONS } from './queries';
+import {
+    CUSTOM_SCRIPTS,
+    MARKETING_CONFIG,
+    MENUS,
+    META_CONFIG,
+    SETTINGS,
+    STORE_STATUS,
+    TOP_COLLECTIONS,
+} from './queries';
 
 /** Store-wide data every page needs, through the data cache (see cache.ts). */
 
@@ -11,6 +19,7 @@ export type StoreSettings = ResultOf<typeof SETTINGS>['bdStoreSettings'];
 export type Menus = ResultOf<typeof MENUS>['bdMenus'];
 export type TopCollections = ResultOf<typeof TOP_COLLECTIONS>['collections']['items'];
 export type MetaConfig = ResultOf<typeof META_CONFIG>['bdMetaConfig'];
+export type MarketingConfig = ResultOf<typeof MARKETING_CONFIG>['bdMarketingConfig'];
 export type StorefrontStatus = ResultOf<typeof STORE_STATUS>['bdStorefrontStatus'];
 
 let instance: DataCache | undefined;
@@ -66,6 +75,19 @@ export function getMetaConfig(): Promise<MetaConfig> {
             purchaseTrigger: 'confirmed',
             purchaseValue: 'withoutDelivery',
         }));
+}
+
+/** TikTok, GA4 and Tag Manager (phase 31), cached like Meta's. All off when the core can't say. */
+export const NO_MARKETING: MarketingConfig = { ga4: null, tiktok: null, gtm: null };
+
+export function getMarketingConfig(): Promise<MarketingConfig> {
+    return dataCache()
+        .get(
+            'marketing',
+            ['settings'],
+            async () => (await shopQuery(MARKETING_CONFIG, {}, 'bn')).bdMarketingConfig,
+        )
+        .catch(() => NO_MARKETING);
 }
 
 /**

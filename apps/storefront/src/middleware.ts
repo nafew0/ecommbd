@@ -3,7 +3,16 @@ import { env } from './env';
 import { CoreUnavailableError, RateLimitedError } from './lib/core';
 import { parseLocalePath } from './lib/urls';
 import { getTheme, loadChrome } from './lib/sections';
-import { getCustomScripts, getMenus, getMetaConfig, getSettings, getStoreStatus } from './lib/store';
+import {
+    getCustomScripts,
+    getMarketingConfig,
+    getMenus,
+    getMetaConfig,
+    getSettings,
+    getStoreStatus,
+} from './lib/store';
+import { browserMarketing } from './lib/meta';
+import { isPrivateMetaPath } from '@ecommbd/shared/meta-url';
 import { contentSecurityPolicy } from './lib/csp';
 import { type PageScripts, scriptsForPage } from './lib/custom-scripts';
 import { systemPage } from './lib/system-pages';
@@ -34,6 +43,9 @@ import { STORE_PREVIEW_PARAM } from '@ecommbd/shared/store-status';
 interface HeaderOptions {
     /** The store loads Meta's own Pixel script. */
     metaPixel?: boolean;
+    /** The page loads TikTok's Pixel script, or Google's gtag.js or Tag Manager (phase 31). */
+    tiktokPixel?: boolean;
+    googleTag?: boolean;
     editorFrame?: boolean;
     /** Previews redraw their sections, and their generated styles, without a reload. */
     preview?: boolean;
@@ -47,6 +59,8 @@ function securityHeaders(options: HeaderOptions = {}): Record<string, string> {
     const csp = contentSecurityPolicy({
         extra: env().CSP_ALLOWED_ORIGINS,
         metaPixel: options.metaPixel,
+        tiktokPixel: options.tiktokPixel,
+        googleTag: options.googleTag,
         editorOrigin: editor,
         // `astro dev` adds the CSS as inline <style> tags (for live reload); the build serves files.
         looseStyles: import.meta.env.DEV || options.preview,
@@ -94,11 +108,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (context.url.pathname.startsWith('/_astro/')) return next();
 
     try {
-        const [settings, theme, meta, customScripts, status] = await Promise.all([
+        const [settings, theme, meta, marketing, customScripts, status] = await Promise.all([
             getSettings(),
             // A preview is never cached, and shows the theme as it is now.
             getTheme(context.url.searchParams.has('preview')),
             getMetaConfig(),
+            getMarketingConfig(),
             getCustomScripts(),
             getStoreStatus(),
         ]);
@@ -140,6 +155,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         context.locals.defaultLang = defaultLang;
         context.locals.settings = settings;
         context.locals.meta = meta;
+        context.locals.marketing = marketing;
         context.locals.theme = theme;
         context.locals.requestPath = requestPath;
         // Old WooCommerce links (phases 21–22). The store's own pages always win: a saved redirect is
@@ -190,12 +206,20 @@ export const onRequest = defineMiddleware(async (context, next) => {
             menus => menus.header.length > 0,
             () => false,
         );
+        // Phase 31's browser scripts: their origins only on the pages that load them (the layout's
+        // rule: never a private page, never a preview).
+        const scripts =
+            isPage && !context.locals.preview && !isPrivateMetaPath(path)
+                ? browserMarketing(marketing)
+                : null;
         const tagged = tagResponse(
             withHeaders(response, {
                 editorFrame: context.locals.preview?.mode === 'editor',
                 preview: !!context.locals.preview,
                 styleHashes: context.locals.styleHashes,
                 metaPixel: meta.browserPixel && meta.pixelIds.length > 0,
+                tiktokPixel: !!scripts?.ttb,
+                googleTag: !!(scripts?.ga || scripts?.gtm),
                 custom: context.locals.customScripts,
             }),
             context.request,

@@ -665,3 +665,22 @@ export const META_CONFIG = graphql(`
         }
     }
 `);
+
+/** TikTok, GA4 and Tag Manager (phase 31): what the browser needs; each is null when it's off. */
+export const MARKETING_CONFIG = graphql(`
+    query MarketingConfig {
+        bdMarketingConfig {
+            ga4 {
+                measurementId
+                browserTag
+            }
+            tiktok {
+                pixelCode
+                browserPixel
+            }
+            gtm {
+                containerId
+            }
+        }
+    }
+`);

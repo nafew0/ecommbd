@@ -23,6 +23,7 @@ import { storeName } from '../lib/store';
 import { sameOriginAssetUrl } from '../lib/urls';
 import { env } from '../env';
 import { isPrivateMetaPath } from '@ecommbd/shared/meta-url';
+import { browserMarketing } from '../lib/meta';
 
 interface Props {
     /** The page's own title; the store name is added after it. */
@@ -86,9 +87,11 @@ const phone = settings.profile.phones[0];
 const theme = Astro.locals.theme;
 const preview = Astro.locals.preview;
 // Previews (the page editor) are never tracked, nor private pages (tracking and payment links carry
-// secrets in their address; the account is the shopper's own): no Meta script or Pixel there at all.
-const trackMeta =
-    !preview && (Astro.locals.meta?.pixelIds.length ?? 0) > 0 && !isPrivateMetaPath(Astro.url.pathname);
+// secrets in their address; the account is the shopper's own): no Meta script or Pixel there at all,
+// and none of TikTok's, GA4's or Tag Manager's (phase 31).
+const trackable = !preview && !isPrivateMetaPath(Astro.url.pathname);
+const trackMeta = trackable && (Astro.locals.meta?.pixelIds.length ?? 0) > 0;
+const marketing = trackable ? browserMarketing(Astro.locals.marketing) : null;
 const editorOrigin = preview?.mode === 'editor' ? (env().EDITOR_ORIGIN ?? undefined) : undefined;
 const htmlAttributes = { ...themeAttributes(theme), ...(sales?.font ? { 'data-font': sales.font } : {}) };
 // Store controls (phase 27): hidden from search engines, a staff member looking at a closed store,
@@ -167,7 +170,8 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
         data-sales-page={sales?.pageId}
         data-meta-pixels={trackMeta ? Astro.locals.meta.pixelIds.join(',') : undefined}
         data-meta-browser={trackMeta && Astro.locals.meta.browserPixel ? '1' : undefined}
-        data-meta-events={trackMeta && metaEvents.length ? JSON.stringify(metaEvents) : undefined}
+        data-marketing={marketing ? JSON.stringify(marketing) : undefined}
+        data-meta-events={(trackMeta || marketing) && metaEvents.length ? JSON.stringify(metaEvents) : undefined}
         data-custom-scripts={custom?.scripts.length ? JSON.stringify(custom.scripts) : undefined}
     >
         <a class="skip-link" href="#main">{s.skipToContent}</a>
@@ -244,12 +248,14 @@ const layoutStyles = [ownCss, area?.css, header === 'store' && chrome?.header?.c
         <script>
             // One script on every page, always a file (Astro inlines a small script without imports; its
             // dynamic import keeps this one a file, and the CSP allows no inline scripts): where the
-            // shopper came from (phase 16), and Meta tracking (phase 20), a file of its own loaded only
-            // on pages of a store with a Pixel, so stores without one carry none of its code.
+            // shopper came from (phase 16), and the tracker (phases 20 and 31), a file of its own loaded
+            // only on pages of a store with a Meta Pixel, TikTok, GA4's browser tag or Tag Manager, so
+            // stores without any carry none of its code.
             import { recordVisit } from '../scripts/attribution';
 
             recordVisit();
-            if (document.body.dataset.metaPixels) void import('../scripts/meta').then(meta => meta.initMeta());
+            if (document.body.dataset.metaPixels || document.body.dataset.marketing)
+                void import('../scripts/meta').then(meta => meta.initMeta());
             // The merchant's custom scripts (phase 26): a file of its own, loaded only by pages that
             // carry any, and run only once the page is idle or touched.
             if (document.body.dataset.customScripts)

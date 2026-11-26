@@ -6,6 +6,15 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Marketing integrations and product feeds (phase 31).**
+  - **TikTok (Marketing → TikTok and Google):** add your Pixel code and Events API token. Visits, product views, add to cart, checkout and purchases go to TikTok from our server, so ad blockers don't lose them; with TikTok's own script on as well, TikTok counts each event once.
+  - **Google Analytics 4:** add your Measurement ID and API secret. Each order is sent as one purchase from our server, never twice. The browser tag is optional and loads only after the page is ready.
+  - **Google Tag Manager:** add your container ID. It loads after the page is ready, with a clear warning that tags can slow your store. Tags with their own inline code are blocked by the store's security rules.
+  - **One Purchase setting for all:** "when placed, confirmed or delivered" on the Meta tracking screen now applies to TikTok and Google Analytics too.
+  - **Product feeds (Marketing → Product feeds):** one link for Meta's catalog (Facebook and Instagram) and one for Google Merchant Center, with your products, prices, old prices, pictures and stock. The links are secret unless you make them public, and you can make a new secret link at any time. Feeds update within about 10 minutes of a product change. Products without a picture or price are left out and listed, with a link to fix each.
+  - **Test and check:** "Send test event" for TikTok and Google Analytics, and a log of what was sent and what the platform answered.
+  - Not yet: checked against real TikTok, Google and Meta accounts (tests use stand-ins); Google Merchant Center does not list Bangladesh today; feed links open the product, not the chosen size or colour.
+  - For servers: one migration (`marketing`: two tables, four order columns); new environment setting `FEEDS_DIR`; new tasks in the worker (sending, retention, feed rebuild); route `/feeds/` to the core (Varnish's VCL changed: rebuild the image; add `feeds` to a manual Nginx location list); no new permission.
 - **Reports and analytics (phase 30).**
   - **Reports (new menu item):** Sales, Products, Orders, Delivery, Campaigns, Customers, Usage, Speed and Finance, for any period up to a year, in Bangladesh time. Choose 7, 30 or 90 days, this month, last month or your own dates; weeks start on Saturday.
   - **Delivered revenue by campaign:** for each ad campaign, sales page or first page visited, see the orders, how many were cancelled, how many were delivered, and the money that actually came in. The first page visited is recorded from now on; older orders show "not recorded".

@@ -30,6 +30,12 @@ Every store starts with five roles. A staff member has one role. The server chec
 | Read cost and profit | yes | yes | no | no | no |
 | Change store settings | yes | no | no | no | no |
 | Change tracking settings | yes | yes | no | no | yes |
+| Change TikTok, GA4, GTM and feed settings | yes | yes | no | no | yes |
+| Save a TikTok or GA4 secret | yes | yes | no | no | yes |
+| Send a TikTok or GA4 test event | yes | yes | no | no | yes |
+| See the product feed addresses | yes | yes | no | no | yes |
+| Rebuild the product feeds | yes | yes | no | no | yes |
+| Make a new feed token | yes | yes | no | no | yes |
 | Change custom scripts | yes | yes | no | no | yes |
 | Allow custom scripts on the checkout | yes | no | no | no | no |
 | Change the stock alert settings | yes | yes | no | no | no |

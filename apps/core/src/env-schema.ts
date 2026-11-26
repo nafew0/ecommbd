@@ -71,6 +71,8 @@ export const envSchema = z
         // Where the WebP image sizes are written (default apps/core/static/images) and served from (default /img).
         IMAGES_DIR: z.string().optional(),
         IMAGE_URL_PREFIX: z.string().optional(),
+        // Where the built product feeds are kept (default apps/core/static/feeds). Each store needs its own.
+        FEEDS_DIR: z.string().optional(),
         DB_HOST: z.string(),
         DB_PORT: envPort,
         DB_NAME: z.string(),

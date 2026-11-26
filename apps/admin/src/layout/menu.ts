@@ -137,8 +137,11 @@ export const MENU: MenuGroup[] = [
         icon: Megaphone,
         children: [
             link('tracking', '/marketing/tracking', '20', true, 'ReadSettings'),
+            link('otherTracking', '/marketing/tiktok-google', '31', true, 'ReadSettings'),
             link('coupons', '/marketing/coupons', '26', true, 'ReadPromotion'),
             link('quantityOffers', '/marketing/quantity-offers', '26', true, 'ReadPromotion'),
+            // The feed links carry a secret: only staff who manage tracking see them.
+            link('productFeeds', '/marketing/feeds', '31', true, 'ManageTracking', more),
             link('customScripts', '/marketing/scripts', '26', true, 'ManageTracking', more),
         ],
     },

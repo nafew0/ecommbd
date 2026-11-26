@@ -4,6 +4,7 @@ import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
 import { returnsEn } from './returns';
 import { mediaEn } from './media';
+import { marketingTrackingEn } from './marketing-tracking';
 import { reportsEn } from './reports';
 import { orderConfirmationEn } from './order-confirmation';
 import { storeControlsEn } from './store-controls';
@@ -27,6 +28,7 @@ export const en = {
     orderConfirmation: orderConfirmationEn,
     media: mediaEn,
     reports: reportsEn,
+    marketingTracking: marketingTrackingEn,
     appName: 'Store admin',
     common: {
         save: 'Save',
@@ -132,7 +134,9 @@ export const en = {
         mediaLibrary: 'Media library',
         importExport: 'Import and export',
         customScripts: 'Custom scripts',
-        tracking: 'Tracking',
+        tracking: 'Meta tracking',
+        otherTracking: 'TikTok and Google',
+        productFeeds: 'Product feeds',
         settings: 'Settings',
         migration: 'WooCommerce migration',
         store: 'Store',

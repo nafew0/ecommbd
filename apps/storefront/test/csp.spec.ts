@@ -74,6 +74,69 @@ describe('Content Security Policy', () => {
         );
     });
 
+    it('is byte-identical too with TikTok, GA4 and Tag Manager off (phase 31)', () => {
+        for (const options of cases) {
+            expect(contentSecurityPolicy({ ...options, tiktokPixel: false, googleTag: false })).toBe(
+                before(options),
+            );
+        }
+    });
+
+    it('adds TikTok’s and Google’s origins only when that platform’s browser script is on', () => {
+        const directives = (options: CspOptions) =>
+            Object.fromEntries(
+                contentSecurityPolicy(options)
+                    .split('; ')
+                    .map(part => [part.split(' ')[0], part]),
+            );
+        const off = directives({ metaPixel: true });
+
+        const tiktok = directives({ metaPixel: true, tiktokPixel: true });
+        expect(tiktok['script-src']).toBe(
+            "script-src 'self' https://connect.facebook.net https://analytics.tiktok.com",
+        );
+        expect(tiktok['connect-src']).toBe(
+            "connect-src 'self' https://connect.facebook.net https://www.facebook.com " +
+                'https://analytics.tiktok.com https://analytics-ipv6.tiktokw.us https://ads.tiktok.com',
+        );
+        expect(tiktok['img-src']).toBe(
+            "img-src 'self' data: https://i.ytimg.com https://www.facebook.com " +
+                'https://analytics.tiktok.com https://ads.tiktok.com',
+        );
+        expect(contentSecurityPolicy({ tiktokPixel: true })).not.toMatch(/googletagmanager|google-analytics/);
+
+        const google = directives({ googleTag: true, extra: ['https://cdn.example.com'] });
+        expect(google['script-src']).toBe(
+            "script-src 'self' https://www.googletagmanager.com https://cdn.example.com",
+        );
+        expect(google['connect-src']).toBe(
+            "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com " +
+                'https://*.analytics.google.com https://cdn.example.com',
+        );
+        expect(google['img-src']).toBe(
+            "img-src 'self' data: https://i.ytimg.com https://www.googletagmanager.com " +
+                'https://*.google-analytics.com https://cdn.example.com',
+        );
+        expect(contentSecurityPolicy({ googleTag: true })).not.toMatch(/tiktok/);
+
+        // Nothing else moves, and nothing loose comes in: no inline scripts, no eval, no nonce.
+        for (const on of [tiktok, google, directives({ tiktokPixel: true, googleTag: true })]) {
+            for (const name of [
+                'default-src',
+                'style-src',
+                'font-src',
+                'frame-src',
+                'object-src',
+                'form-action',
+            ])
+                expect(on[name]).toBe(directives({})[name]);
+            expect(Object.values(on).join('; ')).not.toMatch(
+                /unsafe-inline|unsafe-eval|strict-dynamic|nonce-|blob:|\s\*(\s|;|$)/,
+            );
+        }
+        expect(off['script-src']).toBe("script-src 'self' https://connect.facebook.net");
+    });
+
     it('allows exactly the listed domains and each inline script’s hash', () => {
         const hash = scriptHash('window.x = 1;');
         const csp = contentSecurityPolicy({
