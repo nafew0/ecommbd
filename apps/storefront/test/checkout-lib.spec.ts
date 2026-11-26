@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { formInteger } from '../src/lib/cart';
+import { deviceOf, formInteger } from '../src/lib/cart';
 import { readValues } from '../src/lib/checkout';
 import { csrfToken, formStamp, isSameSite, secondsSinceStamp, verifyCsrf } from '../src/lib/csrf';
-import { cartCountCookie, parseCookies, ShopSession } from '../src/lib/session';
+import { cartCountCookie, deviceCookie, parseCookies, ShopSession } from '../src/lib/session';
 
 describe('the shopper session (Vendure cookies passed through)', () => {
     it('sends only the shop session cookies to the core', () => {
@@ -131,5 +131,28 @@ describe('reading the checkout form', () => {
         expect(formInteger('0', 1, 99)).toBe(1);
         expect(formInteger('-2', 1, 99)).toBeNull();
         expect(formInteger(null, 1, 99)).toBeNull();
+    });
+});
+
+describe('the device ID (phase 28)', () => {
+    it('keeps the browser’s, or makes one and sends it back with the session’s cookies', () => {
+        const kept = new ShopSession('bd_device=AAAAAAAAAAAAAAAAAAAAAA');
+        expect(deviceOf('bd_device=AAAAAAAAAAAAAAAAAAAAAA', kept)).toBe('AAAAAAAAAAAAAAAAAAAAAA');
+        const keptHeaders = new Headers();
+        kept.apply(keptHeaders);
+        expect(keptHeaders.getSetCookie()).toEqual([]);
+
+        const fresh = new ShopSession('bd_device=forged;value');
+        const id = deviceOf('bd_device=forged;value', fresh);
+        expect(id).toMatch(/^[\w-]{22}$/);
+        const headers = new Headers();
+        fresh.apply(headers);
+        fresh.apply(headers);
+        expect(headers.getSetCookie()).toEqual([
+            `bd_device=${id}; Path=/; Max-Age=34560000; SameSite=Lax`,
+            `bd_device=${id}; Path=/; Max-Age=34560000; SameSite=Lax`,
+        ]);
+        // Readable by the checkout script (not HttpOnly), which copies it to localStorage.
+        expect(deviceCookie(id)).not.toContain('HttpOnly');
     });
 });

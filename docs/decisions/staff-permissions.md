@@ -102,6 +102,8 @@ Phase 26 (bulk edit, CSV, alerts, custom scripts) added one permission, **`Impor
 
 Phase 27 (store controls) added no permission. Store status (maintenance mode, hide from search engines) is visible to every role (`ReadSettings`) and changed only with `UpdateStoreSettings` (the owner). The staff preview link is shown to holders of `UpdateStoreSettings` or `EditStorefront` (owner, manager, marketing), and only the owner can make a new one. VAT and the invoice logo are print settings (`ReadSettings` to see, `UpdateStoreSettings` to change); the storefront switches are theme settings (`EditStorefront`).
 
+Phase 28 (order confirmation I) added no permission. The device limit settings are part of the fake-order protection settings, with their existing permissions. The address check on an order is `ReadOrder` to see the suggestion (address parts only: no name, phone or email, so packers and marketing see nothing more than elsewhere) and `EditOrder` to apply or dismiss it, the same as Edit order; masked roles can see a suggestion but not apply it.
+
 ## Rules that hold for everyone
 
 - **The last owner stays.** The only active holder of the Owner role can't be demoted or deactivated. A deactivated owner doesn't count as another owner.

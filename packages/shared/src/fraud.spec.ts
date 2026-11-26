@@ -105,14 +105,23 @@ describe('fraud settings', () => {
                 duplicateOrderMinutes: 5000,
                 duplicateOrderMessage: { bn: ' ', en: 'x' },
             },
+            device: { maxOrders: -1, windowHours: 0 },
         });
         expect(result).toEqual({
             ok: false,
             errors: [
                 { path: 'velocity.duplicateOrderMinutes', code: 'invalid' },
                 { path: 'velocity.duplicateOrderMessage.bn', code: 'required' },
+                { path: 'device.maxOrders', code: 'invalid' },
+                { path: 'device.windowHours', code: 'invalid' },
             ],
         });
+    });
+
+    it('limits orders per device to 3 in 24 hours by default (phase 28), 0 turns it off', () => {
+        expect(defaultFraudSettings().device).toEqual({ maxOrders: 3, windowHours: 24 });
+        const off = { ...defaultFraudSettings(), device: { maxOrders: 0, windowHours: 168 } };
+        expect(parseFraudSettings(off)).toEqual({ ok: true, settings: off });
     });
 });
 

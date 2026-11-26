@@ -52,6 +52,16 @@ export const fraudSettingsSchema = z.object({
         /** What the shopper sees then (the storefront adds a WhatsApp button). */
         duplicateOrderMessage: z.object({ bn: message, en: message }),
     }),
+    /**
+     * Orders from one browser (phase 28: a first-party device ID, kept as a hash on the order).
+     * Website orders only; the shopper sees the same message as the limit per phone.
+     */
+    device: z.object({
+        /** Orders one device may place within the window; 0 is off. */
+        maxOrders: z.number().int('invalid').min(0, 'invalid').max(50, 'invalid'),
+        /** The window, in hours (up to a week). */
+        windowHours: z.number().int('invalid').min(1, 'invalid').max(168, 'invalid'),
+    }),
     otp: z.object({
         mode: z.enum(OTP_MODES),
         /** A shopper who gets no code may still order; the order is marked "not verified". */
@@ -75,6 +85,7 @@ export function defaultFraudSettings(): FraudSettings {
                 en: 'We already have your order. To add or change something, message us on WhatsApp.',
             },
         },
+        device: { maxOrders: 3, windowHours: 24 },
         otp: { mode: 'off', allowUnverified: false },
         risk: { riskyScore: 60 },
     };

@@ -3,6 +3,7 @@ import { couriers2En } from './couriers2';
 import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
 import { returnsEn } from './returns';
+import { orderConfirmationEn } from './order-confirmation';
 import { storeControlsEn } from './store-controls';
 import { quantityOffersEn, reviewsEn } from './reviews';
 import { staffEn } from './staff';
@@ -21,6 +22,7 @@ export const en = {
     couriers2: couriers2En,
     returns: returnsEn,
     storeControls: storeControlsEn,
+    orderConfirmation: orderConfirmationEn,
     appName: 'Store admin',
     common: {
         save: 'Save',

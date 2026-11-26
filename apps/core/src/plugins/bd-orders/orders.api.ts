@@ -206,6 +206,8 @@ export const ordersAdminApiExtensions = gql`
             tag: String
             "A tag of the order's customer (fraud, new, regular, vip or a custom one)"
             customerTag: String
+            "Only orders whose address isn't on the district/thana lists and wasn't checked yet (phase 28)"
+            addressCheck: Boolean
             "newest (default), oldest, totalHigh or totalLow"
             sort: String
             skip: Int
@@ -222,6 +224,7 @@ export const ordersAdminApiExtensions = gql`
             salesPageId: ID
             tag: String
             customerTag: String
+            addressCheck: Boolean
         ): [BdOrderStatusCount!]!
         "New orders to call, oldest first; snoozed: only those set to call later. Orders other staff picked are left out, except for managers (ReadStaffReport)"
         bdConfirmationQueue(snoozed: Boolean, skip: Int, take: Int): OrderList!

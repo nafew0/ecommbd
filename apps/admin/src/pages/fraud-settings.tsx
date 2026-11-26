@@ -22,7 +22,10 @@ const UPDATE = `
     }
 `;
 
-/** Fake-order protection settings (roadmap phase 11): order limits, the COD code and the risky score. */
+/**
+ * Fake-order protection settings (roadmap phase 11): order limits (per phone, and per browser since
+ * phase 28), the COD code and the risky score.
+ */
 export function FraudSettingsPage() {
     const { messages: m } = useI18n();
     const s = m.fraud;
@@ -66,6 +69,9 @@ export function FraudSettingsPage() {
         setDraft({ ...draft, velocity: { ...draft.velocity, ...patch } });
     const otp = (patch: Partial<FraudSettings['otp']>) =>
         setDraft({ ...draft, otp: { ...draft.otp, ...patch } });
+    const device = (patch: Partial<FraudSettings['device']>) =>
+        setDraft({ ...draft, device: { ...draft.device, ...patch } });
+    const d = m.orderConfirmation.device;
     const number = (text: string) => Number(banglaToAsciiDigits(text.trim()) || 0);
 
     return (
@@ -150,6 +156,44 @@ export function FraudSettingsPage() {
                                     )}
                                 </Field>
                             ))}
+                        {/* Phase 28: the same message as the limit per phone, counted per browser. */}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field
+                                label={d.maxOrders}
+                                hint={d.maxOrdersHint}
+                                error={errors['device.maxOrders']}
+                            >
+                                {control => (
+                                    <Input
+                                        {...control}
+                                        inputMode="numeric"
+                                        className="w-24"
+                                        value={digits(draft.device.maxOrders)}
+                                        disabled={!canEdit}
+                                        onChange={event => device({ maxOrders: number(event.target.value) })}
+                                    />
+                                )}
+                            </Field>
+                            <Field
+                                label={d.windowHours}
+                                hint={d.windowHoursHint}
+                                error={errors['device.windowHours']}
+                            >
+                                {control => (
+                                    <Input
+                                        {...control}
+                                        inputMode="numeric"
+                                        className="w-24"
+                                        value={digits(draft.device.windowHours)}
+                                        disabled={!canEdit || draft.device.maxOrders === 0}
+                                        onChange={event =>
+                                            device({ windowHours: number(event.target.value) })
+                                        }
+                                    />
+                                )}
+                            </Field>
+                        </div>
+                        <p className="text-[13px] text-ink-muted">{d.privacy}</p>
                     </CardBody>
                 </Card>
 

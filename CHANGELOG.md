@@ -6,6 +6,12 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Order confirmation services I (phase 28).**
+  - **Orders from one browser (Settings → Fake-order protection):** your website now limits how many orders one phone or computer can place, whatever number is typed (3 in 24 hours unless you change it; 0 turns it off). Shoppers over the limit see the same "call or message us" message as the limit per phone, and your staff can still take their orders. The browser is recognised by a random ID kept on it, never by anything about the device, and your privacy policy template now says so.
+  - **Shoppers now see why an order wasn't taken** (a blocked number, too many orders, your "we already have your order" message) instead of a general error.
+  - **Check the address (order page):** when an order's address isn't on the district and thana lists (a thana typed as "Other", or no district), the order page suggests the district, thana and a tidy address line, saying how sure it is. Use it, change it first, or mark the address as fine; the delivery charge doesn't change, and the order's history shows the old and new address. Orders → Filters → "Address needs checking" lists them. Optionally, an AI model (through OpenRouter) suggests the place when the address alone isn't enough; only the address text is sent.
+  - Not yet: the courier's own address text (couriers don't send one back); checking against real imported WooCommerce addresses.
+  - For servers: one migration (`order-confirmation`, two order columns); a new store-defaults step (`privacy-device-id`); new optional environment settings `ADDRESS_AI_API_KEY`, `ADDRESS_AI_MODEL`, `ADDRESS_AI_BASE_URL`, `ADDRESS_AI_TIMEOUT_MS`; no new permission.
 - **Store controls (phase 27).**
   - **Store status (Online store → Store status):** close the store for maintenance. Shoppers then see a "We'll be back soon" page (in Bangla and English, with your logo, your own message and the time you expect to be back), and can't order from the store. Search engines are asked to come back later, so your pages keep their place. A **staff preview link** lets you and your staff see the live store while it is closed; make a new link at any time and the old one stops working. **Hide the store from search engines** asks Google and others not to show it, until you turn it off. The home page warns you while either is on.
   - **VAT on invoices (Settings → Invoices):** set your VAT rate; prices already include it, and invoices and receipts show "VAT included" with the amount.

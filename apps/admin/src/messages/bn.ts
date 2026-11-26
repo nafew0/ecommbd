@@ -5,6 +5,7 @@ import { couriers2Bn } from './couriers2';
 import { merchandisingBn } from './merchandising';
 import { migrationBn } from './migration';
 import { returnsBn } from './returns';
+import { orderConfirmationBn } from './order-confirmation';
 import { storeControlsBn } from './store-controls';
 import { quantityOffersBn, reviewsBn } from './reviews';
 import { staffBn } from './staff';
@@ -24,6 +25,7 @@ export const bn: Messages = {
     couriers2: couriers2Bn,
     returns: returnsBn,
     storeControls: storeControlsBn,
+    orderConfirmation: orderConfirmationBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',

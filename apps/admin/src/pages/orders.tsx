@@ -44,16 +44,16 @@ const PROFITS = `
 const ORDERS = `
     query Orders($status: String, $search: String, $dateFrom: String, $dateTo: String, $districtId: String,
         $paymentType: String, $campaign: String, $salesPageId: ID, $tag: String, $customerTag: String,
-        $sort: String, $skip: Int, $take: Int) {
+        $addressCheck: Boolean, $sort: String, $skip: Int, $take: Int) {
         bdOrders(status: $status, search: $search, dateFrom: $dateFrom, dateTo: $dateTo, districtId: $districtId,
             paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId, tag: $tag,
-            customerTag: $customerTag, sort: $sort, skip: $skip, take: $take) {
+            customerTag: $customerTag, addressCheck: $addressCheck, sort: $sort, skip: $skip, take: $take) {
             totalItems
             items { ...BdOrderRow bdPrint { invoicePrintedAt slipPrintedAt stickerPrintedAt } }
         }
         bdOrderCounts(search: $search, dateFrom: $dateFrom, dateTo: $dateTo, districtId: $districtId,
             paymentType: $paymentType, campaign: $campaign, salesPageId: $salesPageId, tag: $tag,
-            customerTag: $customerTag) { status count }
+            customerTag: $customerTag, addressCheck: $addressCheck) { status count }
     }
     ${ORDER_FIELDS}
 `;
@@ -82,6 +82,8 @@ interface Filters {
     /** An order tag, and a tag of the order's customer (phase 26). */
     tag: string;
     customerTag: string;
+    /** '1': only addresses that need checking (phase 28). */
+    addressCheck: string;
 }
 
 const NO_FILTERS: Filters = {
@@ -93,6 +95,7 @@ const NO_FILTERS: Filters = {
     salesPageId: '',
     tag: '',
     customerTag: '',
+    addressCheck: '',
 };
 
 /** All orders (roadmap phase 04): status tabs with counts, search, Dhaka-date and other filters. */
@@ -109,6 +112,7 @@ export function OrdersPage() {
         ...NO_FILTERS,
         campaign: params.get('campaign') ?? '',
         salesPageId: params.get('salesPageId') ?? '',
+        addressCheck: params.get('addressCheck') === '1' ? '1' : '',
     }));
     const tags = useTags();
     const tagLabel = useTagLabel();
@@ -175,6 +179,7 @@ export function OrdersPage() {
                 salesPageId: filters.salesPageId || null,
                 tag: filters.tag || null,
                 customerTag: filters.customerTag || null,
+                addressCheck: filters.addressCheck === '1' || null,
                 sort,
                 skip: (page - 1) * pageSize,
                 take: pageSize,
@@ -487,6 +492,17 @@ export function OrdersPage() {
                                     </Select>
                                 </label>
                             )}
+                            <label className="flex min-h-10 items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    className="size-4 accent-accent"
+                                    checked={filters.addressCheck === '1'}
+                                    onChange={event =>
+                                        setFilter('addressCheck', event.target.checked ? '1' : '')
+                                    }
+                                />
+                                {m.orderConfirmation.address.filter}
+                            </label>
                             <label className="text-sm">
                                 <span className="block text-ink-muted">{m.coupons.tags.filterCustomer}</span>
                                 <Select

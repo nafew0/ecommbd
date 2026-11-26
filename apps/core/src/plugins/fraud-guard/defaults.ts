@@ -1,5 +1,5 @@
 import { RoleService, ScheduledTask } from '@vendure/core';
-import type { StoreDefaultsStep } from '../bd-core';
+import { StoreSettingsService, type StoreDefaultsStep } from '../bd-core';
 import { readRiskPermission } from './constants';
 import { IncompleteCheckoutService } from './incomplete-checkout.service';
 
@@ -21,6 +21,20 @@ export const fraudPermissionsStep: StoreDefaultsStep = {
             }
         }
         return notes;
+    },
+};
+
+/**
+ * Store defaults (phase 28): the privacy policy tells shoppers about the device ID. New stores get it
+ * in the template; a store still on the old, unreviewed template gets the new one. A policy the
+ * merchant wrote or accepted is left alone (they add the line themselves).
+ */
+export const privacyDeviceIdStep: StoreDefaultsStep = {
+    id: 'privacy-device-id',
+    description: 'Privacy policy template: the device ID kept against repeated fake orders',
+    async run({ ctx, injector }) {
+        const changed = await injector.get(StoreSettingsService).refreshPrivacyTemplate(ctx);
+        return changed ? ['privacy policy template: device ID line added'] : [];
     },
 };
 

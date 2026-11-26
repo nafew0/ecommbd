@@ -1,4 +1,4 @@
-import { type OnApplicationBootstrap } from '@nestjs/common';
+import { type OnApplicationBootstrap, type Type } from '@nestjs/common';
 import {
     EventBus,
     I18nService,
@@ -14,7 +14,7 @@ import { fraudAdminApiExtensions, fraudShopApiExtensions } from './api';
 import { BlockListService } from './block-list.service';
 import { loggerCtx, readRiskPermission } from './constants';
 import { orderFraudCustomFields } from './custom-fields';
-import { fraudPermissionsStep, incompleteExpiryTask } from './defaults';
+import { fraudPermissionsStep, incompleteExpiryTask, privacyDeviceIdStep } from './defaults';
 import { BdBlockEntry, BdIncompleteCheckout, BdOtpCode } from './entities';
 import { FraudSettingsService } from './fraud-settings.service';
 import { fraudTranslations } from './i18n';
@@ -32,7 +32,12 @@ import {
 import { RiskService } from './risk.service';
 import './types';
 
-registerStoreDefaults(fraudPermissionsStep);
+registerStoreDefaults(fraudPermissionsStep, privacyDeviceIdStep);
+
+export interface FraudGuardPluginOptions {
+    /** COOKIE_SECRET: keys the hash of the device ID kept on orders (phase 28). */
+    deviceSecret?: string;
+}
 
 /** Set when the plugin starts; the payment rules ask through these (phase 08's hook). */
 let services: { blockList: BlockListService; risk: RiskService; otp: OtpService } | undefined;
@@ -60,7 +65,8 @@ registerPaymentRiskCheck({
  * - a block list of phones and (temporary) IPs, refused politely before payment;
  * - orders per phone per day, and an optional "already ordered" window;
  * - an own-store risk score with reasons, kept on each order for the confirmation queue;
- * - verification codes by SMS for COD (all, first-time phones, or risky orders).
+ * - verification codes by SMS for COD (all, first-time phones, or risky orders);
+ * - (phase 28) orders per browser, by a first-party device ID kept as a keyed hash on the order.
  */
 @VendurePlugin({
     imports: [PluginCommonModule],
@@ -85,7 +91,10 @@ registerPaymentRiskCheck({
             readRiskPermission,
         ];
         config.customFields.Order = [...(config.customFields.Order ?? []), ...orderFraudCustomFields];
-        config.orderOptions.process = [...(config.orderOptions.process ?? []), createFraudGuard()];
+        config.orderOptions.process = [
+            ...(config.orderOptions.process ?? []),
+            createFraudGuard(FraudGuardPlugin.options.deviceSecret),
+        ];
         config.schedulerOptions.tasks = [...(config.schedulerOptions.tasks ?? []), incompleteExpiryTask];
         config.settingsStoreFields = {
             ...config.settingsStoreFields,
@@ -105,6 +114,13 @@ registerPaymentRiskCheck({
     compatibility: '^3.8.0',
 })
 export class FraudGuardPlugin implements OnApplicationBootstrap {
+    static options: FraudGuardPluginOptions = {};
+
+    static init(options: FraudGuardPluginOptions): Type<FraudGuardPlugin> {
+        this.options = options;
+        return FraudGuardPlugin;
+    }
+
     constructor(
         private i18n: I18nService,
         private eventBus: EventBus,

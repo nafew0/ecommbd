@@ -42,6 +42,11 @@ export interface OrderListFilters {
     tag?: string | null;
     /** A tag of the order's customer: fraud, new, regular, vip or a custom one. */
     customerTag?: string | null;
+    /**
+     * Phase 28: addresses to check: no district, or a thana not on the list ("Other"), and no staff
+     * member confirmed a suggestion or dismissed the check yet.
+     */
+    addressCheck?: boolean | null;
     /** newest (default), oldest, totalHigh or totalLow. */
     sort?: string | null;
 }
@@ -403,6 +408,12 @@ export class OrderListService {
             qb.andWhere(`(${SHIPPING} #>> '{customFields,districtId}') = :districtId`, {
                 districtId: filters.districtId,
             });
+        }
+        if (filters.addressCheck) {
+            qb.andWhere('order.customFields.addressCheck IS NULL').andWhere(
+                `(COALESCE(${SHIPPING} #>> '{customFields,districtId}', '') = '' OR
+                  COALESCE(${SHIPPING} #>> '{customFields,thanaId}', 'other') IN ('', 'other'))`,
+            );
         }
         if (filters.campaign) {
             qb.andWhere('order.customFields.utmCampaign = :campaign', { campaign: filters.campaign });

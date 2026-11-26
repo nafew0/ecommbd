@@ -1,4 +1,5 @@
 import { print } from '@0no-co/graphql.web';
+import { DEVICE_HEADER } from '@ecommbd/shared/device-id';
 import { initGraphQLTada, type ResultOf, type TadaDocumentNode, type VariablesOf } from 'gql.tada';
 import { env } from '../env';
 import type { introspection } from '../gql/graphql-env.d.ts';
@@ -48,6 +49,8 @@ export interface ShopQueryOptions {
     clientIp?: string;
     /** The shopper's session (cart and checkout): its cookies go to the core, the core's come back. */
     session?: ShopSession;
+    /** The browser's device ID (phase 28), for the core's order limit per device. Never logged. */
+    device?: string;
 }
 
 /**
@@ -67,6 +70,7 @@ export async function shopQuery<Result, Variables extends Record<string, unknown
     };
     // The core trusts one proxy hop (`trustProxy: 1`): this storefront is that hop.
     if (options.clientIp) headers['x-forwarded-for'] = options.clientIp;
+    if (options.device) headers[DEVICE_HEADER] = options.device;
     const cookie = options.session?.cookieHeader;
     if (cookie) headers.cookie = cookie;
     let response: Response;

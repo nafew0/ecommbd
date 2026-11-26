@@ -33,12 +33,12 @@ export const POLICY_TEMPLATES: Record<PolicyKey, { bn: string; en: string }> = {
     privacyPolicy: {
         bn: [
             'অর্ডার পৌঁছে দিতে আমরা আপনার নাম, ফোন নম্বর ও ঠিকানা নিই।',
-            '- এই তথ্য শুধু অর্ডার প্রসেস, ডেলিভারি এবং অর্ডার সম্পর্কে আপনাকে জানাতে (এসএমএস বা ফোন) ব্যবহার করা হয়।\n- ডেলিভারির জন্য কুরিয়ার এবং পেমেন্টের জন্য পেমেন্ট প্রতিষ্ঠান শুধু প্রয়োজনীয় তথ্য পায়। আমরা আপনার তথ্য বিক্রি করি না।\n- বিজ্ঞাপনের ফলাফল মাপতে আমরা কুকি ও ট্র্যাকিং (যেমন মেটা পিক্সেল) ব্যবহার করতে পারি।',
+            '- এই তথ্য শুধু অর্ডার প্রসেস, ডেলিভারি এবং অর্ডার সম্পর্কে আপনাকে জানাতে (এসএমএস বা ফোন) ব্যবহার করা হয়।\n- ডেলিভারির জন্য কুরিয়ার এবং পেমেন্টের জন্য পেমেন্ট প্রতিষ্ঠান শুধু প্রয়োজনীয় তথ্য পায়। আমরা আপনার তথ্য বিক্রি করি না।\n- বিজ্ঞাপনের ফলাফল মাপতে আমরা কুকি ও ট্র্যাকিং (যেমন মেটা পিক্সেল) ব্যবহার করতে পারি।\n- বারবার ভুয়া অর্ডার ঠেকাতে আমরা আপনার ব্রাউজারে একটি ডিভাইস আইডি রাখি (কুকি ও ব্রাউজারের স্টোরেজে)। এটি শুধু এই স্টোরের, কারও সাথে শেয়ার করা হয় না এবং বিজ্ঞাপনে ব্যবহার হয় না।',
             'আপনার তথ্য দেখতে, সংশোধন করতে বা মুছে ফেলতে আমাদের সাথে যোগাযোগ করুন। আইন অনুযায়ী যে হিসাবের তথ্য রাখতে হয় তা রেখে বাকি তথ্য মুছে ফেলা হবে।',
         ].join('\n\n'),
         en: [
             'To deliver your order, we collect your name, phone number and address.',
-            '- We use them only to process and deliver your order and to tell you about it (SMS or phone).\n- Couriers and payment providers receive only what they need to deliver and take payment. We do not sell your data.\n- We may use cookies and tracking (such as the Meta Pixel) to measure our advertising.',
+            '- We use them only to process and deliver your order and to tell you about it (SMS or phone).\n- Couriers and payment providers receive only what they need to deliver and take payment. We do not sell your data.\n- We may use cookies and tracking (such as the Meta Pixel) to measure our advertising.\n- To stop repeated fake orders, we keep a device ID in your browser (a cookie and the browser’s storage). It belongs to this store only, is not shared with anyone and is not used for advertising.',
             'To see, correct or delete your data, contact us. We keep only the accounting records the law requires.',
         ].join('\n\n'),
     },
@@ -54,4 +54,22 @@ export const POLICY_TEMPLATES: Record<PolicyKey, { bn: string; en: string }> = {
             'Returns and refunds follow our return and refund policies. For any question, contact us by phone or WhatsApp.',
         ].join('\n\n'),
     },
+};
+
+/**
+ * The privacy policy template before phase 28 added the device ID line. A store still on exactly
+ * this text (never edited or accepted) gets the new one from the store-defaults step
+ * `privacy-device-id`.
+ */
+export const PRIVACY_POLICY_TEMPLATE_V1 = {
+    bn: [
+        'অর্ডার পৌঁছে দিতে আমরা আপনার নাম, ফোন নম্বর ও ঠিকানা নিই।',
+        '- এই তথ্য শুধু অর্ডার প্রসেস, ডেলিভারি এবং অর্ডার সম্পর্কে আপনাকে জানাতে (এসএমএস বা ফোন) ব্যবহার করা হয়।\n- ডেলিভারির জন্য কুরিয়ার এবং পেমেন্টের জন্য পেমেন্ট প্রতিষ্ঠান শুধু প্রয়োজনীয় তথ্য পায়। আমরা আপনার তথ্য বিক্রি করি না।\n- বিজ্ঞাপনের ফলাফল মাপতে আমরা কুকি ও ট্র্যাকিং (যেমন মেটা পিক্সেল) ব্যবহার করতে পারি।',
+        'আপনার তথ্য দেখতে, সংশোধন করতে বা মুছে ফেলতে আমাদের সাথে যোগাযোগ করুন। আইন অনুযায়ী যে হিসাবের তথ্য রাখতে হয় তা রেখে বাকি তথ্য মুছে ফেলা হবে।',
+    ].join('\n\n'),
+    en: [
+        'To deliver your order, we collect your name, phone number and address.',
+        '- We use them only to process and deliver your order and to tell you about it (SMS or phone).\n- Couriers and payment providers receive only what they need to deliver and take payment. We do not sell your data.\n- We may use cookies and tracking (such as the Meta Pixel) to measure our advertising.',
+        'To see, correct or delete your data, contact us. We keep only the accounting records the law requires.',
+    ].join('\n\n'),
 };

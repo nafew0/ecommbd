@@ -423,11 +423,14 @@ async function placeOrder(shopper: ShopperContext, form: FormData, s: Strings): 
     const moved = (await ask(TO_STATE, { state: 'ArrangingPayment' })).transitionOrderToState;
     if (moved?.__typename === 'OrderStateTransitionError') {
         // Vendure refuses to take payment while a line wants more than is in stock: lower it to
-        // what's left (or take it out) and say so.
+        // what's left (or take it out) and say so. Otherwise our own checks refused it (phase 11's
+        // limits, phase 28's limit per device) with a message for the shopper.
         const changes = await fitToStock(shopper);
         return {
             kind: 'invalid',
-            errors: { form: changes.length ? s.stockChanged(changes) : s.checkoutFailed },
+            errors: {
+                form: changes.length ? s.stockChanged(changes) : (refusalMessage(moved) ?? s.checkoutFailed),
+            },
         };
     }
 
@@ -506,6 +509,16 @@ async function placeOrder(shopper: ShopperContext, form: FormData, s: Strings): 
         if (token) return { kind: 'pay', code: outcome.placed.code, token };
     }
     return { kind: 'placed', code: outcome.placed.code };
+}
+
+/**
+ * The shopper's own words from a refused move to payment: the core's checks answer in the request's
+ * language ("You have placed several orders today…"). Vendure's own refusals ("Cannot transition
+ * Order…") are for developers, so null.
+ */
+export function refusalMessage(error: { transitionError?: string | null }): string | null {
+    const text = error.transitionError?.trim();
+    return text && !/^cannot transition/i.test(text) ? text : null;
 }
 
 /** The attempt key in the pending online payment's pay link (`…/bd-pay/start/<token>`). */

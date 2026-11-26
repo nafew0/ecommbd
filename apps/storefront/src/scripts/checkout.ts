@@ -1,4 +1,5 @@
 import { parseBdMobile } from '@ecommbd/shared/phone';
+import { keepDeviceId } from './device';
 
 /**
  * The checkout page's script (roadmap phase 14), on top of a form that works without it:
@@ -10,7 +11,8 @@ import { parseBdMobile } from '@ecommbd/shared/phone';
  *   connection never makes two orders; offline, or when the server answers with an error page,
  *   nothing is lost and a message says so;
  * - the phone number shows its operator as it's typed, and the checkout is saved for staff once
- *   the number is valid (phase 11's incomplete orders).
+ *   the number is valid (phase 11's incomplete orders);
+ * - the device ID's cookie and localStorage copy are kept in step (phase 28's limit per device).
  */
 
 const PARTS = ['thana', 'delivery', 'payment', 'summary'];
@@ -22,6 +24,7 @@ const CHANGES = '[data-district], [data-thana], [data-shipping], [data-payment]'
 class ServerError extends Error {}
 
 export function enhanceCheckout(form: HTMLFormElement, options: { refreshOn?: string } = {}): void {
+    keepDeviceId();
     const changes = options.refreshOn ? `${CHANGES}, ${options.refreshOn}` : CHANGES;
     const status = form.querySelector<HTMLElement>('[data-status]');
     const offline = status?.dataset.offline ?? '';

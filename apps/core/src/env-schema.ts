@@ -134,6 +134,14 @@ export const envSchema = z
         SMTP_USER: z.string().optional(),
         SMTP_PASSWORD: z.string().optional(),
         SMTP_FROM: z.string().optional(),
+        // Address clean-up (phase 28): the AI fallback through OpenRouter. Empty key: rules only.
+        ADDRESS_AI_API_KEY: z.string().optional(),
+        ADDRESS_AI_MODEL: z
+            .string()
+            .regex(/^[\w.-]+\/[\w.:-]+$/, 'must be an OpenRouter model ID, e.g. anthropic/claude-haiku-5.5')
+            .default('anthropic/claude-haiku-5.5'),
+        ADDRESS_AI_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
+        ADDRESS_AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(8000),
         LOG_LEVEL: z.enum(['error', 'warn', 'info', 'verbose', 'debug']).default('info'),
         LOG_FORMAT: z.enum(['json', 'pretty']).optional(),
         STORE_ID: z.string().optional(),

@@ -235,6 +235,7 @@ describe('running the initializer again', () => {
             'slug-history-backfill',
             'print-permissions',
             'fraud-permissions',
+            'privacy-device-id',
             'online-payment-methods',
             'online-payment-permissions',
             'branch-setup',

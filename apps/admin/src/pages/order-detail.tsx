@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Copy, Phone, Printer } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { AddressCheckCard, AddressFixHistory } from '../components/orders/address-check';
 import { EditOrderDialog } from '../components/orders/edit-order-dialog';
 import { TagBadges, TagEditor } from '../components/tags';
 import { PlaceName } from '../components/address/place-name';
@@ -345,6 +346,17 @@ export function OrderDetailPage() {
             <TwoColumn
                 main={
                     <>
+                        {/* Phase 28: an address that isn't on the lists, with a suggestion to confirm. */}
+                        <AddressCheckCard
+                            orderId={order.id}
+                            addressKey={JSON.stringify([
+                                address?.streetLine1,
+                                fields?.districtId,
+                                fields?.thanaId,
+                                fields?.area,
+                            ])}
+                            onChanged={() => void query.refetch()}
+                        />
                         <Card>
                             <CardHeader title={m.orders.items} />
                             <CardBody>
@@ -449,7 +461,12 @@ export function OrderDetailPage() {
                                 )}
                                 <ol className="space-y-2">
                                     {order.history.items.map(entry => {
-                                        const text = historyText(entry, m, format.dateTime);
+                                        const text =
+                                            entry.type === 'BD_ADDRESS_FIX' ? (
+                                                <AddressFixHistory data={entry.data} />
+                                            ) : (
+                                                historyText(entry, m, format.dateTime)
+                                            );
                                         if (!text) return null;
                                         const who = entry.administrator
                                             ? m.orders.historyBy(

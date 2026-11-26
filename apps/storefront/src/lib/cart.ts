@@ -1,10 +1,11 @@
 import { type Attribution, ATTRIBUTION_COOKIE, readAttribution } from '@ecommbd/shared/attribution';
+import { DEVICE_COOKIE, isDeviceId, newDeviceId } from '@ecommbd/shared/device-id';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import type { AstroGlobal } from 'astro';
 import { ACTIVE_ORDER, ADD_TO_CART, ADJUST_LINE, REMOVE_LINE } from './checkout-queries';
 import { clientIpOf, type ResultOf, shopQuery } from './core';
 import type { Lang, Strings } from './i18n';
-import { cartCountCookie, parseCookies, SALES_SESSION_COOKIE, ShopSession } from './session';
+import { cartCountCookie, deviceCookie, parseCookies, SALES_SESSION_COOKIE, ShopSession } from './session';
 
 /**
  * The cart (roadmap phase 14), shared by the cart page (`/cart/`, plain forms) and the cart drawer
@@ -21,6 +22,8 @@ export interface ShopperContext {
     attribution?: Attribution | null;
     /** Meta's cookies and the browser (phase 20), saved on the order for a Purchase sent later. */
     meta?: { fbp: string | null; fbc: string | null; userAgent: string | null };
+    /** This browser's device ID (phase 28): the core limits orders per device. */
+    device?: string;
 }
 
 /** The attribution cookie (written by src/scripts/attribution.ts), read and checked. */
@@ -37,8 +40,10 @@ export function attributionOf(cookieHeader: string | null): Attribution | null {
 /** The shopper's own session; a sales page's order form (phase 16) has one of its own. */
 export function shopperContext(Astro: AstroGlobal, kind: 'cart' | 'sales' = 'cart'): ShopperContext {
     const cookies = Astro.request.headers.get('cookie');
+    const session = new ShopSession(cookies, kind === 'sales' ? SALES_SESSION_COOKIE : undefined);
     return {
-        session: new ShopSession(cookies, kind === 'sales' ? SALES_SESSION_COOKIE : undefined),
+        session,
+        device: deviceOf(cookies, session),
         lang: Astro.locals.lang,
         clientIp: clientIpOf(Astro.request, () => Astro.clientAddress),
         attribution: attributionOf(cookies),
@@ -48,6 +53,15 @@ export function shopperContext(Astro: AstroGlobal, kind: 'cart' | 'sales' = 'car
             userAgent: Astro.request.headers.get('user-agent'),
         },
     };
+}
+
+/** The browser's device ID; a new one (sent back as a cookie with the session's) when it has none. */
+export function deviceOf(cookieHeader: string | null, session: ShopSession): string {
+    const sent = parseCookies(cookieHeader).get(DEVICE_COOKIE);
+    if (isDeviceId(sent)) return sent;
+    const id = newDeviceId();
+    session.addCookie(deviceCookie(id));
+    return id;
 }
 
 export async function activeOrder(shopper: ShopperContext): Promise<CartOrder | null> {

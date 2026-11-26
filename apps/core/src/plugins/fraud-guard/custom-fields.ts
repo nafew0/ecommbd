@@ -10,4 +10,6 @@ export const orderFraudCustomFields: CustomFieldConfig[] = [
     internal({ name: 'riskReasons', type: 'text' }),
     /** COD verification: verified, or unverified (the shopper got no code and the store allows that). */
     internal({ name: 'otpStatus', type: 'string', length: 12 }),
+    /** Phase 28: a keyed hash of the browser's device ID (never the ID), for the limit per device. */
+    internal({ name: 'deviceHash', type: 'string', length: 64, index: true }),
 ];

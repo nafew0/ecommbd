@@ -23,7 +23,7 @@ import {
     SettingsStoreService,
 } from '@vendure/core';
 import { SETTINGS_KEYS } from '../constants';
-import { POLICY_TEMPLATES } from './policy-templates';
+import { POLICY_TEMPLATES, PRIVACY_POLICY_TEMPLATE_V1 } from './policy-templates';
 import { StorefrontChangedEvent } from '../../cache-purge/events';
 
 export interface StoreSettingsChange {
@@ -101,6 +101,27 @@ export class StoreSettingsService {
         await this.save(ctx, next);
         await this.recordChange(ctx, changed);
         return { settings: next, errors: [] };
+    }
+
+    /**
+     * Phase 28: the privacy policy template gained a line about the device ID. A store whose policy is
+     * still exactly the old, unreviewed template gets the new template; any other text is the
+     * merchant's and stays. True when it changed.
+     */
+    async refreshPrivacyTemplate(ctx: RequestContext): Promise<boolean> {
+        const stored = await this.settingsStore.get<StoreSettings>(ctx, SETTINGS_KEYS.storeSettings);
+        const policy = stored?.policies?.privacyPolicy;
+        if (
+            !policy?.isTemplate ||
+            policy.bn !== PRIVACY_POLICY_TEMPLATE_V1.bn ||
+            policy.en !== PRIVACY_POLICY_TEMPLATE_V1.en
+        ) {
+            return false;
+        }
+        const next = await this.get(ctx);
+        next.policies.privacyPolicy = { ...POLICY_TEMPLATES.privacyPolicy, isTemplate: true };
+        await this.save(ctx, next);
+        return true;
     }
 
     async history(ctx: RequestContext): Promise<StoreSettingsChange[]> {

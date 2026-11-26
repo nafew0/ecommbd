@@ -46,6 +46,8 @@ import { BdCustomScriptsPlugin } from './bd-custom-scripts';
 import { BdStockAlertsPlugin } from './bd-stock-alerts';
 // Phase 27: maintenance mode and "hide from search engines" (its store-defaults step runs last).
 import { BdStoreStatusPlugin } from './bd-store-status';
+// Phase 28: address clean-up (the order limit per device is in fraud-guard).
+import { type AddressAiOptions, BdAddressCheckPlugin } from './bd-address-check';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -128,6 +130,8 @@ export interface CustomPluginOptions {
     reviewRateLimits?: Partial<ReviewRateLimits>;
     /** Limits against password guessing at staff sign-in (tests set low ones). */
     staffLoginLimits?: Partial<LoginLimits>;
+    /** ADDRESS_AI_*: the AI fallback of the address clean-up (off without a key; tests use a mock). */
+    addressAi?: AddressAiOptions;
 }
 
 /**
@@ -176,7 +180,8 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             storefrontUrl: options.storefrontUrl,
             rateLimits: options.reviewRateLimits,
         }),
-        FraudGuardPlugin,
+        // COOKIE_SECRET also keys the device ID's hash on orders (phase 28), under its own label.
+        FraudGuardPlugin.init({ deviceSecret: options.previewSecret }),
         WooImportPlugin.init({ encryptionKeys: options.wooImportKeys, publicUrl: options.wooPublicUrl }),
         PaymentsOnlinePlugin.init({
             publicUrl: options.storefrontUrl,
@@ -209,6 +214,8 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
         BdStockAlertsPlugin,
         BdCustomScriptsPlugin,
         BdStoreStatusPlugin.init({ storefrontUrl: options.previewStorefrontUrl ?? options.storefrontUrl }),
+        // After orders and order edits (bd-manual-orders): it uses their edit rules.
+        BdAddressCheckPlugin.init({ ai: options.addressAi }),
         MerchantAdminPlugin.init({
             appDir: ADMIN_APP_DIR,
             imageOrigins: options.assetUrlPrefix ? [new URL(options.assetUrlPrefix).origin] : [],

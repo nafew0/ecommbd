@@ -228,6 +228,13 @@ export const config: VendureConfig = {
             secureCookies: IS_LIVE,
             // Staff invitation links. Live stores: <STOREFRONT_URL>/admin; development: this server.
             adminUrl: env.STOREFRONT_URL ? undefined : `http://localhost:${serverPort}/admin`,
+            // The address clean-up's AI fallback (phase 28): off without ADDRESS_AI_API_KEY.
+            addressAi: {
+                apiKey: env.ADDRESS_AI_API_KEY,
+                model: env.ADDRESS_AI_MODEL,
+                baseUrl: env.ADDRESS_AI_BASE_URL,
+                timeoutMs: env.ADDRESS_AI_TIMEOUT_MS,
+            },
         }),
     ],
 };

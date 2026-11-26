@@ -33,6 +33,10 @@ class FakeCore {
     placed = false;
     lines: FakeLine[] = [];
     payment: PaymentMode = 'place';
+    /** The core's own refusal of the move to payment (phase 11 and 28 limits), when set. */
+    refusal: string | null = null;
+    /** The device ID header of each call. */
+    devices: Array<string | undefined> = [];
     calls: string[] = [];
     readonly code = 'ORDER0001';
 
@@ -120,14 +124,14 @@ class FakeCore {
                 // Vendure refuses to take payment while a line wants more than it can sell.
                 const short = this.lines.some(line => line.quantity > line.stock);
                 const allowed =
-                    (to === 'ArrangingPayment' && this.state === 'AddingItems' && !short) ||
+                    (to === 'ArrangingPayment' && this.state === 'AddingItems' && !short && !this.refusal) ||
                     (to === 'AddingItems' && this.state === 'ArrangingPayment');
                 if (!allowed) {
                     return ok({
                         transitionOrderToState: {
                             __typename: 'OrderStateTransitionError',
-                            message: 'refused',
-                            transitionError: 'refused',
+                            message: 'Cannot transition Order from "AddingItems" to "ArrangingPayment"',
+                            transitionError: this.refusal ?? 'Cannot transition Order: insufficient stock',
                         },
                     });
                 }
@@ -195,6 +199,7 @@ class FakeCore {
         const body = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> };
         const operation = /(?:query|mutation)\s+(\w+)/.exec(body.query)?.[1] ?? '';
         this.calls.push(operation === 'ToState' ? `ToState ${String(body.variables.state)}` : operation);
+        this.devices.push((init?.headers as Record<string, string> | undefined)?.['x-bd-device']);
         return new Response(JSON.stringify(this.answer(operation, body.variables)), {
             headers: { 'content-type': 'application/json' },
         });
@@ -299,6 +304,32 @@ describe('placing an order when the payment step fails', () => {
         core.lines = [{ id: 'L1', quantity: 1, stock: 5, name: 'Cotton Panjabi' }];
         core.state = 'ArrangingPayment';
         expect(await placeOnce(shopper(), checkoutForm(), en)).toEqual({ kind: 'placed', code: 'ORDER0001' });
+    });
+});
+
+describe('placing an order the core refuses (phase 11 and 28 limits)', () => {
+    it('shows the core’s own message, and sends the device ID with every call', async () => {
+        core.lines = [{ id: 'L1', quantity: 1, stock: 5, name: 'Cotton Panjabi' }];
+        core.refusal = 'You have placed several orders today. Please call or message us to order more.';
+        const buyer = { ...shopper(), device: 'AAAAAAAAAAAAAAAAAAAAAA' };
+        expect(await placeOnce(buyer, checkoutForm(), en)).toEqual({
+            kind: 'invalid',
+            errors: { form: core.refusal },
+        });
+        expect(new Set(core.devices)).toEqual(new Set(['AAAAAAAAAAAAAAAAAAAAAA']));
+        // The cart can still change, and another try goes through once the limit is off.
+        core.refusal = null;
+        expect(await placeOnce(buyer, checkoutForm(), en)).toEqual({ kind: 'placed', code: 'ORDER0001' });
+    });
+
+    it('hides Vendure’s own wording', async () => {
+        core.lines = [{ id: 'L1', quantity: 1, stock: 5, name: 'Cotton Panjabi' }];
+        core.refusal = 'Cannot transition Order to the "ArrangingPayment" state when it is empty';
+        expect(await placeOnce(shopper(), checkoutForm(), en)).toEqual({
+            kind: 'invalid',
+            errors: { form: en.checkoutFailed },
+        });
+        expect(core.devices.every(device => device === undefined)).toBe(true);
     });
 });
 

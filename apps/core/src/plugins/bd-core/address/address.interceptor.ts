@@ -20,6 +20,8 @@ const ADDRESS_ARGS: Record<string, string[][]> = {
         ['input', 'updateShippingAddress'],
         ['input', 'updateBillingAddress'],
     ],
+    // Address clean-up (phase 28, bd-address-check): the address staff confirmed for an order.
+    applyBdAddressFix: [['input']],
 };
 
 /**

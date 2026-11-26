@@ -424,6 +424,21 @@ Loyalty points, gift cards (later).
 | Depends on | 11, 21 |
 | Size | M |
 
+**Built 2026-11-26 (status: Review).** Phase 11's `fraud-guard` was extended, plus a new plugin `bd-address-check` and one add-only migration (`order-confirmation`). Optional environment settings `ADDRESS_AI_*`; no new permission. Decisions are in [decisions.md](../decisions.md) (rows "Phase 28").
+
+- **Built:**
+  - **Order limit per device:** a first-party device ID (cookie plus localStorage, kept in step by the checkout script, set by the server without JavaScript) on the checkout and sales pages. The core keeps only a keyed hash on the order. N orders in X hours (default 3 in 24; Settings → Fake-order protection) are refused with phase 11's message; staff orders are not limited. The privacy policy template says so (store-defaults step `privacy-device-id`). The storefront now shows the core's own refusal messages, phase 11's included.
+  - **Address clean-up:** `matchAddress` in bd-geo (Bangla, Banglish, misspellings, Bangla digits, district from a unique thana, shared names at low confidence, "Sadar", a tidy street line), with an OpenRouter AI fallback for what the rules can't place (address text only, checked against bd-geo, at most medium confidence). The order page has a "Check the address" card (use, change then save, or dismiss); confirming runs the address checks, leaves the delivery charge, and writes old and new to the history. The orders list has an "Address needs checking" filter.
+  - **Measuring:** `npm run measure -w @ecommbd/bd-geo` on a made-up sample of 200 messy addresses: 100% district, 96.5% district and thana. On the 12 street lines of a store copy's web orders (read-only, kept outside the repo), the rules suggested a place for one (right) and nothing for the other 11, which name no place.
+- **Not built or not verified:**
+  - Courier address strings: no courier API we use returns one.
+  - Imported orders reach real orders only with a resolved address (phase 21), so in practice the panel serves web and phone orders.
+  - "Right for at least 90% of 200 real imported addresses" is open: no imported orders on this machine.
+  - The AI fallback has run only against a mock.
+  - A direct API client sending no device ID isn't limited.
+  - A Bangla help draft; an activity-log entry for address fixes (order history only, like order edits).
+- **Done when:** the device limit stops repeat test orders from one browser, even after clearing its cookies, while a fresh browser orders (`tests/browser/order-confirmation.spec.ts`, desktop and phone, English and Bangla). The 90% line waits for real imported addresses.
+
 **Goal.** Fewer fake and undeliverable orders before anyone picks up a phone.
 
 ### Build

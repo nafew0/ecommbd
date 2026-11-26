@@ -1,3 +1,4 @@
+import { DEVICE_COOKIE, DEVICE_MAX_AGE_SECONDS } from '@ecommbd/shared/device-id';
 import { env } from '../env';
 
 /**
@@ -40,6 +41,8 @@ export class ShopSession {
     private readonly outgoing = new Map<string, string>();
     /** The browser's name for each of the core's cookies. */
     private readonly browserName: (coreName: string) => string;
+    /** Other cookies for the same answer (the device ID, phase 28). */
+    private readonly extra: string[] = [];
 
     constructor(cookieHeader: string | null, browserCookie = SESSION_COOKIE) {
         this.browserName = name => name.replace(SESSION_COOKIE, browserCookie);
@@ -86,6 +89,11 @@ export class ShopSession {
         }
     }
 
+    /** A cookie of ours to send with the session's (every answer that applies the session gets it). */
+    addCookie(line: string) {
+        if (!this.extra.includes(line)) this.extra.push(line);
+    }
+
     /** Adds the cookies for the browser: new ones from the core, else the current ones again (30 days from now). */
     apply(headers: Headers) {
         for (const [name, value] of this.values) {
@@ -94,6 +102,7 @@ export class ShopSession {
                 this.outgoing.set(browser, cookieLine(browser, value, SESSION_MAX_AGE));
         }
         for (const line of this.outgoing.values()) headers.append('set-cookie', line);
+        for (const line of this.extra) headers.append('set-cookie', line);
     }
 }
 
@@ -112,4 +121,13 @@ export const LAST_ORDER_COOKIE = 'last_order';
 
 export function lastOrderCookie(code: string): string {
     return cookieLine(LAST_ORDER_COOKIE, code, 2 * 60 * 60);
+}
+
+/**
+ * The device ID (phase 28), set by the server when the browser has none, so the order limit per
+ * device works without JavaScript. Not HttpOnly: the checkout script copies it to localStorage and
+ * back (src/scripts/device.ts), so clearing one of the two doesn't reset it.
+ */
+export function deviceCookie(id: string): string {
+    return cookieLine(DEVICE_COOKIE, id, DEVICE_MAX_AGE_SECONDS, false);
 }
