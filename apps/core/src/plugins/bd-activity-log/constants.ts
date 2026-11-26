@@ -55,5 +55,6 @@ export const ACTIVITY_ACTIONS = [
     'export.transactions',
     'export.products',
     'export.customers',
+    'export.report',
     'import.products',
 ] as const;

@@ -271,6 +271,7 @@ export const staffEn = {
             EditStorefront: 'Edit the storefront design and sales pages',
             ManageTracking: 'Change tracking settings (Meta Pixel)',
             ReadSalesFigures: 'See sales totals',
+            ReadReports: 'See reports: sales, delivery, campaigns and more',
             ReadStaffReport: 'See the staff report and everyone’s picked orders',
             ReadActivityLog: 'See the activity log',
             ReadSettings: 'Open the admin (always on)',
@@ -465,6 +466,15 @@ export const staffEn = {
         emptyTitle: 'Nothing in these dates',
         emptyBody: 'Nobody confirmed, cancelled or called in this period.',
         badRange: 'Choose a range of at most 366 days.',
+        medianConfirm: 'Median time to confirm',
+        medianHint:
+            'Median time to confirm: shopper (website) orders only, from being placed to first confirmed, for the orders each person confirmed first.',
+        duration: (minutes: number) => {
+            const hours = Math.floor(minutes / 60);
+            const rest = minutes % 60;
+            if (hours === 0) return `${rest} min`;
+            return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+        },
     },
 };
 
@@ -737,6 +747,7 @@ export const staffBn: typeof staffEn = {
             EditStorefront: 'স্টোরফ্রন্টের ডিজাইন ও সেলস পেজ এডিট করা',
             ManageTracking: 'ট্র্যাকিং সেটিংস বদলানো (Meta Pixel)',
             ReadSalesFigures: 'মোট বিক্রি দেখা',
+            ReadReports: 'রিপোর্ট দেখা: বিক্রি, ডেলিভারি, ক্যাম্পেইন আর আরও',
             ReadStaffReport: 'স্টাফ রিপোর্ট ও সবার নেওয়া অর্ডার দেখা',
             ReadActivityLog: 'কার্যক্রমের লগ দেখা',
             ReadSettings: 'অ্যাডমিন খোলা (সবসময় চালু)',
@@ -933,5 +944,14 @@ export const staffBn: typeof staffEn = {
         emptyTitle: 'এই তারিখে কিছু নেই',
         emptyBody: 'এই সময়ে কেউ কনফার্ম, বাতিল বা কল করেননি।',
         badRange: 'সর্বোচ্চ ৩৬৬ দিনের একটি সময় বেছে নিন।',
+        medianConfirm: 'কনফার্মে মাঝামাঝি সময়',
+        medianHint:
+            'কনফার্মে মাঝামাঝি সময়: শুধু ওয়েবসাইটের অর্ডার, অর্ডার আসা থেকে প্রথম কনফার্ম পর্যন্ত, প্রত্যেকে যেসব অর্ডার প্রথম কনফার্ম করেছেন।',
+        duration: (minutes: number) => {
+            const hours = Math.floor(minutes / 60);
+            const rest = minutes % 60;
+            if (hours === 0) return `${n(rest)} মিনিট`;
+            return rest === 0 ? `${n(hours)} ঘণ্টা` : `${n(hours)} ঘণ্টা ${n(rest)} মিনিট`;
+        },
     },
 };

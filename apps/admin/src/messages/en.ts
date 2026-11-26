@@ -4,6 +4,7 @@ import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
 import { returnsEn } from './returns';
 import { mediaEn } from './media';
+import { reportsEn } from './reports';
 import { orderConfirmationEn } from './order-confirmation';
 import { storeControlsEn } from './store-controls';
 import { quantityOffersEn, reviewsEn } from './reviews';
@@ -25,6 +26,7 @@ export const en = {
     storeControls: storeControlsEn,
     orderConfirmation: orderConfirmationEn,
     media: mediaEn,
+    reports: reportsEn,
     appName: 'Store admin',
     common: {
         save: 'Save',
@@ -89,7 +91,7 @@ export const en = {
         secMessages: 'Messages',
         secMovingIn: 'Moving in',
         home: 'Home',
-        dashboard: 'Dashboard',
+        reports: 'Reports',
         orders: 'Orders',
         allOrders: 'All orders',
         confirmOrders: 'Confirm orders',
@@ -489,6 +491,12 @@ export const en = {
         toastMessage: 'This is a toast.',
         addressTitle: 'Address form',
         saved: 'Saved.',
+        chartsTitle: 'Charts',
+        chartsHint:
+            'Bars per day for one figure over time; a ranked list for districts, couriers and reasons.',
+        chartSample: 'Order value per day (sample)',
+        barListSample: 'Orders by division (sample)',
+        barListEmptySample: 'Orders by courier (none yet)',
     },
     orders: {
         title: 'Orders',

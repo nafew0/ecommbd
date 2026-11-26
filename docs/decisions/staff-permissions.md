@@ -59,6 +59,9 @@ Every store starts with five roles. A staff member has one role. The server chec
 | Upload a picture | yes | yes | no | no | yes |
 | Change a picture's description | yes | yes | no | no | yes |
 | Delete a picture | yes | yes | no | no | no |
+| See reports | yes | yes | no | no | yes |
+| See the finance report | yes | yes | no | no | no |
+| Export a report | yes | no | no | no | no |
 | Create staff with Vendure's own call | no | no | no | no | no |
 
 "Masked" is `01******678` for a phone and `r***@example.com` for an email, in every Admin API field that carries one. Staff who see masked numbers also can't find an order or a customer by typing part of a number.
@@ -86,6 +89,7 @@ Vendure's own permissions (read orders, edit products…) are in `bd-core/store-
 | **`ReadActivityLog`**, **`ReadStaffReport`** | yes | yes | | | |
 | `ReadFinance`, `ManageReconciliation` (phase 25) | yes | yes | | | |
 | `ImportProducts` (phase 26) | yes | yes | | | |
+| `ReadReports` (phase 30) | yes | yes | | | yes |
 | `UpdateStoreSettings`, `ManagePayments`, `ManageAccounts`, `RunMigration` | yes | | | | |
 | **`ManageStaff`**, **`ExportData`** | yes | | | | |
 
@@ -114,6 +118,8 @@ Phase 29 (variation matrix and media library) added no permission. Kinds of vari
 - **Uploading** is Vendure's `createAssets` (`CreateAsset` or `CreateCatalog`): the owner, the manager and marketing.
 - **A picture's description** (alt text) is `UpdateAsset` or `UpdateCatalog`, or `EditStorefront`, so marketing, who builds the pages and sales pages, writes descriptions too.
 - **Deleting** is `DeleteAsset` or `DeleteCatalog`: the owner and the manager. Deleting a picture that is in use also takes it off the products, categories, brands, reviews, pages and sales pages that show it, without checking the permission of each of those screens (as Vendure's own forced delete does). A store logo, favicon or invoice logo is never deleted from the library: it is changed in the settings first.
+
+Phase 30 (reports and analytics) added one permission, **`ReadReports`**: the reports page (sales, products, orders, delivery, campaigns, customers, SMS usage, speed), money figures included, and "Update now". The owner, manager and marketing get it through the new store-defaults step `reports-permission` (marketing already sees sales totals); it is on the list for custom roles. The **finance report** also needs `ReadFinance` (owner, manager), and a **report's CSV export** also needs `ExportData` (owner) and is written to the activity log as `export.report`. The staff report keeps `ReadStaffReport`, and profit and loss `ManageAccounts`. Order staff and packers see no reports.
 
 ## Rules that hold for everyone
 

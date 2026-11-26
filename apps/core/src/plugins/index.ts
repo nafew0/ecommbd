@@ -50,6 +50,8 @@ import { BdStoreStatusPlugin } from './bd-store-status';
 import { type AddressAiOptions, BdAddressCheckPlugin } from './bd-address-check';
 // Phase 29: the media library (pictures' descriptions, where each is used, deleting).
 import { BdMediaPlugin } from './bd-media';
+// Phase 30: reports (its store-defaults step runs after the others).
+import { BdReportsPlugin } from './bd-reports';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -272,6 +274,9 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             limits: options.staffLoginLimits,
         }),
         BdActivityLogPlugin,
+        // After every plugin whose tables it reads (orders, couriers, returns, payouts, SMS, speed,
+        // incomplete checkouts, WooCommerce, sales pages) and the activity log it writes to.
+        BdReportsPlugin,
         // Last of all: its store-defaults step gives the default roles the permissions defined above.
         BdStaffPlugin.init({
             adminUrl:

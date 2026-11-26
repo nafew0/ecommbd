@@ -1,7 +1,7 @@
 import {
+    ChartColumn,
     Globe,
     House,
-    LayoutDashboard,
     type LucideIcon,
     Megaphone,
     Package,
@@ -64,7 +64,7 @@ const more = { more: true };
  */
 export const MENU: MenuGroup[] = [
     { label: 'home', icon: House, link: link('home', '/', '02', true) },
-    { label: 'dashboard', icon: LayoutDashboard, link: link('dashboard', '/dashboard', '63c') },
+    { label: 'reports', icon: ChartColumn, link: link('reports', '/reports', '30', true, 'ReadReports') },
     {
         label: 'orders',
         icon: ShoppingBag,

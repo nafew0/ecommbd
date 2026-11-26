@@ -97,6 +97,9 @@ const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell]> = {
     'upload a picture':                       [YES,   YES,     NO,     NO,     YES],
     "change a picture's description":         [YES,   YES,     NO,     NO,     YES],
     'delete a picture':                       [YES,   YES,     NO,     NO,     NO],
+    'see reports':                            [YES,   YES,     NO,     NO,     YES],
+    'see the finance report':                 [YES,   YES,     NO,     NO,     NO],
+    'export a report':                        [YES,   NO,      NO,     NO,     NO],
     "create staff with Vendure's own call":   [NO,    NO,      NO,     NO,     NO],
 };
 
@@ -427,6 +430,28 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
         expect(answer.data.deleteBdMedia.error).toBe('NOT_FOUND');
         return YES;
     },
+    // Phase 30. The finance report also needs ReadFinance, an export ExportData.
+    'see reports': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                '{ bdReportSales(input: { dateFrom: "2026-11-01", dateTo: "2026-11-30" }) { orders } bdReportStatus { pending } }',
+            ),
+        ),
+    'see the finance report': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                '{ bdReportFinance(input: { dateFrom: "2026-11-01", dateTo: "2026-11-30" }) { totals { orders } } }',
+            ),
+        ),
+    'export a report': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                '{ bdReportCsv(report: SALES, input: { dateFrom: "2026-11-01", dateTo: "2026-11-30" }) }',
+            ),
+        ),
     "create staff with Vendure's own call": async role => {
         const answer = await as(
             role,

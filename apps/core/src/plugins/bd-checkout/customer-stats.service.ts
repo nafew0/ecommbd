@@ -1,3 +1,4 @@
+import { WOO_EXCLUDED_STATUSES, wooOrderStateSql } from '@ecommbd/shared';
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import {
     Customer,
@@ -53,7 +54,8 @@ export class CustomerStatsService implements OnApplicationBootstrap {
     async refresh(customerId: ID): Promise<void> {
         // Live orders, plus the orders imported from WooCommerce (woo_legacy_order, read-only
         // history) so a migrated customer's counts include their old store's orders. A legacy
-        // order already turned into a live one is counted once, as the live order.
+        // order already turned into a live one is counted once, as the live order. The WooCommerce
+        // statuses are mapped as the reports map them (packages/shared/src/reports.ts).
         const [row] = (await this.connection.rawConnection.query(
             `WITH orders AS (
                 SELECT CASE WHEN "state" = 'PartiallyDelivered' THEN 'Delivered' ELSE "state" END,
@@ -62,17 +64,12 @@ export class CustomerStatsService implements OnApplicationBootstrap {
                 FROM "order"
                 WHERE "customerId" = $1 AND "orderPlacedAt" IS NOT NULL
                 UNION ALL
-                SELECT CASE
-                           WHEN "status" = 'completed' THEN 'Delivered'
-                           WHEN "status" IN ('refunded', 'returned') THEN 'Returned'
-                           WHEN "status" IN ('cancelled', 'failed') THEN 'Cancelled'
-                           ELSE "status"
-                       END,
+                SELECT ${wooOrderStateSql('"status"')},
                        CASE WHEN "currency" = 'BDT' THEN "total" - "refunded" ELSE 0 END,
                        "placedAt"
                 FROM "woo_legacy_order"
                 WHERE "customerId" = $1 AND "liveOrderId" IS NULL
-                    AND "status" NOT IN ('checkout-draft', 'trash')
+                    AND "status" <> ALL($2)
             )
             SELECT COUNT(*)::int AS "orderCount",
                 COUNT(*) FILTER (WHERE "state" = 'Delivered')::int AS "deliveredCount",
@@ -81,7 +78,7 @@ export class CustomerStatsService implements OnApplicationBootstrap {
                 COALESCE(SUM("spent") FILTER (WHERE "state" = 'Delivered'), 0)::text AS "totalSpent",
                 MAX("placedAt") AS "lastOrderAt"
              FROM orders`,
-            [customerId],
+            [customerId, WOO_EXCLUDED_STATUSES],
         )) as StatsRow[];
         await this.connection.rawConnection.getRepository(Customer).update(customerId, {
             customFields: {

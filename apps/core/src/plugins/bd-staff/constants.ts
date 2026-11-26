@@ -91,6 +91,7 @@ export const ASSIGNABLE_PERMISSIONS: ReadonlyArray<{
     {
         group: 'reports',
         permissions: [
+            'ReadReports',
             'ReadSalesFigures',
             'ReadStaffReport',
             'ReadActivityLog',

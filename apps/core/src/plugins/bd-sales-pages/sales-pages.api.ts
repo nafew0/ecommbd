@@ -81,6 +81,8 @@ export const salesPagesShopApiExtensions = gql`
         referrer: String
         "The sales page ID"
         salesPage: String
+        "The path the visit landed on, without the query string (phase 30)"
+        landing: String
         "When the visit happened, ms since 1970"
         at: Float
     }

@@ -73,6 +73,11 @@ export interface StaffReportRow {
     /** New orders they picked and still hold, now. */
     pending: number;
     removed: boolean;
+    /**
+     * Phase 30: the median minutes from a shopper's (web) order being placed to its first
+     * Confirmed status, over the orders they confirmed first in the period; null for none.
+     */
+    medianConfirmMinutes: number | null;
 }
 
 export interface Page {
@@ -318,6 +323,27 @@ export class OrderListService {
              GROUP BY h."administratorId"`,
             [start, end],
         )) as Array<{ administratorId: ID; confirmed: string; cancelled: string; calls: string }>;
+        // The first Confirmed of each web order, if it happened in the period and by a staff member.
+        const speed = (await repository.query(
+            `SELECT h."administratorId" AS "administratorId",
+                    percentile_cont(0.5) WITHIN GROUP (
+                        ORDER BY EXTRACT(EPOCH FROM (h."createdAt" - o."orderPlacedAt")) / 60
+                    ) AS minutes
+             FROM "history_entry" h
+             JOIN "order" o ON o."id" = h."orderId"
+             WHERE h."type" = 'ORDER_STATE_TRANSITION' AND h."data"::jsonb ->> 'to' = 'Confirmed'
+               AND h."administratorId" IS NOT NULL
+               AND h."createdAt" >= $1 AND h."createdAt" < $2
+               AND o."orderPlacedAt" IS NOT NULL AND o."customFieldsSource" = 'web'
+               AND NOT EXISTS (
+                   SELECT 1 FROM "history_entry" e
+                   WHERE e."orderId" = h."orderId" AND e."type" = 'ORDER_STATE_TRANSITION'
+                     AND e."data"::jsonb ->> 'to' = 'Confirmed'
+                     AND (e."createdAt" < h."createdAt" OR (e."createdAt" = h."createdAt" AND e."id" < h."id"))
+               )
+             GROUP BY h."administratorId"`,
+            [start, end],
+        )) as Array<{ administratorId: ID; minutes: number | string | null }>;
         const pending = (await repository.query(
             `SELECT o."customFieldsPickedbyuserid" AS "userId", COUNT(*) AS pending
              FROM "order" o
@@ -326,6 +352,7 @@ export class OrderListService {
             [vendureStatesOf('new')],
         )) as Array<{ userId: string; pending: string }>;
         const doneBy = new Map(done.map(row => [String(row.administratorId), row]));
+        const minutesBy = new Map(speed.map(row => [String(row.administratorId), row.minutes]));
         const pendingBy = new Map(pending.map(row => [row.userId, Number(row.pending)]));
         const staff = await this.connection
             .getRepository(ctx, Administrator)
@@ -344,6 +371,7 @@ export class OrderListService {
                         callAttempts: Number(row?.calls ?? 0),
                         pending: pendingBy.get(String(member.user?.id)) ?? 0,
                         removed: !!member.deletedAt,
+                        medianConfirmMinutes: medianOf(minutesBy.get(String(member.id))),
                     };
                 })
                 // Someone who left stays in the report while they have numbers in the period.
@@ -501,6 +529,11 @@ export class OrderListService {
             totalItems,
         };
     }
+}
+
+/** Whole minutes (null when there is nothing to take the median of). */
+function medianOf(minutes: number | string | null | undefined): number | null {
+    return minutes == null ? null : Math.round(Number(minutes));
 }
 
 /** `2026-10-21` (a Dhaka calendar day) → 00:00 Dhaka time that day, as UTC. */

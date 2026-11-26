@@ -590,6 +590,7 @@ export class SalesPageService {
             gclid: attribution.gclid || null,
             ttclid: attribution.ttclid || null,
             referrer: attribution.referrer || null,
+            landingPage: attribution.landing || null,
             attributedAt: attribution.at ? new Date(attribution.at) : null,
         };
         const current = (order.customFields as { salesPageId?: string | null }).salesPageId;

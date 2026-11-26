@@ -40,6 +40,7 @@ export * from './quantity-offers';
 export * from './rate-limit';
 export * from './reconciliation';
 export * from './redact';
+export * from './reports';
 export * from './returns';
 export * from './reviews';
 export * from './rich-text';

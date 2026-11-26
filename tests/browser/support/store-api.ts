@@ -126,6 +126,8 @@ export interface PhoneOrderInput {
     customerOnly?: boolean;
     /** How the shopper pays (default: the test payment, authorized like COD). */
     payment?: { method: string; metadata: Record<string, unknown> };
+    /** Where the shopper came from (UTM tags, sales page, landing page), saved before payment. */
+    attribution?: Record<string, string>;
 }
 
 /** A shopper's phone checkout through the Shop API (a new session). Returns the order code. */
@@ -170,6 +172,11 @@ export async function placePhoneOrder(input: PhoneOrderInput): Promise<string> {
             id: [delivery.id],
         },
     );
+    if (input.attribution) {
+        await shop.query('mutation ($input: BdAttributionInput!) { setBdOrderAttribution(input: $input) }', {
+            input: input.attribution,
+        });
+    }
     const { transitionOrderToState } = await shop.query(
         `mutation { transitionOrderToState(state: "ArrangingPayment") {
             ... on OrderStateTransitionError { transitionError } } }`,

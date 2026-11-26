@@ -18,6 +18,8 @@ interface Row {
     callAttempts: number;
     pending: number;
     removed: boolean;
+    /** Phase 30: median minutes from a web order being placed to its first Confirmed; null for none. */
+    medianConfirmMinutes: number | null;
 }
 
 /** The staff report (phase 24): what each person confirmed, cancelled and called in a Dhaka date range. */
@@ -36,7 +38,7 @@ export function StaffReportPage() {
             adminApi<{ bdStaffReport: Row[] }>(
                 `query ($dateFrom: String!, $dateTo: String!) {
                     bdStaffReport(dateFrom: $dateFrom, dateTo: $dateTo) {
-                        administratorId name confirmed cancelled callAttempts pending removed
+                        administratorId name confirmed cancelled callAttempts pending removed medianConfirmMinutes
                     }
                 }`,
                 { dateFrom, dateTo },
@@ -58,6 +60,13 @@ export function StaffReportPage() {
         { key: 'confirmed', header: r.confirmed, className: number, cell: row => n(row.confirmed) },
         { key: 'cancelled', header: r.cancelled, className: number, cell: row => n(row.cancelled) },
         { key: 'calls', header: r.calls, className: number, cell: row => n(row.callAttempts) },
+        {
+            key: 'median',
+            header: r.medianConfirm,
+            className: number,
+            hideOnMobile: true,
+            cell: row => (row.medianConfirmMinutes === null ? '—' : r.duration(row.medianConfirmMinutes)),
+        },
         {
             key: 'pending',
             header: r.pending,
@@ -113,6 +122,7 @@ export function StaffReportPage() {
                     />
                 }
             />
+            <p className="mt-3 text-[13px] text-ink-muted">{r.medianHint}</p>
         </Page>
     );
 }

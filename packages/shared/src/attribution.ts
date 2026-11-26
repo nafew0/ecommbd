@@ -33,6 +33,8 @@ export const ATTRIBUTION_LIMITS = {
     referrer: 100,
     /** A sales page's ID. */
     salesPage: 40,
+    /** The path of the page the visit landed on (phase 30). */
+    landing: 200,
 } as const;
 
 export interface Attribution {
@@ -48,6 +50,11 @@ export interface Attribution {
     referrer: string;
     /** The sales page the visit landed on, by its ID. */
     salesPage: string;
+    /**
+     * The path of the page the visit landed on, without the query string, e.g. `/s/honey/` (phase
+     * 30's "orders by landing page"). Like the sales page, it is not a touch of its own.
+     */
+    landing: string;
     /** When the visit happened, in ms since 1970. */
     at: number;
 }
@@ -65,7 +72,11 @@ const TEXT_KEYS: readonly TextKey[] = [
     'ttclid',
     'referrer',
     'salesPage',
+    'landing',
 ];
+
+/** Where the visit landed: not an ad or a link by itself. */
+const NOT_A_TOUCH: readonly TextKey[] = ['salesPage', 'landing'];
 
 const LIMIT: Record<TextKey, number> = {
     source: ATTRIBUTION_LIMITS.text,
@@ -78,6 +89,7 @@ const LIMIT: Record<TextKey, number> = {
     ttclid: ATTRIBUTION_LIMITS.clickId,
     referrer: ATTRIBUTION_LIMITS.referrer,
     salesPage: ATTRIBUTION_LIMITS.salesPage,
+    landing: ATTRIBUTION_LIMITS.landing,
 };
 
 const one = (value: unknown, max: number) =>
@@ -91,6 +103,9 @@ export function readAttribution(value: unknown): Attribution | null {
     for (const key of TEXT_KEYS) result[key] = one(raw[key], LIMIT[key]);
     result.salesPage = /^[\w-]+$/.test(result.salesPage) ? result.salesPage : '';
     result.referrer = /^[a-z0-9.-]+$/i.test(result.referrer) ? result.referrer.toLowerCase() : '';
+    // A path on this site: no query string or fragment, and never another site's address.
+    const landing = result.landing.split(/[?#]/)[0]!;
+    result.landing = landing.startsWith('/') && !landing.startsWith('//') ? landing : '';
     const at = Number(raw.at);
     result.at = Number.isFinite(at) && at > 0 ? Math.floor(at) : 0;
     return TEXT_KEYS.some(key => result[key]) ? result : null;
@@ -99,12 +114,13 @@ export function readAttribution(value: unknown): Attribution | null {
 /** An ad or another site, as opposed to typing the address or a bookmark. */
 export function isDirect(attribution: Attribution | null): boolean {
     if (!attribution) return true;
-    return !TEXT_KEYS.some(key => key !== 'salesPage' && attribution[key]);
+    return !TEXT_KEYS.some(key => !NOT_A_TOUCH.includes(key) && attribution[key]);
 }
 
 /**
  * The visit described by a landing URL and `document.referrer`; null for a direct one. A referrer on
- * this site (`ownHost`) is no referrer.
+ * this site (`ownHost`) is no referrer. The landing page is kept as its path, readable (Bangla
+ * addresses decoded), without the query string.
  */
 export function visitAttribution(
     url: URL,
@@ -113,7 +129,13 @@ export function visitAttribution(
     salesPage = '',
     now = Date.now(),
 ): Attribution | null {
-    const raw: Record<string, string | number> = { salesPage, at: now };
+    let landing = url.pathname;
+    try {
+        landing = decodeURI(landing);
+    } catch {
+        // Not valid percent-encoding: kept as it is.
+    }
+    const raw: Record<string, string | number> = { salesPage, landing, at: now };
     for (const [param, key] of Object.entries(ATTRIBUTION_PARAMS)) {
         const value = url.searchParams.get(param);
         if (value) raw[key] = value;

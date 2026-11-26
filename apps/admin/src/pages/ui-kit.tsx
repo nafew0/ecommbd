@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { parseBdPhone } from '@ecommbd/shared/phone';
+import { dhakaDateKey } from '@ecommbd/shared/time';
 import { Inbox } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { AddressForm, type AddressValue } from '../components/address/address-form';
@@ -9,6 +10,8 @@ import { type Column, ListPage } from '../components/list-page';
 import { Button } from '../components/ui/button';
 import { Dialog } from '../components/ui/dialog';
 import { ActionMenu } from '../components/ui/action-menu';
+import { BarChart } from '../components/ui/bar-chart';
+import { BarList } from '../components/ui/bar-list';
 import { CollapsibleCard, MoreFields } from '../components/ui/disclosure';
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader } from '../components/ui/misc';
 import { SaveBar } from '../components/ui/save-bar';
@@ -16,6 +19,7 @@ import { CopyButton, KeyValue, StatTile } from '../components/ui/stat';
 import { Tabs } from '../components/ui/tabs';
 import { adminApi } from '../lib/api';
 import { useConfirm } from '../lib/confirm';
+import { useFormat } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 
@@ -38,11 +42,16 @@ const DIVISIONS: Record<string, { bn: string; en: string }> = {
 
 const PAGE_SIZE = 10;
 
+/** Sample figures for the charts: taka per day over two weeks, and orders per division. */
+const DAY_TAKA = [3200, 4500, 2800, 5100, 6000, 3800, 7200, 6600, 4100, 5500, 8000, 4900, 6300, 7000];
+const DIVISION_ORDERS = [420, 260, 180, 95, 60, 44, 30, 12];
+
 /** A living reference of the admin's building blocks, with real data where it helps. */
 export function UiKitPage() {
     const { messages: m, language } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
+    const format = useFormat();
     const u = m.uiKit;
     const [tab, setTab] = useState('basic');
     const [dirty, setDirty] = useState(false);
@@ -104,6 +113,29 @@ export function UiKitPage() {
     const [priceError, setPriceError] = useState<string>();
     const [startsAt, setStartsAt] = useState<string | null>(null);
     const [address, setAddress] = useState<AddressValue>({ line: '', area: '', districtId: '', thanaId: '' });
+
+    // Charts, with sample figures.
+    const today = dhakaDateKey(new Date());
+    const bars = DAY_TAKA.map((taka, index) => {
+        const day = new Date(Date.parse(`${today}T06:00:00Z`) - (DAY_TAKA.length - 1 - index) * 86_400_000);
+        return {
+            label: format.date(day.toISOString()).slice(0, 5),
+            value: taka * 100,
+            text: format.money(taka * 100),
+        };
+    });
+    const top = bars.reduce((best, bar) => (bar.value > best.value ? bar : best));
+    const orderTotal = DIVISION_ORDERS.reduce((sum, count) => sum + count, 0);
+    const share = (count: number) => `${m.common.number(Math.round((count / orderTotal) * 100))}%`;
+    const divisionRows = Object.values(DIVISIONS).map((name, index) => {
+        const count = DIVISION_ORDERS[index] ?? 0;
+        return {
+            label: name[language],
+            value: count,
+            text: m.dashboard.orderCount(m.common.number(count)),
+            secondary: share(count),
+        };
+    });
 
     return (
         <>
@@ -342,6 +374,33 @@ export function UiKitPage() {
                     />
                     <StatTile label={u.tabAdvanced} value={null} loading />
                 </div>
+
+                <Card>
+                    <CardHeader title={u.chartsTitle} description={u.chartsHint} />
+                    <CardBody className="grid gap-6 lg:grid-cols-2">
+                        <BarChart
+                            data={bars}
+                            title={u.chartSample}
+                            maxLabel={m.dashboard.highest(top.text)}
+                        />
+                        <div className="space-y-6">
+                            <p className="-mb-4 text-[13px] text-ink-muted">{u.barListSample}</p>
+                            <BarList
+                                items={divisionRows}
+                                title={u.barListSample}
+                                empty={m.reports.noData}
+                                max={5}
+                                others={{
+                                    label: m.reports.others,
+                                    text: count => m.dashboard.orderCount(m.common.number(count)),
+                                    secondary: share,
+                                }}
+                            />
+                            <p className="-mb-4 text-[13px] text-ink-muted">{u.barListEmptySample}</p>
+                            <BarList items={[]} title={u.barListEmptySample} empty={m.reports.noData} />
+                        </div>
+                    </CardBody>
+                </Card>
 
                 <Card>
                     <CardHeader title={u.addressTitle} />

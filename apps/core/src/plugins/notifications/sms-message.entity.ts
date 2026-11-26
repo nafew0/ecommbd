@@ -57,6 +57,8 @@ export class BdSmsMessage extends VendureEntity {
     @Column({ type: 'timestamp', precision: 6, nullable: true })
     sendAfter: Date | null;
 
+    /** Indexed for the SMS usage report (phase 30). */
+    @Index()
     @Column({ type: 'timestamp', precision: 6, nullable: true })
     sentAt: Date | null;
 

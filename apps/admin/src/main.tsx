@@ -161,6 +161,11 @@ const router = createBrowserRouter(
                                 import('./pages/home').then(module => ({ Component: module.HomePage })),
                         },
                         {
+                            path: 'reports',
+                            lazy: () =>
+                                import('./pages/reports').then(module => ({ Component: module.ReportsPage })),
+                        },
+                        {
                             path: 'orders',
                             lazy: () =>
                                 import('./pages/orders').then(module => ({ Component: module.OrdersPage })),

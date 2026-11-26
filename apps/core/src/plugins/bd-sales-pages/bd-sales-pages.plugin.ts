@@ -3,7 +3,11 @@ import { ModuleRef } from '@nestjs/core';
 import { PluginCommonModule, VendurePlugin } from '@vendure/core';
 import { registerStoreDefaults } from '../bd-core';
 import { registerLayoutOwner } from '../bd-sections';
-import { orderAttributionCustomFields, orderOfferCustomFields } from './custom-fields';
+import {
+    orderAttributionCustomFields,
+    orderLandingCustomFields,
+    orderOfferCustomFields,
+} from './custom-fields';
 import { BdSalesPage } from './entities';
 import { salesPageOfferAction, salesPageOfferCondition } from './offer-promotion';
 import {
@@ -44,6 +48,7 @@ registerStoreDefaults(salesPageOfferStep);
         config.customFields.Order = [
             ...(config.customFields.Order ?? []),
             ...orderAttributionCustomFields,
+            ...orderLandingCustomFields,
             ...orderOfferCustomFields,
         ];
         config.promotionOptions.promotionConditions = [

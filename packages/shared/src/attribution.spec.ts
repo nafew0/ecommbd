@@ -29,8 +29,32 @@ describe('attribution', () => {
             ttclid: 'E.C.P',
             referrer: 'm.facebook.com',
             salesPage: '12',
+            landing: '/s/honey/',
             at: NOW,
         });
+    });
+
+    it('keeps the landing page as a readable path, without the query string', () => {
+        const bangla = new URL(
+            'https://shop.example.com/s/%E0%A6%AE%E0%A6%A7%E0%A7%81/?utm_source=facebook#top',
+        );
+        expect(visitAttribution(bangla, '', 'shop.example.com', '', NOW)?.landing).toBe('/s/মধু/');
+        // Broken percent-encoding is kept as it came.
+        const broken = new URL('https://shop.example.com/p/%E0%A6/?utm_source=facebook');
+        expect(visitAttribution(broken, '', 'shop.example.com', '', NOW)?.landing).toBe('/p/%E0%A6/');
+        const long = new URL(`https://shop.example.com/${'a'.repeat(400)}?gclid=1`);
+        expect(visitAttribution(long, '', 'shop.example.com', '', NOW)?.landing).toHaveLength(
+            ATTRIBUTION_LIMITS.landing,
+        );
+        // Stored values: a path on this site only.
+        expect(readAttribution({ source: 'x', landing: '/p/honey?x=1#y' })?.landing).toBe('/p/honey');
+        expect(readAttribution({ source: 'x', landing: 'https://evil.example/' })?.landing).toBe('');
+        expect(readAttribution({ source: 'x', landing: '//evil.example/' })?.landing).toBe('');
+        // Where a visit landed is not a touch by itself.
+        expect(isDirect(readAttribution({ landing: '/p/honey', salesPage: '3' }))).toBe(true);
+        expect(
+            visitAttribution(new URL('https://shop.example.com/p/honey'), '', 'shop.example.com', '', NOW),
+        ).toBeNull();
     });
 
     it('treats typed addresses, bookmarks and links on the same site as direct', () => {

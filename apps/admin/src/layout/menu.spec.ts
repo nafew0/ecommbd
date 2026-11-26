@@ -5,10 +5,12 @@ import { matches, searchIndex } from './command-search';
 import { ACTIONS, activeLink, areaOf, MENU, permissionFor, visibleMenu } from './menu';
 
 describe('menu', () => {
-    it('shows only built screens: Home, Orders, Products, Customers, Accounts, Marketing, Online store and Settings', () => {
+    it('shows only built screens: Home, Reports, Orders, Products, Customers, Accounts, Marketing, Online store and Settings', () => {
         const menu = visibleMenu(MENU, () => true);
         expect(menu.map(group => group.label)).toEqual([
             'home',
+            // Phase 30: one link, right after Home.
+            'reports',
             'orders',
             'products',
             'customers',
@@ -17,7 +19,7 @@ describe('menu', () => {
             'onlineStore',
             'settings',
         ]);
-        expect(menu[1]!.children!.map(child => child.to)).toEqual([
+        expect(menu[2]!.children!.map(child => child.to)).toEqual([
             '/orders',
             '/orders/confirm',
             '/orders/tasks',
@@ -32,7 +34,7 @@ describe('menu', () => {
             '/orders/staff-report',
         ]);
         // The first five are always shown; the rest sit under "More".
-        expect(menu[1]!.children!.map(child => Boolean(child.more))).toEqual([
+        expect(menu[2]!.children!.map(child => Boolean(child.more))).toEqual([
             false,
             false,
             false,
@@ -48,7 +50,7 @@ describe('menu', () => {
             true,
             true,
         ]);
-        expect(menu[2]!.children!.map(child => child.to)).toEqual([
+        expect(menu[3]!.children!.map(child => child.to)).toEqual([
             '/products',
             '/products/categories',
             '/products/stock',
@@ -65,26 +67,26 @@ describe('menu', () => {
             '/products/branches',
             '/products/transfers',
         ]);
-        expect(menu[3]!.children!.map(child => child.to)).toEqual([
+        expect(menu[4]!.children!.map(child => child.to)).toEqual([
             '/customers',
             '/customers/messages',
             '/customers/blocked',
         ]);
-        expect(menu[4]!.children!.map(child => child.to)).toEqual([
+        expect(menu[5]!.children!.map(child => child.to)).toEqual([
             '/accounts',
             '/accounts/profit',
             '/accounts/expenses',
             '/accounts/transactions',
             '/accounts/reconciliation',
         ]);
-        expect(menu[4]!.children!.map(child => Boolean(child.more))).toEqual([
+        expect(menu[5]!.children!.map(child => Boolean(child.more))).toEqual([
             false,
             false,
             true,
             true,
             false,
         ]);
-        expect(menu[5]!.children!.map(child => child.to)).toEqual([
+        expect(menu[6]!.children!.map(child => child.to)).toEqual([
             '/marketing/tracking',
             '/marketing/coupons',
             '/marketing/quantity-offers',
@@ -92,8 +94,8 @@ describe('menu', () => {
         ]);
         // Online store lands on its overview (the editors are full screen, with no menu), and
         // holds the sales pages.
-        expect(menu[6]!.area).toBe('store');
-        expect(menu[6]!.children!.map(child => child.to)).toEqual([
+        expect(menu[7]!.area).toBe('store');
+        expect(menu[7]!.children!.map(child => child.to)).toEqual([
             '/store',
             '/store/design/home',
             '/store/design/product',
@@ -111,8 +113,8 @@ describe('menu', () => {
         expect(visibleMenu(MENU, permission => permission === 'ReadOrder').map(group => group.label)).toEqual(
             ['home', 'orders'],
         );
-        expect(menu[7]!.area).toBe('settings');
-        expect(menu[7]!.children!.map(child => child.to)).toEqual([
+        expect(menu[8]!.area).toBe('settings');
+        expect(menu[8]!.children!.map(child => child.to)).toEqual([
             '/settings/store',
             '/settings/staff',
             '/settings/activity',
@@ -133,7 +135,7 @@ describe('menu', () => {
             '/settings/woocommerce',
         ]);
         // Every settings screen sits under a heading.
-        expect(menu[7]!.children!.every(child => child.section)).toBe(true);
+        expect(menu[8]!.children!.every(child => child.section)).toBe(true);
     });
 
     it('hides a screen the role may not open', () => {
@@ -168,6 +170,8 @@ describe('menu', () => {
                     'ManageTracking',
                     // Phase 29: the media library.
                     'ReadAsset',
+                    // Phase 30: reports.
+                    'ReadReports',
                 ].includes(permission),
         );
         expect(menu.map(group => group.label)).toEqual(['home']);
@@ -186,6 +190,7 @@ describe('menu', () => {
         expect(permissionFor('/settings/staff')).toBe('ManageStaff');
         expect(permissionFor('/settings/activity')).toBe('ReadActivityLog');
         expect(permissionFor('/orders/tasks')).toBe('ConfirmOrder');
+        expect(permissionFor('/reports')).toBe('ReadReports');
         // An order's own page belongs to "All orders".
         expect(permissionFor('/orders/123')).toBe('ReadOrder');
         // Screens everyone may open: home, the area overviews, a person's own security.
@@ -247,7 +252,7 @@ describe('menu', () => {
     it('lists every menu of the plan, with a label in the messages', () => {
         expect(MENU.map(group => group.label)).toEqual([
             'home',
-            'dashboard',
+            'reports',
             'orders',
             'products',
             'customers',

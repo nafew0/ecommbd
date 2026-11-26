@@ -44,6 +44,22 @@ export const orderAttributionCustomFields: CustomFieldConfig[] = [
 ];
 
 /**
+ * The path of the page the shopper's visit landed on (phase 30's "orders by landing page"), from
+ * the attribution cookie, without the query string. Not in the GraphQL API (`internal`): reports
+ * read it from the database. Orders placed before phase 30 have none ("not recorded").
+ */
+export const orderLandingCustomFields: CustomFieldConfig[] = [
+    {
+        name: 'landingPage',
+        type: 'string',
+        length: ATTRIBUTION_LIMITS.landing,
+        nullable: true,
+        internal: true,
+        readonly: true,
+    },
+];
+
+/**
  * The sales page whose packs and add-on price this order (offer-promotion.ts). Only the page's own
  * order form sets it (`setBdSalesPageOrder`, sales-page.service.ts), and it isn't in the GraphQL
  * API at all (`internal`), so no cookie, link or API call can switch a page's offer on for any

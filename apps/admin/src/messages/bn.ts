@@ -6,6 +6,7 @@ import { merchandisingBn } from './merchandising';
 import { migrationBn } from './migration';
 import { returnsBn } from './returns';
 import { mediaBn } from './media';
+import { reportsBn } from './reports';
 import { orderConfirmationBn } from './order-confirmation';
 import { storeControlsBn } from './store-controls';
 import { quantityOffersBn, reviewsBn } from './reviews';
@@ -28,6 +29,7 @@ export const bn: Messages = {
     storeControls: storeControlsBn,
     orderConfirmation: orderConfirmationBn,
     media: mediaBn,
+    reports: reportsBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
         save: 'সেভ করুন',
@@ -92,7 +94,7 @@ export const bn: Messages = {
         secMessages: 'মেসেজ',
         secMovingIn: 'স্টোর স্থানান্তর',
         home: 'হোম',
-        dashboard: 'ড্যাশবোর্ড',
+        reports: 'রিপোর্ট',
         orders: 'অর্ডার',
         allOrders: 'সব অর্ডার',
         confirmOrders: 'অর্ডার কনফার্ম',
@@ -488,6 +490,12 @@ export const bn: Messages = {
         toastMessage: 'এটি একটি টোস্ট।',
         addressTitle: 'ঠিকানার ফর্ম',
         saved: 'সেভ হয়েছে।',
+        chartsTitle: 'চার্ট',
+        chartsHint:
+            'সময়ের সাথে একটি সংখ্যা দেখাতে দিনের বার; জেলা, কুরিয়ার বা কারণের জন্য বড় থেকে ছোট তালিকা।',
+        chartSample: 'প্রতিদিনের অর্ডারের মূল্য (নমুনা)',
+        barListSample: 'বিভাগ অনুযায়ী অর্ডার (নমুনা)',
+        barListEmptySample: 'কুরিয়ার অনুযায়ী অর্ডার (এখনো নেই)',
     },
     orders: {
         title: 'অর্ডার',

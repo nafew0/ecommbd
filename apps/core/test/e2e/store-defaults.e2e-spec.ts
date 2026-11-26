@@ -253,6 +253,7 @@ describe('running the initializer again', () => {
             'staff-roles-v2',
             'import-products-permission',
             'store-preview-token',
+            'reports-permission',
         ]);
         expect(await storeState()).toEqual(before);
     });

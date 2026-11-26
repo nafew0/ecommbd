@@ -134,6 +134,7 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 | Top-level | Always shown | Under "More" |
 |---|---|---|
 | Home | (one link) | |
+| Reports | (one link, phase 30; needs `ReadReports`) | |
 | Orders | All orders · Confirm orders · My tasks · Incomplete orders · Verify payments | Payment reviews · Orders by campaign · Unmapped addresses · WooCommerce orders · Staff report |
 | Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 26 ships) |
 | Customers | Customer list · Block list | |
@@ -252,6 +253,7 @@ All live in `apps/admin/src/components/ui/` (form parts in `components/form/`). 
 | `SaveBar` | The bar that appears when a form has unsaved changes: "Unsaved changes · Discard · Save". Sticks to the bottom of the screen. | `dirty`, `saving`, `onSave`, `onDiscard` |
 | `StatTile` | A number with a label, optionally a link. | `label`, `value`, `to?`, `tone?` |
 | `KeyValue` | A two-column list of label and value for read-only details. | `rows: {label, value}[]` |
+| `BarList` | A ranked list of horizontal bars (orders by district, courier, reason, campaign): label and figures on one line, a thin bar under them, the same numbers in a screen-reader table. Largest first; past `max` rows the rest add up into one "Others" row. Phase 30. | `items: {label, value, text, secondary?, key?}[]`, `title`, `empty`, `max?`, `others?: {label(count), text(value), secondary?(value)}`, `ordered?` |
 | `CopyButton` | Copies a value (phone, address, order number) and shows "Copied". | `value`, `label` |
 | `QrCode` | A QR code as an inline SVG, black on white (the two-factor setup). | `value`, `label`, `size?` |
 | `NoAccess` | What a screen shows when the role can't open it. The shell puts it there by itself (`permissionFor` in `layout/menu.ts`). | |
@@ -431,7 +433,8 @@ A starting point for each existing screen. **Before changing a screen, read it, 
 | `staff` | A with `Tabs` (Staff, Roles) | name, role, status, two-factor, last sign-in. Main button "Invite staff". Roles: each role with what it may do | change role, sign out everywhere, unlock, reset two-factor, deactivate under each person's More; "two-factor for all staff" collapsed; transfer ownership in the header menu |
 | `activity-log` | A | when, who, what, about, from. Staff and kind filters | date range behind Filters; before and after in a native "details" row; export and "check the log is intact" in the header menu |
 | `my-tasks` | A with `Tabs` (Picked by me, New orders) | order, customer and phone, total, Pick or Put back. Main button "Pick N" when rows are ticked | — |
-| `staff-report` | A | staff member, confirmed, cancelled, calls, holding now. The date range | — |
+| `staff-report` | A | staff member, confirmed, cancelled, calls, median time to confirm (phase 30, hidden on phones), holding now. The date range | — |
+| `reports` | A/D mix, `Page full` | the date-range bar (period, From/To, the WooCommerce switch when the store has imported orders), tabs Sales · Products · Orders · Delivery · Campaigns · Customers · Usage · Speed · Finance (`ReadFinance` only); each tab: `StatTile`s, then a `BarChart` (day/week/month) or `BarList`, then a compact table (3 columns on phones), and its definition under "How this is counted". "Update now" in the header; the status line says when figures were last updated | Export CSV (`ExportData` only) in the header menu; links to the staff report and profit and loss in a card at the bottom |
 | `my-security` | C | two-factor on or off with its setup, the devices signed in | new recovery codes and turn off under More |
 | `login`, `join`, `two-factor-required` | own | one small card in the middle of the page, outside the shell | — |
 | `ui-kit` | — | every component in section 4, in every state | — |

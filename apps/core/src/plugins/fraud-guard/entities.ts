@@ -17,6 +17,8 @@ export interface CartSnapshotLine {
  */
 @Entity('bd_incomplete_checkout')
 @Index('IDX_bd_incomplete_checkout_open_phone', ['phone'], { unique: true, where: `"status" = 'open'` })
+// The customers report counts the checkouts started in a range of days (phase 30).
+@Index(['createdAt'])
 export class BdIncompleteCheckout extends VendureEntity {
     constructor(input?: DeepPartial<BdIncompleteCheckout>) {
         super(input);

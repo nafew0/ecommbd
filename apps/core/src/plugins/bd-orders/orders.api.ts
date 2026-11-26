@@ -46,6 +46,8 @@ export const ordersAdminApiExtensions = gql`
         pending: Int!
         "No longer on the staff"
         removed: Boolean!
+        "Median minutes from a shopper's (web) order being placed to its first Confirmed, over those they confirmed in the period; null for none"
+        medianConfirmMinutes: Int
     }
 
     type BdOrderInfo {

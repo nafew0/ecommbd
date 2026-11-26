@@ -167,3 +167,28 @@ One word per idea everywhere: storefront, Dashboard, SMS, help articles. Banglad
 | Media library | ছবির লাইব্রেরি |
 | Description of a picture (alt text) | ছবির বর্ণনা (alt text) |
 | Upload new / From library (choosing a picture) | নতুন আপলোড / লাইব্রেরি থেকে |
+| Reports | রিপোর্ট |
+| Update now (reports) | এখনই আপডেট করুন |
+| Period (of a report) | সময়কাল |
+| Custom dates | পছন্দের তারিখ |
+| Last month | গত মাস |
+| Delivery success rate | ডেলিভারি সফলতার হার |
+| Fake-order rate | ভুয়া অর্ডারের হার |
+| Delivered revenue | ডেলিভারি হওয়া বিক্রি |
+| Prepaid (paid before delivery; same word as advance payment) | অগ্রিম পেমেন্ট |
+| Returning customer / New customer | পুরোনো কাস্টমার / নতুন কাস্টমার |
+| Direct or unknown (where an order came from) | সরাসরি বা অজানা |
+| Usage (SMS sent) | ব্যবহার |
+| SMS part (segment) | অংশ |
+| Speed (of the store's pages) | গতি |
+| Finance (report) | টাকার হিসাব |
+| Net COD | নিট COD |
+| Others (the rest of a ranking) | অন্যান্য |
+| How this is counted | কীভাবে গোনা হয় |
+| Include WooCommerce orders | WooCommerce অর্ডারও হিসাবে ধরুন |
+| First page visited (of a visit; "landing page" stays সেলস পেজ's word) | প্রথম দেখা পেজ |
+| Finished (an order delivered or returned) | শেষ হয়েছে |
+| COD collected | আদায় হওয়া COD |
+| Not reconciled yet | এখনো মেলানো হয়নি |
+| Good / Needs work / Poor (page speed) | ভালো / আরও ভালো করা দরকার / খারাপ |
+| Median time to confirm | কনফার্মে মাঝামাঝি সময় |

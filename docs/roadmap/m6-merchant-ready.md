@@ -546,6 +546,20 @@ Product bundles and kits; digital products.
 | Depends on | 16, 19, 25 |
 | Size | M |
 
+**Built 2026-11-26 (status: Review).** New plugin `bd-reports`, one add-only migration (`reports`: three summary tables, the order's landing page, two indexes), a new store-defaults step (`reports-permission`), a new permission `ReadReports`, and no new environment setting. Decisions are in [decisions.md](../decisions.md) (rows "Phase 30").
+
+- **Built:**
+  - Reports (its own menu item) with nine tabs: Sales, Products, Orders, Delivery, Campaigns, Customers, Usage, Speed and Finance. Each has tiles, a chart or ranking, a table and "How this is counted".
+  - One period for every tab: 7, 30 or 90 days, this month, last month or custom dates (up to 366 days), in Dhaka time. Weeks start on Saturday.
+  - Delivered revenue by campaign, by sales page and by the first page visited (recorded from now on).
+  - "Include WooCommerce orders" switch (shown only when the store has imported orders); an imported order turned into a live one counts once.
+  - "Update now", figures refreshed every 5 minutes, CSV export of every tab (needs `ExportData`, recorded in the activity log).
+  - Staff report: median time to confirm.
+  - Marketing sees reports without Finance or export; order staff and packers see none.
+- **Changed from the phase text:** one summary row per order instead of daily tables (a late status change rewrites one row; a backfill gives the same numbers by construction).
+- **Measured:** on 100,000 orders plus 10,000 imported ones, the first backfill took 16 s and every report answered in under 170 ms for 366 days.
+- **Not built:** a chart on the Speed tab (it has tiles and a table); a custom report builder; moving the home dashboard and profit and loss onto the new period bar.
+
 **Goal.** Owners see the numbers that matter for a COD business, instantly, including the one that changes ad spending: **revenue from delivered orders by campaign**.
 
 ### Build

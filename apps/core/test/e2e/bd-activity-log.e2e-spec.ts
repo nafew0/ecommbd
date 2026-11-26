@@ -440,6 +440,8 @@ describe('what is recorded', () => {
             'export.products',
             'export.customers',
             'import.products',
+            // Phase 30: asserted in reports.e2e-spec.ts.
+            'export.report',
         ];
         const missing = ACTIVITY_ACTIONS.filter(action => !seen.has(action) && !elsewhere.includes(action));
         expect(missing).toEqual([]);

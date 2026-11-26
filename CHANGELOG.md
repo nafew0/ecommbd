@@ -6,6 +6,16 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Reports and analytics (phase 30).**
+  - **Reports (new menu item):** Sales, Products, Orders, Delivery, Campaigns, Customers, Usage, Speed and Finance, for any period up to a year, in Bangladesh time. Choose 7, 30 or 90 days, this month, last month or your own dates; weeks start on Saturday.
+  - **Delivered revenue by campaign:** for each ad campaign, sales page or first page visited, see the orders, how many were cancelled, how many were delivered, and the money that actually came in. The first page visited is recorded from now on; older orders show "not recorded".
+  - **Delivery:** the success rate overall, by district and by courier, with return reasons. **Orders:** by status, cancellations by reason and the fake-order rate. **Customers:** new and returning customers, and incomplete orders recovered. **Usage:** SMS sent by day and by kind. **Speed:** how fast your pages are for real shoppers, in plain words. **Finance:** COD collected, courier charges and net COD by courier.
+  - **Include WooCommerce orders:** a switch adds your imported orders to sales, order status, delivery success and returning customers.
+  - **Update now and export:** figures refresh every 5 minutes, or at once with "Update now". The owner can export any tab as a CSV; each export is written in the activity log.
+  - **Who sees what:** the owner, manager and marketing see reports; Finance needs the finance permission; order staff and packers see no reports.
+  - **Staff report:** a new column, the median time to confirm a website order.
+  - Not yet: a chart on the Speed tab; building your own reports.
+  - For servers: one migration (`reports`: three tables, an order column, two indexes); a new store-defaults step (`reports-permission`); a new permission `ReadReports`; a new task `bd-report-refresh` in the worker; no new environment setting.
 - **Product depth II, part A: kinds of variation and the matrix editor (phase 29).**
   - **Size × colour on one screen:** a product can have up to three kinds of variation. Choose them from your store's list (Size and Colour to start with) or make one for that product only. Every combination gets its own price and stock in one table; on a phone, you see one size at a time. Untick a combination you don't sell, such as XL in red. Set price or stock for everything, one size or one colour at once. Old price, SKU, photo and weight are under each combination's details.
   - **Kinds of variation (Products → More):** your store's sizes, colours and other kinds, each with its options in the order shoppers see them, in Bangla and English. A kind or option that products use can't be deleted.
