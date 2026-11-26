@@ -2887,7 +2887,7 @@ type ProductOption implements Node {
   groupId: ID!
   group: ProductOptionGroup!
   translations: [ProductOptionTranslation!]!
-  customFields: JSON
+  customFields: ProductOptionCustomFields
 }
 
 type ProductOptionTranslation {
@@ -5222,6 +5222,8 @@ input UpdateAddressCustomFieldsInput {
 
 type AssetCustomFields {
   bdImage: BdImage
+  altBn: String
+  altEn: String
   bdImageId: ID
 }
 
@@ -5271,6 +5273,10 @@ type ProductTranslationCustomFields {
   seoTitle: String
   seoDescription: String
   shortDescription: String
+}
+
+type ProductOptionCustomFields {
+  position: Int
 }
 
 type ProductVariantCustomFields {

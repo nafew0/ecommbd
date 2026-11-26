@@ -11,13 +11,14 @@ import Stars from '../../components/Stars.astro';
 import Layout from '../../layouts/Layout.astro';
 import { shopQuery } from '../../lib/core';
 import type { Lang } from '../../lib/i18n';
-import { imageAttributes, largestImageUrl } from '../../lib/images';
+import { altOf, imageAttributes, largestImageUrl } from '../../lib/images';
 import { alternates, canonicalRedirect, pageContext } from '../../lib/page';
 import { NEW_PRODUCTS, PRODUCT, SLUG_LOOKUP } from '../../lib/queries';
 import { viewContentEvent } from '../../lib/meta';
 import { reviewPage, REVIEWS_PER_PAGE } from '../../lib/reviews';
 import { breadcrumbList, metaDescription, product as productLd } from '../../lib/seo';
 import { addAreaTags, loadArea } from '../../lib/sections';
+import { compareKinds } from '@ecommbd/shared/variations';
 import { storeName } from '../../lib/store';
 import { brandPath, categoryPath, lookupSlug, productPath } from '../../lib/urls';
 
@@ -71,8 +72,40 @@ const chosenId = (inStock.find(variant => variant.customFields?.isDefault) ?? in
 const metaChosen = (product?.variants ?? []).find(variant => variant.id === chosenId) ?? product?.variants[0];
 const metaEvents = metaChosen ? [viewContentEvent(metaChosen.id, metaChosen.priceWithTax)] : [];
 const variantPricesDiffer = new Set(prices).size > 1;
-const optionLabel = (variant: NonNullable<typeof product>['variants'][number]) =>
-    variant.options.map(option => option.name).join(' / ') || variant.name;
+type Variant = NonNullable<typeof product>['variants'][number];
+// The kinds of variation (phase 29) in the core's order (a product's own list first, then the
+// store's kinds), each with the options its variations on sale use, in the kind's order.
+const kinds = [...(product?.optionGroups ?? [])].sort(compareKinds).map(group => {
+    const options = new Map<string, { id: string; name: string; position: number }>();
+    for (const variant of product?.variants ?? [])
+        for (const option of variant.options)
+            if (option.groupId === group.id)
+                options.set(option.id, { id: option.id, name: option.name, position: option.customFields?.position ?? 0 });
+    return {
+        ...group,
+        options: [...options.values()].sort((a, b) => a.position - b.position || Number(a.id) - Number(b.id)),
+    };
+});
+const optionOf = (variant: Variant, kindId: string) => variant.options.find(option => option.groupId === kindId);
+const optionLabel = (variant: Variant) =>
+    kinds
+        .map(kind => optionOf(variant, kind.id)?.name)
+        .filter(Boolean)
+        .join(' / ') || variant.name;
+// Two or more kinds: one choice per kind, and which variation each combination is.
+const chosenVariant = product?.variants.find(variant => variant.id === chosenId) ?? product?.variants[0];
+const byKinds = kinds.length >= 2 && !!product;
+const combinations = byKinds
+    ? product!.variants.map(variant => ({
+          id: variant.id,
+          o: kinds.map(kind => optionOf(variant, kind.id)?.id ?? ''),
+          p: format.price(variant.priceWithTax),
+          out: variant.stockLevel === 'OUT_OF_STOCK',
+      }))
+    : [];
+// An option every variation of which is sold out (or none is sold) is out whatever else is chosen.
+const optionOut = (kindIndex: number, optionId: string) =>
+    !combinations.some(item => item.o[kindIndex] === optionId && !item.out);
 // Tags (the "tag" facet; the Shop API leaves private facets out) lead to every product with that tag.
 const tags = (product?.facetValues ?? []).filter(value => value.facet.code === 'tag');
 // The product's brand (phase 55): a value of the public "brand" facet, linking to the brand's page.
@@ -160,12 +193,12 @@ if (!Astro.locals.preview) {
             <Breadcrumbs crumbs={crumbs} label={s.breadcrumb} />
             <article class="product">
                 <div class="product-gallery">
-                    <Image asset={main} alt={product.name} lang={lang} sizes={MAIN_SIZES} preferredWidth={768} priority class="product-main-image" />
+                    <Image asset={main} alt={altOf(main, lang, '', product.name)} lang={lang} sizes={MAIN_SIZES} preferredWidth={768} priority class="product-main-image" />
                     {gallery.length > 0 && (
                         <ul class="product-thumbs">
                             {gallery.map(asset => (
                                 <li>
-                                    <Image asset={asset} alt={product.name} lang={lang} sizes="(min-width: 750px) 14vw, 25vw" preferredWidth={160} />
+                                    <Image asset={asset} alt={altOf(asset, lang, '', product.name)} lang={lang} sizes="(min-width: 750px) 14vw, 25vw" preferredWidth={160} />
                                 </li>
                             ))}
                         </ul>
@@ -204,7 +237,48 @@ if (!Astro.locals.preview) {
                     )}
                     {product.variants.length > 0 && (
                         <form method="post" action={href('/cart/')} class="buy-form" data-buy-form>
-                            {product.variants.length > 1 ? (
+                            {byKinds ? (
+                                <div
+                                    class="kind-picker"
+                                    data-kind-picker
+                                    data-combinations={JSON.stringify(combinations.map(({ o, p, out }) => ({ o, p, out })))}
+                                    data-not-sold={s.notAvailable}
+                                    data-sold-out={s.outOfStock}
+                                >
+                                    {kinds.map((kind, kindIndex) => {
+                                        const current = chosenVariant && optionOf(chosenVariant, kind.id);
+                                        return (
+                                            <fieldset class="variant-picker" data-kind>
+                                                <legend>
+                                                    {kind.name}
+                                                    {current && <span class="kind-chosen">: <span data-chosen>{current.name}</span></span>}
+                                                </legend>
+                                                <div class="variant-options">
+                                                    {kind.options.map(option => {
+                                                        const out = optionOut(kindIndex, option.id);
+                                                        return (
+                                                            <label class:list={['variant-option', 'kind-option', { 'is-out': out }]}>
+                                                                <input
+                                                                    type="radio"
+                                                                    name={`option-${kindIndex}`}
+                                                                    value={option.id}
+                                                                    checked={current?.id === option.id}
+                                                                    disabled={out && current?.id !== option.id}
+                                                                />
+                                                                <span data-name>{option.name}</span>
+                                                                <span class="kind-note" data-note>{out ? s.outOfStock : ''}</span>
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </fieldset>
+                                        );
+                                    })}
+                                    {combinations.map(item => (
+                                        <input type="hidden" name="combination" value={`${item.o.join('.')}=${item.id}`} />
+                                    ))}
+                                </div>
+                            ) : product.variants.length > 1 ? (
                                 <fieldset class="variant-picker">
                                     <legend>{product.optionGroups[0]?.name || s.options}</legend>
                                     <div class="variant-options">
@@ -296,7 +370,11 @@ if (!Astro.locals.preview) {
 
 <script>
     import { enhanceBuyForm } from '../../scripts/cart';
+    import { enhanceKindPicker } from '../../scripts/variant-picker';
 
     const form = document.querySelector<HTMLFormElement>('[data-buy-form]');
-    if (form) enhanceBuyForm(form);
+    if (form) {
+        enhanceBuyForm(form);
+        enhanceKindPicker(form);
+    }
 </script>

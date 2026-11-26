@@ -156,6 +156,22 @@ export const variantCatalogCustomFields: CustomFieldConfig[] = [
     })),
 ];
 
+/**
+ * Phase 29: an option's place in its kind (the order the matrix and the storefront show), set on
+ * the kinds screen for a store kind and by the product form for a product's own list. Options with
+ * the same place (0, like every option made before) keep the order they were made in.
+ */
+export const optionCatalogCustomFields: CustomFieldConfig[] = [
+    {
+        name: 'position',
+        type: 'int',
+        defaultValue: 0,
+        nullable: false,
+        public: true,
+        label: text('Position', 'ক্রম'),
+    },
+];
+
 /** Our categories are collections marked with this, filled by the products' category field. */
 export const collectionCatalogCustomFields: CustomFieldConfig[] = [
     {

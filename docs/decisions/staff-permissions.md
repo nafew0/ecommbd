@@ -55,6 +55,10 @@ Every store starts with five roles. A staff member has one role. The server chec
 | See courier payouts and discrepancies | yes | yes | no | no | no |
 | Settle a payout discrepancy | yes | yes | no | no | no |
 | Post a courier payout to the accounts | yes | no | no | no | no |
+| See the media library | yes | yes | yes | yes | yes |
+| Upload a picture | yes | yes | no | no | yes |
+| Change a picture's description | yes | yes | no | no | yes |
+| Delete a picture | yes | yes | no | no | no |
 | Create staff with Vendure's own call | no | no | no | no | no |
 
 "Masked" is `01******678` for a phone and `r***@example.com` for an email, in every Admin API field that carries one. Staff who see masked numbers also can't find an order or a customer by typing part of a number.
@@ -103,6 +107,13 @@ Phase 26 (bulk edit, CSV, alerts, custom scripts) added one permission, **`Impor
 Phase 27 (store controls) added no permission. Store status (maintenance mode, hide from search engines) is visible to every role (`ReadSettings`) and changed only with `UpdateStoreSettings` (the owner). The staff preview link is shown to holders of `UpdateStoreSettings` or `EditStorefront` (owner, manager, marketing), and only the owner can make a new one. VAT and the invoice logo are print settings (`ReadSettings` to see, `UpdateStoreSettings` to change); the storefront switches are theme settings (`EditStorefront`).
 
 Phase 28 (order confirmation I) added no permission. The device limit settings are part of the fake-order protection settings, with their existing permissions. The address check on an order is `ReadOrder` to see the suggestion (address parts only: no name, phone or email, so packers and marketing see nothing more than elsewhere) and `EditOrder` to apply or dismiss it, the same as Edit order; masked roles can see a suggestion but not apply it.
+
+Phase 29 (variation matrix and media library) added no permission. Kinds of variation (Products → More) are seen with `ReadProduct` or `ReadCatalog` and changed with `UpdateProduct` or `UpdateCatalog`, like the product form. The media library uses Vendure's asset permissions, which the default roles have held since phase 02:
+
+- **Seeing the library** (every picture, its description and where it is used) is `ReadAsset` or `ReadCatalog`, like Vendure's own asset list: every role. Receipts and supplier bills are not in the library.
+- **Uploading** is Vendure's `createAssets` (`CreateAsset` or `CreateCatalog`): the owner, the manager and marketing.
+- **A picture's description** (alt text) is `UpdateAsset` or `UpdateCatalog`, or `EditStorefront`, so marketing, who builds the pages and sales pages, writes descriptions too.
+- **Deleting** is `DeleteAsset` or `DeleteCatalog`: the owner and the manager. Deleting a picture that is in use also takes it off the products, categories, brands, reviews, pages and sales pages that show it, without checking the permission of each of those screens (as Vendure's own forced delete does). A store logo, favicon or invoice logo is never deleted from the library: it is changed in the settings first.
 
 ## Rules that hold for everyone
 

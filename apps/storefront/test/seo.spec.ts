@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatter, otherLang, t } from '../src/lib/i18n';
-import { imageAttributes, largestImageUrl } from '../src/lib/images';
+import { altOf, imageAttributes, largestImageUrl } from '../src/lib/images';
 import { breadcrumbList, jsonLd, metaDescription, organization, product, website } from '../src/lib/seo';
 
 describe('JSON-LD', () => {
@@ -228,5 +228,17 @@ describe('images', () => {
             height: 900,
         });
         expect(largestImageUrl(asset(null) as never)).toBe('/assets/preview/ab/x.jpg');
+    });
+
+    it('describes a picture: the place’s own words, then the library’s, then the fallback (phase 29)', () => {
+        const described = { customFields: { bdImage: null, altBn: 'লাল শাড়ি', altEn: ' Red saree ' } };
+        const banglaOnly = { customFields: { bdImage: null, altBn: 'লাল শাড়ি', altEn: null } };
+        const none = { customFields: { bdImage: null, altBn: '', altEn: null } };
+        expect(altOf(described as never, 'en')).toBe('Red saree');
+        expect(altOf(described as never, 'bn')).toBe('লাল শাড়ি');
+        expect(altOf(described as never, 'en', 'Our shop')).toBe('Our shop');
+        expect(altOf(banglaOnly as never, 'en', '  ', 'Silk Saree')).toBe('লাল শাড়ি');
+        expect(altOf(none as never, 'bn', '', 'Silk Saree')).toBe('Silk Saree');
+        expect(altOf(null, 'bn')).toBe('');
     });
 });

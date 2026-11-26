@@ -48,6 +48,17 @@ export const PRODUCT_CSV_SPEC = {
     variation_name_en: column('text', CATALOG_LIMITS.option),
     option_bn: column('text', CATALOG_LIMITS.option),
     option_en: column('text', CATALOG_LIMITS.option),
+    // Phase 29: a second and third kind (size × colour), written only when a product has one.
+    variation_2: column('variation', 0),
+    variation_2_name_bn: column('text', CATALOG_LIMITS.option),
+    variation_2_name_en: column('text', CATALOG_LIMITS.option),
+    option_2_bn: column('text', CATALOG_LIMITS.option),
+    option_2_en: column('text', CATALOG_LIMITS.option),
+    variation_3: column('variation', 0),
+    variation_3_name_bn: column('text', CATALOG_LIMITS.option),
+    variation_3_name_en: column('text', CATALOG_LIMITS.option),
+    option_3_bn: column('text', CATALOG_LIMITS.option),
+    option_3_en: column('text', CATALOG_LIMITS.option),
     price: column('money', CATALOG_LIMITS.maxPrice),
     old_price: column('moneyOrNone', CATALOG_LIMITS.maxPrice),
     stock: column('count', CATALOG_LIMITS.maxStock),
@@ -224,13 +235,28 @@ function writeCell(kind: Kind, value: unknown): string {
     return String(value);
 }
 
+/** The columns of a second or third kind (phase 29), in file order. */
+export const KIND_CSV_COLUMNS = {
+    2: ['variation_2', 'variation_2_name_bn', 'variation_2_name_en', 'option_2_bn', 'option_2_en'],
+    3: ['variation_3', 'variation_3_name_bn', 'variation_3_name_en', 'option_3_bn', 'option_3_en'],
+} as const satisfies Record<number, ProductCsvColumn[]>;
+
 /**
  * The export: every column, UTF-8 with a byte-order mark, cells a spreadsheet would run as a
  * formula prefixed with an apostrophe, and Bangla text with commas, quotes or line breaks quoted.
+ * A second or third kind's columns are left out when no product has one, so a store with one kind
+ * per product gets the same file as before.
  */
 export function writeProductCsv(rows: ProductCsvRow[]): string {
+    const used = (kind: 2 | 3) =>
+        rows.some(row => row[KIND_CSV_COLUMNS[kind][0]] && row[KIND_CSV_COLUMNS[kind][0]] !== 'none');
+    const skipped = new Set<string>([
+        ...(used(2) ? [] : KIND_CSV_COLUMNS[2]),
+        ...(used(3) ? [] : KIND_CSV_COLUMNS[3]),
+    ]);
+    const columns = PRODUCT_CSV_COLUMNS.filter(name => !skipped.has(name));
     return csvDocument(
-        PRODUCT_CSV_COLUMNS,
-        rows.map(row => PRODUCT_CSV_COLUMNS.map(name => writeCell(PRODUCT_CSV_SPEC[name].kind, row[name]))),
+        columns,
+        rows.map(row => columns.map(name => writeCell(PRODUCT_CSV_SPEC[name].kind, row[name]))),
     );
 }

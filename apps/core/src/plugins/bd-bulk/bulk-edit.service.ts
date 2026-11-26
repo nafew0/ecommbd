@@ -100,7 +100,12 @@ export class BulkEditService {
                 variantId: variant.id,
                 productId: variant.productId,
                 productName: pick(variant.product.translations)?.name ?? '',
-                option: pick(variant.options?.[0]?.translations)?.name ?? '',
+                // Every kind's option (phase 29), in the kinds' order: "M / লাল".
+                option: [...(variant.options ?? [])]
+                    .sort((a, b) => Number(a.groupId) - Number(b.groupId))
+                    .map(option => pick(option.translations)?.name ?? '')
+                    .filter(Boolean)
+                    .join(' / '),
                 sku: variant.sku,
                 ...(await this.current(ctx, variant)),
             });
@@ -176,16 +181,14 @@ export class BulkEditService {
             }
         }
         if (!cells.length) return { batch: null, errors: [] };
-        const batch = await this.connection
-            .getRepository(ctx, BdBulkEditBatch)
-            .save(
-                new BdBulkEditBatch({
-                    staffName: await this.staffName(ctx),
-                    cells,
-                    undoneAt: null,
-                    skipped: [],
-                }),
-            );
+        const batch = await this.connection.getRepository(ctx, BdBulkEditBatch).save(
+            new BdBulkEditBatch({
+                staffName: await this.staffName(ctx),
+                cells,
+                undoneAt: null,
+                skipped: [],
+            }),
+        );
         await this.events.publish(
             new BdActivityEvent(ctx, {
                 action: 'product.bulkEdit',

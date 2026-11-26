@@ -17,6 +17,7 @@ import { ProductFormService } from './product-form.service';
 import { ProductSettingsService } from './product-settings.service';
 import { ProductStatusService } from './product-status.service';
 import { StockService } from './stock.service';
+import { VariationKindService } from './variation-kinds.service';
 
 @Resolver()
 export class CatalogAdminResolver {
@@ -27,7 +28,28 @@ export class CatalogAdminResolver {
         private status: ProductStatusService,
         private productSettings: ProductSettingsService,
         private lowStockSettings: LowStockSettingsService,
+        private kinds: VariationKindService,
     ) {}
+
+    @Query()
+    @Allow(Permission.ReadProduct, Permission.ReadCatalog)
+    bdVariationKinds(@Ctx() ctx: RequestContext) {
+        return this.kinds.list(ctx);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateProduct, Permission.UpdateCatalog)
+    saveBdVariationKind(@Ctx() ctx: RequestContext, @Args() args: { input: unknown }) {
+        return this.kinds.save(ctx, args.input);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateProduct, Permission.UpdateCatalog)
+    deleteBdVariationKind(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
+        return this.kinds.delete(ctx, args.id);
+    }
 
     @Query()
     @Allow(Permission.ReadProduct, Permission.ReadCatalog)

@@ -3,7 +3,7 @@ import { type Bilingual, type ImageValue, type LinkValue, type NodeData, parseRo
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
 import { percentOff } from '../lib/sales';
-import { assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
 import EditorHint from './parts/EditorHint.astro';
 
 /**
@@ -247,7 +247,7 @@ const tone = (p.tone as keyof typeof NOTICE_ICON) in NOTICE_ICON ? (p.tone as ke
                     <li>
                         <Image
                             asset={asset}
-                            alt=""
+                            alt={altFor(asset, context)}
                             lang={lang}
                             sizes={node.type === 'logos' ? '160px' : '(min-width: 750px) 33vw, 80vw'}
                             preferredWidth={node.type === 'logos' ? 320 : 800}

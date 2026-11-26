@@ -164,3 +164,6 @@ One word per idea everywhere: storefront, Dashboard, SMS, help articles. Banglad
 | Custom scripts | কাস্টম স্ক্রিপ্ট |
 | Safe mode | সেফ মোড |
 | Allowed domains | অনুমোদিত ডোমেইন |
+| Media library | ছবির লাইব্রেরি |
+| Description of a picture (alt text) | ছবির বর্ণনা (alt text) |
+| Upload new / From library (choosing a picture) | নতুন আপলোড / লাইব্রেরি থেকে |

@@ -2,7 +2,7 @@
 import type { DataOf, slideshow } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import { imageAttributes } from '../lib/images';
-import { assetOf, hrefOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, type SectionContext, tr } from './context';
 import Buttons from './parts/Buttons.astro';
 
 /**
@@ -64,7 +64,7 @@ const slides = section.blocks;
                                         sizes={main.srcset ? '100vw' : undefined}
                                         width={main.width}
                                         height={main.height}
-                                        alt=""
+                                        alt={altFor(image, context)}
                                         loading={eager ? 'eager' : 'lazy'}
                                         fetchpriority={eager ? 'high' : undefined}
                                         decoding={eager ? 'sync' : 'async'}

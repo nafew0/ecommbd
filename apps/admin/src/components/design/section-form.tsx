@@ -23,7 +23,7 @@ import { useId, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
 import { useToast } from '../../lib/toast';
-import { ImageUpload } from '../form/image-upload';
+import { ImagePicker } from '../media/image-picker';
 import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import type { LayoutWarning } from './design-api';
@@ -344,7 +344,7 @@ function StyleForm({
             {style.background === 'image' || style.backgroundImage ? (
                 <div>
                     <p className="mb-1.5 text-sm font-medium text-ink">{s.backgroundImage}</p>
-                    <ImageUpload
+                    <ImagePicker
                         maxMegabytes={10}
                         value={
                             style.backgroundImage

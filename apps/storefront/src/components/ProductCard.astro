@@ -3,6 +3,7 @@ import type { ResultOf } from '../lib/core';
 import type { Formatter, Lang } from '../lib/i18n';
 import { t } from '../lib/i18n';
 import type { ProductCardFields } from '../lib/queries';
+import { altOf } from '../lib/images';
 import { localePath, productPath } from '../lib/urls';
 import Image from './Image.astro';
 import Price from './Price.astro';
@@ -36,7 +37,7 @@ const badge = soldOut
         <div class="card-media">
             <Image
                 asset={product.featuredAsset}
-                alt={product.name}
+                alt={altOf(product.featuredAsset, lang, '', product.name)}
                 lang={lang}
                 sizes="(min-width: 990px) 280px, (min-width: 750px) 33vw, 50vw"
                 preferredWidth={320}

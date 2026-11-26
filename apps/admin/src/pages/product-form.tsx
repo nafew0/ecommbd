@@ -1,11 +1,4 @@
-import {
-    emptyProductForm,
-    emptyVariant,
-    type ProductForm,
-    type ProductFormVariant,
-    VARIATION_TYPES,
-    type VariationType,
-} from '@ecommbd/shared/catalog';
+import { emptyProductForm, type ProductForm, type ProductFormVariant } from '@ecommbd/shared/catalog';
 import {
     allUnits,
     PRODUCT_STATUSES,
@@ -14,13 +7,13 @@ import {
 } from '@ecommbd/shared/product-settings';
 import { banglaToAsciiDigits } from '@ecommbd/shared/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Field } from '../components/form/field';
-import { ImageUpload } from '../components/form/image-upload';
+import { ImagePicker } from '../components/media/image-picker';
+import { type StoreKind, VariationEditor } from '../components/products/variation-editor';
 import { TakaInput, useDigits } from '../components/form/inputs';
-import { Button } from '../components/ui/button';
 import { Input, Select, Textarea } from '../components/ui/input';
 import { CollapsibleCard, MoreFields } from '../components/ui/disclosure';
 import { Page, TwoColumn } from '../components/ui/layout';
@@ -42,6 +35,7 @@ const SAVE = `
 const CATEGORIES = `{ bdCategories { id name { bn en } } }`;
 const BRANDS = `{ bdBrands { id name { bn en } } }`;
 const PRODUCT_SETTINGS = `{ bdProductSettings }`;
+const KINDS = `{ bdVariationKinds { id code name { bn en } options { id name { bn en } } } }`;
 const PREVIEWS = `
     query Previews($ids: [String!]!) {
         assets(options: { filter: { id: { in: $ids } }, take: 100 }) { items { id preview } }
@@ -129,6 +123,11 @@ export function ProductFormPage() {
                 result => result.bdLowStockSettings,
             ),
     });
+    const storeKinds = useQuery({
+        queryKey: ['variationKinds'],
+        queryFn: () =>
+            adminApi<{ bdVariationKinds: StoreKind[] }>(KINDS).then(result => result.bdVariationKinds),
+    });
     const units = allUnits(productSettings.data ?? { customUnits: [] });
     const shippingClasses = productSettings.data?.shippingClasses ?? [];
     const [draft, setDraftState] = useState<ProductForm | null>(isNew ? emptyProductForm() : null);
@@ -194,7 +193,7 @@ export function ProductFormPage() {
         const text = banglaToAsciiDigits(value.trim());
         return text ? Number(text) : null;
     };
-    const single = draft.variationType === 'none';
+    const single = draft.kinds.length === 0;
     const ownDelivery =
         draft.delivery.insideDhaka !== null ||
         draft.delivery.outsideDhaka !== null ||
@@ -203,16 +202,12 @@ export function ProductFormPage() {
     const sameCost =
         canCost && !splitCost && draft.variants.every(variant => variant.unitCost === first.unitCost);
     const below = (price: number, cost: number | null) => cost != null && price > 0 && price < cost;
-    const changeType = (type: VariationType) =>
-        set({
-            variationType: type,
-            variants:
-                type === 'none'
-                    ? [{ ...first, option: { bn: '', en: '' }, isDefault: true }]
-                    : draft.variationType === 'none'
-                      ? [{ ...first, isDefault: true }]
-                      : draft.variants,
-        });
+    const branchLine = (variantId: string | null) => {
+        const rows = levelsFor(variantId);
+        return rows?.length
+            ? `${f.byBranch}: ${rows.map(row => `${row.name} ${digits(row.stockOnHand)}`).join(' · ')}`
+            : null;
+    };
     const categoryName = (category: Category) =>
         category.name[language] || category.name.bn || category.name.en;
 
@@ -344,7 +339,7 @@ export function ProductFormPage() {
                                 <CardBody>
                                     <Field label={f.mainImage} optional>
                                         {control => (
-                                            <ImageUpload
+                                            <ImagePicker
                                                 {...control}
                                                 maxMegabytes={15}
                                                 disabled={!canEdit}
@@ -620,66 +615,6 @@ export function ProductFormPage() {
                             <Card>
                                 <CardHeader title={f.variations} description={f.variationsHint} />
                                 <CardBody>
-                                    <Field label={f.variationType}>
-                                        {control => (
-                                            <Select
-                                                {...control}
-                                                value={draft.variationType}
-                                                disabled={!canEdit}
-                                                onChange={e => changeType(e.target.value as VariationType)}
-                                            >
-                                                {VARIATION_TYPES.map(type => (
-                                                    <option key={type} value={type}>
-                                                        {f.variationTypes[type]}
-                                                    </option>
-                                                ))}
-                                            </Select>
-                                        )}
-                                    </Field>
-                                    {!isNew &&
-                                        loaded.data &&
-                                        loaded.data.variationType !== 'none' &&
-                                        draft.variationType !== loaded.data.variationType && (
-                                            <Alert tone="warning">{f.typeChangeWarning}</Alert>
-                                        )}
-                                    {draft.variationType === 'custom' && (
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                            <Field label={f.customNameBn} error={errors['variationName.bn']}>
-                                                {control => (
-                                                    <Input
-                                                        {...control}
-                                                        value={draft.variationName.bn}
-                                                        disabled={!canEdit}
-                                                        onChange={e =>
-                                                            set({
-                                                                variationName: {
-                                                                    ...draft.variationName,
-                                                                    bn: e.target.value,
-                                                                },
-                                                            })
-                                                        }
-                                                    />
-                                                )}
-                                            </Field>
-                                            <Field label={f.customNameEn} optional>
-                                                {control => (
-                                                    <Input
-                                                        {...control}
-                                                        value={draft.variationName.en}
-                                                        disabled={!canEdit}
-                                                        onChange={e =>
-                                                            set({
-                                                                variationName: {
-                                                                    ...draft.variationName,
-                                                                    en: e.target.value,
-                                                                },
-                                                            })
-                                                        }
-                                                    />
-                                                )}
-                                            </Field>
-                                        </div>
-                                    )}
                                     {!single && canCost && (
                                         <Switch
                                             label={f.sameCost}
@@ -722,242 +657,19 @@ export function ProductFormPage() {
                                     {!single && canCost && sameCost && below(first.price, first.unitCost) && (
                                         <p className="text-sm text-warn">{f.belowCost}</p>
                                     )}
-                                    {!single && (
-                                        <ul className="space-y-3">
-                                            {draft.variants.map((variant, index) => (
-                                                <li
-                                                    key={variant.id ?? `new-${index}`}
-                                                    className="space-y-3 rounded-md border border-line p-3"
-                                                >
-                                                    <div className="grid gap-3 sm:grid-cols-2">
-                                                        <Field
-                                                            label={f.optionBn}
-                                                            error={errors[`variants.${index}.option.bn`]}
-                                                        >
-                                                            {control => (
-                                                                <Input
-                                                                    {...control}
-                                                                    value={variant.option.bn}
-                                                                    disabled={!canEdit}
-                                                                    onChange={e =>
-                                                                        setVariant(index, {
-                                                                            option: {
-                                                                                ...variant.option,
-                                                                                bn: e.target.value,
-                                                                            },
-                                                                        })
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                        <Field label={f.optionEn} optional>
-                                                            {control => (
-                                                                <Input
-                                                                    {...control}
-                                                                    value={variant.option.en}
-                                                                    disabled={!canEdit}
-                                                                    onChange={e =>
-                                                                        setVariant(index, {
-                                                                            option: {
-                                                                                ...variant.option,
-                                                                                en: e.target.value,
-                                                                            },
-                                                                        })
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                    </div>
-                                                    <div
-                                                        className={`grid gap-3 ${
-                                                            canCost && !sameCost
-                                                                ? 'sm:grid-cols-2 lg:grid-cols-4'
-                                                                : 'sm:grid-cols-3'
-                                                        }`}
-                                                    >
-                                                        <Field
-                                                            label={f.price}
-                                                            error={errors[`variants.${index}.price`]}
-                                                        >
-                                                            {control => (
-                                                                <TakaInput
-                                                                    {...control}
-                                                                    value={variant.price || null}
-                                                                    disabled={!canEdit}
-                                                                    onChange={v =>
-                                                                        setVariant(index, { price: v ?? 0 })
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                        <Field
-                                                            label={f.oldPrice}
-                                                            error={errors[`variants.${index}.oldPrice`]}
-                                                            optional
-                                                        >
-                                                            {control => (
-                                                                <TakaInput
-                                                                    {...control}
-                                                                    value={variant.oldPrice}
-                                                                    disabled={!canEdit}
-                                                                    onChange={v =>
-                                                                        setVariant(index, { oldPrice: v })
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                        {canCost && !sameCost && (
-                                                            <Field
-                                                                label={f.cost}
-                                                                error={errors[`variants.${index}.unitCost`]}
-                                                                optional
-                                                            >
-                                                                {control => (
-                                                                    <TakaInput
-                                                                        {...control}
-                                                                        value={variant.unitCost}
-                                                                        disabled={!canEdit}
-                                                                        onChange={v =>
-                                                                            setVariant(index, { unitCost: v })
-                                                                        }
-                                                                    />
-                                                                )}
-                                                            </Field>
-                                                        )}
-                                                        <Field
-                                                            label={f.stock}
-                                                            error={errors[`variants.${index}.stock`]}
-                                                        >
-                                                            {control => (
-                                                                <Input
-                                                                    {...control}
-                                                                    inputMode="numeric"
-                                                                    value={digits(variant.stock)}
-                                                                    disabled={!canEdit}
-                                                                    onChange={e =>
-                                                                        setVariant(index, {
-                                                                            stock:
-                                                                                number(e.target.value) ?? 0,
-                                                                        })
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                    </div>
-                                                    <BranchStockLine rows={levelsFor(variant.id)} />
-                                                    {canCost &&
-                                                        !sameCost &&
-                                                        below(variant.price, variant.unitCost) && (
-                                                            <p className="text-sm text-warn">{f.belowCost}</p>
-                                                        )}
-                                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                                                        <label className="flex items-center gap-2 text-sm">
-                                                            <input
-                                                                type="radio"
-                                                                name="default-variant"
-                                                                className="size-4"
-                                                                checked={variant.isDefault}
-                                                                disabled={!canEdit}
-                                                                onChange={() =>
-                                                                    set({
-                                                                        variants: draft.variants.map(
-                                                                            (v, i) => ({
-                                                                                ...v,
-                                                                                isDefault: i === index,
-                                                                            }),
-                                                                        ),
-                                                                    })
-                                                                }
-                                                            />
-                                                            {f.isDefault}
-                                                        </label>
-                                                        <Switch
-                                                            label={f.variantEnabled}
-                                                            checked={variant.enabled}
-                                                            disabled={!canEdit}
-                                                            onChange={enabled =>
-                                                                setVariant(index, { enabled })
-                                                            }
-                                                        />
-                                                        <Switch
-                                                            label={f.backorder}
-                                                            description={
-                                                                m.merchandising.stockAlerts
-                                                                    .continueSellingHint
-                                                            }
-                                                            checked={variant.allowBackorder}
-                                                            disabled={!canEdit}
-                                                            onChange={allowBackorder =>
-                                                                setVariant(index, { allowBackorder })
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <div className="flex flex-wrap items-end justify-between gap-3">
-                                                        <Field label={f.variantImage} optional>
-                                                            {control => (
-                                                                <ImageUpload
-                                                                    {...control}
-                                                                    maxMegabytes={15}
-                                                                    disabled={!canEdit}
-                                                                    value={
-                                                                        variant.assetId
-                                                                            ? {
-                                                                                  id: variant.assetId,
-                                                                                  preview:
-                                                                                      preview(
-                                                                                          variant.assetId,
-                                                                                      ) ?? '',
-                                                                              }
-                                                                            : null
-                                                                    }
-                                                                    onChange={image => {
-                                                                        if (image) keep(image);
-                                                                        setVariant(index, {
-                                                                            assetId: image?.id ?? null,
-                                                                        });
-                                                                    }}
-                                                                />
-                                                            )}
-                                                        </Field>
-                                                        {canEdit && draft.variants.length > 1 && (
-                                                            <Button
-                                                                variant="ghost"
-                                                                className="text-danger"
-                                                                onClick={() =>
-                                                                    set({
-                                                                        variants: draft.variants.filter(
-                                                                            (_, i) => i !== index,
-                                                                        ),
-                                                                    })
-                                                                }
-                                                            >
-                                                                <Trash2 className="size-4" aria-hidden />{' '}
-                                                                {f.removeVariant}
-                                                            </Button>
-                                                        )}
-                                                    </div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                    {!single && canEdit && draft.variants.length < 50 && (
-                                        <Button
-                                            variant="secondary"
-                                            onClick={() =>
-                                                set({
-                                                    variants: [
-                                                        ...draft.variants,
-                                                        { ...emptyVariant(), price: first.price },
-                                                    ],
-                                                })
-                                            }
-                                        >
-                                            <Plus className="size-4" aria-hidden /> {f.addVariant}
-                                        </Button>
-                                    )}
-                                    {errors.variants && (
-                                        <p className="text-sm text-danger">{f.variantsInvalid}</p>
-                                    )}
+                                    <VariationEditor
+                                        draft={draft}
+                                        setDraft={setDraft}
+                                        storeKinds={storeKinds.data ?? []}
+                                        canEdit={canEdit}
+                                        canCost={canCost}
+                                        sameCost={sameCost}
+                                        errors={errors}
+                                        preview={preview}
+                                        keep={keep}
+                                        branchLine={branchLine}
+                                        lowStockThreshold={lowStock.data?.threshold ?? 5}
+                                    />
                                 </CardBody>
                             </Card>
 
@@ -970,18 +682,14 @@ export function ProductFormPage() {
                                 )}
                             >
                                 <div className="space-y-4">
-                                    {draft.variants.map((variant, index) => (
+                                    {/* With variations, each one's SKU, weight and size are in its details. */}
+                                    {(single ? draft.variants.slice(0, 1) : []).map((variant, index) => (
                                         <div
                                             key={variant.id ?? `more-${index}`}
                                             className="grid gap-3 sm:grid-cols-3"
                                         >
                                             <p className="self-center text-sm font-medium sm:col-span-1">
-                                                {single
-                                                    ? f.thisProduct
-                                                    : variant.option[language] ||
-                                                      variant.option.bn ||
-                                                      variant.option.en ||
-                                                      f.unnamed}
+                                                {f.thisProduct}
                                             </p>
                                             <Field label={f.sku} optional>
                                                 {control => (
@@ -1331,11 +1039,12 @@ function ImageList({
                         </div>
                     ))}
                     {!disabled && ids.length < max && (
-                        <ImageUpload
+                        <ImagePicker
                             {...control}
                             maxMegabytes={15}
                             value={null}
-                            onChange={image => image && onAdd(image)}
+                            // A picture chosen from the library that is already here isn't added twice.
+                            onChange={image => image && !ids.includes(image.id) && onAdd(image)}
                         />
                     )}
                 </div>

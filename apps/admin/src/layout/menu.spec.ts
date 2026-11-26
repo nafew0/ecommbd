@@ -56,6 +56,8 @@ describe('menu', () => {
             '/products/reviews',
             // Bulk edit and import/export (phase 26): occasional work, under "More".
             '/products/bulk',
+            '/products/variation-kinds',
+            '/products/media',
             '/products/import',
             '/products/brands',
             '/products/purchases',
@@ -164,6 +166,8 @@ describe('menu', () => {
                     // Phase 26: bulk edit and custom scripts.
                     'UpdateProduct',
                     'ManageTracking',
+                    // Phase 29: the media library.
+                    'ReadAsset',
                 ].includes(permission),
         );
         expect(menu.map(group => group.label)).toEqual(['home']);

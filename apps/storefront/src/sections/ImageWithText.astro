@@ -2,7 +2,7 @@
 import type { DataOf, imageWithText } from '@ecommbd/sections';
 import Image from '../components/Image.astro';
 import RichText from '../components/RichText.astro';
-import { assetOf, hrefOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, type SectionContext, tr } from './context';
 import Buttons from './parts/Buttons.astro';
 
 /** Image with text: the image on one side, a heading, text and a button on the other. */
@@ -21,7 +21,7 @@ const Heading = context.heading;
     <div class="split-media">
         <Image
             asset={image}
-            alt=""
+            alt={altFor(image, context)}
             lang={context.lang}
             sizes="(min-width: 750px) 50vw, 100vw"
             preferredWidth={800}

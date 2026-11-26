@@ -15,7 +15,7 @@ import { ArrowDown, ArrowUp, CircleCheck, CircleX, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
-import { ImageUpload } from '../form/image-upload';
+import { ImagePicker } from '../media/image-picker';
 import { RichTextEditor } from '../form/rich-text-editor';
 import { parseTakaInput, takaInputText } from '../form/values';
 import { Button } from '../ui/button';
@@ -132,7 +132,7 @@ function ImageControl({ field, value, onChange, issue }: FieldControlProps) {
     return (
         <div>
             <Label htmlFor={id}>{field.label[ui]}</Label>
-            <ImageUpload
+            <ImagePicker
                 id={id}
                 maxMegabytes={10}
                 value={image ? { id: image.assetId, preview: image.preview } : null}

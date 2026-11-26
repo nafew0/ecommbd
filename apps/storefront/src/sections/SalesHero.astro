@@ -3,7 +3,7 @@ import type { DataOf, salesHero } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
 import { percentOff, startingPack, startingVariant } from '../lib/sales';
-import { assetOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, type SectionContext, tr } from './context';
 import LiteVideo from './parts/LiteVideo.astro';
 
 /**
@@ -46,7 +46,7 @@ const highlight = tr(settings.highlight, context);
             ) : (
                 <Image
                     asset={image}
-                    alt={product?.name ?? ''}
+                    alt={altFor(image, context, '', product?.name ?? '')}
                     lang={context.lang}
                     sizes="(min-width: 990px) 560px, 100vw"
                     preferredWidth={960}

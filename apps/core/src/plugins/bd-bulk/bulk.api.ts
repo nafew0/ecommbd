@@ -6,7 +6,7 @@ export const bulkAdminApiExtensions = gql`
         variantId: ID!
         productId: ID!
         productName: String!
-        "The variation's option, e.g. XL; empty without variations"
+        "The variation's options, e.g. XL or M / Red (phase 29); empty without variations"
         option: String!
         sku: String!
         price: Money!

@@ -40,7 +40,7 @@ const discountLabel = (description: string) => (applied && description === appli
                     <span class="summary-name">
                         {line.productVariant.product.name}
                         {line.productVariant.name !== line.productVariant.product.name && (
-                            <span class="muted"> · {line.productVariant.name.replace(line.productVariant.product.name, '').trim()}</span>
+                            <span class="muted"> · {line.productVariant.name.replace(line.productVariant.product.name, '').replace(/^[\s·-]+/, '').trim()}</span>
                         )}
                     </span>
                     <span>{format.price(line.linePriceWithTax)}</span>

@@ -6,6 +6,20 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Product depth II, part A: kinds of variation and the matrix editor (phase 29).**
+  - **Size × colour on one screen:** a product can have up to three kinds of variation. Choose them from your store's list (Size and Colour to start with) or make one for that product only. Every combination gets its own price and stock in one table; on a phone, you see one size at a time. Untick a combination you don't sell, such as XL in red. Set price or stock for everything, one size or one colour at once. Old price, SKU, photo and weight are under each combination's details.
+  - **Kinds of variation (Products → More):** your store's sizes, colours and other kinds, each with its options in the order shoppers see them, in Bangla and English. A kind or option that products use can't be deleted.
+  - **Adding a kind to a product that has already sold** keeps the existing variations, with their stock, price and orders.
+  - **Product page:** shoppers choose size and colour separately. A combination you don't sell, or one that is out of stock, can't be chosen and says why. This works without JavaScript too.
+  - **CSV:** products with two or three kinds export and import. **WooCommerce:** products with several attributes import into the same shape, using your store's kinds for WooCommerce's shared attributes.
+  - **Fixed:** opening and saving an imported product could replace its variations with new ones, or not save at all.
+  - For servers: one migration (`variation-kinds`, a column on product options); a new store-defaults step (`variation-kinds`); no new permission or environment setting.
+- **Product depth II, part B: the media library (phase 29).**
+  - **Media library (Products → More → Media library):** every picture you have uploaded, in one place, newest first. Search by file name or description (Bangla too), see the pictures nothing uses, and upload new ones. Each picture shows its size, when it was uploaded, and where it is used, with a link to each place.
+  - **Use a picture again without uploading it:** picture fields on the product form, in the page editor and on sales pages now offer "Upload new" or "From library".
+  - **Descriptions (alt text) kept with the picture,** in Bangla and English. Your store shows the description to screen readers and search engines wherever the picture appears, unless that place has its own description.
+  - **Deleting a picture that is in use** first lists where it is used (products, pages, sales pages, brands…) and asks. If you go ahead, it is taken off those places. Your store logo, browser icon and invoice logo can't be deleted here: change them in the settings first.
+  - For servers: one migration (`media-library`, two columns on assets); no new permission or environment setting.
 - **Order confirmation services I (phase 28).**
   - **Orders from one browser (Settings → Fake-order protection):** your website now limits how many orders one phone or computer can place, whatever number is typed (3 in 24 hours unless you change it; 0 turns it off). Shoppers over the limit see the same "call or message us" message as the limit per phone, and your staff can still take their orders. The browser is recognised by a random ID kept on it, never by anything about the device, and your privacy policy template now says so.
   - **Shoppers now see why an order wasn't taken** (a blocked number, too many orders, your "we already have your order" message) instead of a general error.

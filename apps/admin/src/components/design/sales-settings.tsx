@@ -14,7 +14,7 @@ import { useId, useState } from 'react';
 import { useFormat } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
 import { useToast } from '../../lib/toast';
-import { ImageUpload } from '../form/image-upload';
+import { ImagePicker } from '../media/image-picker';
 import { Button } from '../ui/button';
 import { Input, Select, Textarea } from '../ui/input';
 import { Switch } from '../ui/switch';
@@ -502,7 +502,7 @@ export function SalesSettingsPanel({
                 />
                 <div>
                     <p className="mb-1.5 text-sm font-medium text-ink">{t.shareImage}</p>
-                    <ImageUpload
+                    <ImagePicker
                         maxMegabytes={10}
                         value={
                             settings.seo.image

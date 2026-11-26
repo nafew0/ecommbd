@@ -375,6 +375,7 @@ export const staffEn = {
             Role: 'Role',
             User: 'Account',
             Export: 'Export',
+            Asset: 'Picture',
         } as Record<string, string>,
         actions: {
             'order.status': 'Order status changed',
@@ -413,6 +414,7 @@ export const staffEn = {
             'import.products': 'Products imported',
             'product.bulkEdit': 'Bulk edit',
             'product.bulkUndo': 'Bulk edit undone',
+            'media.deleted': 'Picture deleted',
         } as Record<string, string>,
     },
     tasks: {
@@ -840,6 +842,7 @@ export const staffBn: typeof staffEn = {
             Role: 'রোল',
             User: 'অ্যাকাউন্ট',
             Export: 'এক্সপোর্ট',
+            Asset: 'ছবি',
         },
         actions: {
             'order.status': 'অর্ডারের অবস্থা বদলেছে',
@@ -878,6 +881,7 @@ export const staffBn: typeof staffEn = {
             'import.products': 'পণ্য ইমপোর্ট',
             'product.bulkEdit': 'বাল্ক এডিট',
             'product.bulkUndo': 'বাল্ক এডিট ফিরিয়ে নেওয়া',
+            'media.deleted': 'ছবি মুছে ফেলা হয়েছে',
         },
     },
     tasks: {

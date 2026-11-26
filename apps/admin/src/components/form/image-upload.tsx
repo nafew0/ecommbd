@@ -1,5 +1,5 @@
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { adminUpload, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { Button } from '../ui/button';
@@ -60,27 +60,20 @@ export function uploadProblem(error: unknown): UploadProblem {
     }
 }
 
-interface ImageUploadProps {
-    value: UploadedImage | null;
-    onChange(image: UploadedImage | null): void;
-    maxMegabytes?: number;
-    disabled?: boolean;
-    id?: string;
-    'aria-describedby'?: string;
-}
-
 /**
- * Uploads an image through Vendure's normal asset upload (the logo, the favicon, later product
- * photos), showing how much has been sent. Checks type and size first, so a slow mobile connection
- * isn't wasted on a refused file; the server checks again and cleans the image (phase 09).
+ * The one way the admin uploads a picture (phase 09's checks, then Vendure's `createAssets`): a
+ * hidden file input to place anywhere, `choose()` to open it, and the progress and problem to show.
+ * Used by `ImageUpload` and by the media library's own upload button (phase 29).
  */
-export function ImageUpload({
-    value,
-    onChange,
+export function useImageUpload({
     maxMegabytes = SERVER_MAX_MEGABYTES,
     disabled,
-    ...aria
-}: ImageUploadProps) {
+    onUploaded,
+}: {
+    maxMegabytes?: number;
+    disabled?: boolean;
+    onUploaded(image: UploadedImage): void;
+}) {
     const { messages: m } = useI18n();
     const u = m.inputs.upload;
     const input = useRef<HTMLInputElement>(null);
@@ -101,7 +94,7 @@ export function ImageUpload({
             }>(CREATE_ASSETS, file, setProgress);
             const asset = createAssets[0];
             if (asset?.__typename === 'Asset' && asset.id && asset.preview) {
-                onChange({ id: asset.id, preview: asset.preview });
+                onUploaded({ id: asset.id, preview: asset.preview });
             } else {
                 setProblem(
                     asset?.mimeType && isHeic({ name: '', type: asset.mimeType }) ? 'heic' : 'wrongType',
@@ -116,7 +109,79 @@ export function ImageUpload({
     };
 
     const percent = Math.round((progress ?? 0) * 100);
-    const message = problem === 'tooBig' ? u.tooBig(limit) : problem ? u[problem] : null;
+    const fileInput = (
+        <input
+            ref={input}
+            type="file"
+            accept={ACCEPTED.join(',')}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={event => upload(event.target.files?.[0])}
+            disabled={disabled || busy}
+        />
+    );
+    /** The progress bar while sending and the problem after, under the buttons. */
+    const status = (
+        <>
+            {busy && (
+                <div
+                    role="progressbar"
+                    aria-label={u.uploading}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-line"
+                >
+                    <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
+                </div>
+            )}
+            {problem && (
+                <p role="alert" className="text-sm text-danger">
+                    {problem === 'tooBig' ? u.tooBig(limit) : u[problem]}
+                </p>
+            )}
+        </>
+    );
+    return {
+        fileInput,
+        status,
+        busy,
+        /** "Uploading…" then "Checking the image…" while busy. */
+        busyLabel: percent < 100 ? u.uploading : u.processing,
+        choose: () => input.current?.click(),
+    };
+}
+
+export interface ImageUploadProps {
+    value: UploadedImage | null;
+    onChange(image: UploadedImage | null): void;
+    maxMegabytes?: number;
+    disabled?: boolean;
+    id?: string;
+    'aria-describedby'?: string;
+    /** The upload button's label while empty, instead of "Choose image" (the picker says "Upload new"). */
+    uploadLabel?: string;
+    /** Another way to fill it, beside the upload button: the picker's "From library" (phase 29). */
+    extra?: ReactNode;
+}
+
+/**
+ * Uploads an image through Vendure's normal asset upload (the logo, the favicon, later product
+ * photos), showing how much has been sent. Checks type and size first, so a slow mobile connection
+ * isn't wasted on a refused file; the server checks again and cleans the image (phase 09).
+ */
+export function ImageUpload({
+    value,
+    onChange,
+    maxMegabytes = SERVER_MAX_MEGABYTES,
+    disabled,
+    uploadLabel,
+    extra,
+    ...aria
+}: ImageUploadProps) {
+    const { messages: m } = useI18n();
+    const u = m.inputs.upload;
+    const upload = useImageUpload({ maxMegabytes, disabled, onUploaded: onChange });
 
     return (
         <div className="space-y-2">
@@ -132,49 +197,26 @@ export function ImageUpload({
                         <ImagePlus className="size-6 text-ink-faint" aria-hidden />
                     )}
                 </div>
-                <input
-                    ref={input}
-                    type="file"
-                    accept={ACCEPTED.join(',')}
-                    className="sr-only"
-                    tabIndex={-1}
-                    onChange={event => upload(event.target.files?.[0])}
-                    disabled={disabled || busy}
-                />
+                {upload.fileInput}
                 <Button
                     variant="secondary"
                     size="sm"
-                    loading={busy}
+                    loading={upload.busy}
                     disabled={disabled}
-                    onClick={() => input.current?.click()}
+                    onClick={upload.choose}
                     {...aria}
                 >
-                    {busy ? (percent < 100 ? u.uploading : u.processing) : value ? u.change : u.choose}
+                    {upload.busy ? upload.busyLabel : value ? u.change : (uploadLabel ?? u.choose)}
                 </Button>
-                {value && !busy && (
+                {extra}
+                {value && !upload.busy && (
                     <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onChange(null)}>
                         <Trash2 className="size-4" aria-hidden />
                         {u.remove}
                     </Button>
                 )}
             </div>
-            {busy && (
-                <div
-                    role="progressbar"
-                    aria-label={u.uploading}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={percent}
-                    className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-line"
-                >
-                    <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
-                </div>
-            )}
-            {message && (
-                <p role="alert" className="text-sm text-danger">
-                    {message}
-                </p>
-            )}
+            {upload.status}
         </div>
     );
 }

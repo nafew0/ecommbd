@@ -93,6 +93,10 @@ const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell]> = {
     'see courier payouts and discrepancies':  [YES,   YES,     NO,     NO,     NO],
     'settle a payout discrepancy':            [YES,   YES,     NO,     NO,     NO],
     'post a courier payout to the accounts':  [YES,   NO,      NO,     NO,     NO],
+    'see the media library':                  [YES,   YES,     YES,    YES,    YES],
+    'upload a picture':                       [YES,   YES,     NO,     NO,     YES],
+    "change a picture's description":         [YES,   YES,     NO,     NO,     YES],
+    'delete a picture':                       [YES,   YES,     NO,     NO,     NO],
     "create staff with Vendure's own call":   [NO,    NO,      NO,     NO,     NO],
 };
 
@@ -398,6 +402,31 @@ const ACTIONS: Record<string, (role: DefaultRole) => Promise<Cell>> = {
                 'mutation { postBdPayoutStatement(id: "T_999999", accountId: "T_999999") { id } }',
             ),
         ),
+    // Phase 29, the media library. Uploading is Vendure's own createAssets (an empty list uploads nothing).
+    'see the media library': async role =>
+        allowedUnlessForbidden(
+            await as(
+                role,
+                '{ bdMediaLibrary(take: 1) { totalItems } bdMedia(id: "T_999999") { uses { kind } } }',
+            ),
+        ),
+    'upload a picture': async role =>
+        allowedUnlessForbidden(await as(role, 'mutation { createAssets(input: []) { __typename } }')),
+    "change a picture's description": async role => {
+        const answer = await as(
+            role,
+            'mutation { updateBdMediaAlt(id: "T_999999", alt: { bn: "", en: "" }) { id } }',
+        );
+        if (forbidden(answer)) return NO;
+        expect(answer.data.updateBdMediaAlt).toBeNull();
+        return YES;
+    },
+    'delete a picture': async role => {
+        const answer = await as(role, 'mutation { deleteBdMedia(id: "T_999999", confirm: true) { error } }');
+        if (forbidden(answer)) return NO;
+        expect(answer.data.deleteBdMedia.error).toBe('NOT_FOUND');
+        return YES;
+    },
     "create staff with Vendure's own call": async role => {
         const answer = await as(
             role,

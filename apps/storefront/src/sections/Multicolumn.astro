@@ -2,7 +2,7 @@
 import type { DataOf, IconName, multicolumn } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
-import { assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
 import SectionHeader from './parts/SectionHeader.astro';
 
 /** Columns: each with an image or one of our icons, a title, text and an optional link. */
@@ -29,7 +29,7 @@ const { settings } = section;
                             <div class="column-media">
                                 <Image
                                     asset={image}
-                                    alt=""
+                                    alt={altFor(image, context)}
                                     lang={context.lang}
                                     sizes={`(min-width: 990px) ${Math.round(1200 / settings.columns)}px, 100vw`}
                                     preferredWidth={480}

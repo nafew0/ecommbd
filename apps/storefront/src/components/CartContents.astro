@@ -31,7 +31,8 @@ const cartAction = href('/cart/');
                     {lines.map(line => {
                         const variant = line.productVariant;
                         const out = variant.stockLevel === 'OUT_OF_STOCK';
-                        const extra = variant.name !== variant.product.name ? variant.name.replace(variant.product.name, '').trim() : '';
+                        // The variation's options ("এম / লাল"), without the product name and the dash before them.
+                        const extra = variant.name !== variant.product.name ? variant.name.replace(variant.product.name, '').replace(/^[\s·-]+/, '').trim() : '';
                         return (
                             <li class:list={['cart-line', { 'is-out': out }]}>
                                 <a class="cart-line-media" href={localePath(lang, defaultLang, productPath(variant.product.slug))} tabindex="-1">

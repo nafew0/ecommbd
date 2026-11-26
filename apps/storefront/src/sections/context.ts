@@ -1,6 +1,12 @@
-import { type Bilingual, type ImageValue, type LinkValue, pick, type SalesPageSettings } from '@ecommbd/sections';
+import {
+    type Bilingual,
+    type ImageValue,
+    type LinkValue,
+    pick,
+    type SalesPageSettings,
+} from '@ecommbd/sections';
 import type { CheckoutSettings, District } from '../lib/checkout';
-import type { AssetData } from '../lib/images';
+import { altOf, type AssetData } from '../lib/images';
 import type { Formatter, Lang, Strings } from '../lib/i18n';
 import type { SalesPageData } from '../lib/sales';
 import { linkHref, type SectionPageData } from '../lib/sections';
@@ -42,6 +48,17 @@ export const tr = (text: Bilingual, context: SectionContext) => pick(text, conte
 /** An image field's asset; undefined when there's none or it was deleted (a placeholder shows). */
 export const assetOf = (image: ImageValue | null, context: SectionContext) =>
     image ? context.assets.get(image.assetId) : undefined;
+
+/**
+ * A picture's `alt` in this page's language (phase 29): the place's own description, else the one
+ * kept with the picture in the media library, else `fallback`.
+ */
+export const altFor = (
+    asset: AssetData | null | undefined,
+    context: SectionContext,
+    own = '',
+    fallback = '',
+) => altOf(asset, context.lang, own, fallback);
 
 /** A link field's address in this page's language; null when it goes nowhere. */
 export const hrefOf = (link: LinkValue, context: SectionContext) => linkHref(link, context);

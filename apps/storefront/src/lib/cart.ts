@@ -107,6 +107,30 @@ export function piecesByVariant(
     return counts;
 }
 
+/**
+ * A product with two or more kinds of variation (phase 29) sends one choice per kind (`option-0`,
+ * `option-1`…, option IDs) and the page's list of which variation each combination is
+ * (`combination` = `<optionId>.<optionId>=<variantId>`), so the choice works without JavaScript.
+ * Null when the form has no such choice; `unavailable` when the combination isn't sold.
+ */
+export function variantFromOptions(form: FormData): string | null | 'unavailable' {
+    const chosen: string[] = [];
+    for (let kind = 0; kind < 3; kind += 1) {
+        const value = form.get(`option-${kind}`);
+        if (typeof value !== 'string') break;
+        chosen.push(value);
+    }
+    if (!chosen.length) return null;
+    const key = chosen.join('.');
+    for (const entry of form.getAll('combination')) {
+        if (typeof entry !== 'string') continue;
+        const at = entry.lastIndexOf('=');
+        const variantId = entry.slice(at + 1);
+        if (entry.slice(0, at) === key && /^[\w-]{1,40}$/.test(variantId)) return variantId;
+    }
+    return 'unavailable';
+}
+
 /** Carries out one cart change from a form. */
 export async function cartAction(
     shopper: ShopperContext,
@@ -124,7 +148,10 @@ export async function cartAction(
         | ResultOf<typeof REMOVE_LINE>['removeOrderLine']
         | null = null;
     if (intent === 'add' || intent === 'buy') {
-        const variantId = id('variantId');
+        const fromOptions = variantFromOptions(form);
+        if (fromOptions === 'unavailable')
+            return { intent, order: await activeOrder(shopper), message: s.combinationUnavailable };
+        const variantId = id('variantId') ?? fromOptions;
         const quantity = formInteger(form.get('quantity'), 1, MAX_QUANTITY) ?? 1;
         if (!variantId) return { intent, order: await activeOrder(shopper), message: s.chooseOption };
         // One request per variation; the first refusal (stock, the cart's limit) ends it.

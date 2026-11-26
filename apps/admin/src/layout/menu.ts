@@ -101,6 +101,9 @@ export const MENU: MenuGroup[] = [
             link('stock', '/products/stock', '05', true, 'ReadProduct'),
             link('reviews', '/products/reviews', '26', true, 'ManageContent'),
             link('bulkEdit', '/products/bulk', '26', true, 'UpdateProduct', more),
+            link('variationKinds', '/products/variation-kinds', '29', true, 'ReadProduct', more),
+            // Every uploaded picture (phase 29): mostly reached through the picker, so under "More".
+            link('mediaLibrary', '/products/media', '29', true, 'ReadAsset', more),
             link('importExport', '/products/import', '26', true, 'ReadProduct', more),
             link('brands', '/products/brands', '55', true, 'ReadCatalog', more),
             link('purchases', '/products/purchases', '52', true, 'ReadPurchase', more),

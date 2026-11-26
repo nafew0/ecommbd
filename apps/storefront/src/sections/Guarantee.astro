@@ -2,7 +2,7 @@
 import type { DataOf, guarantee } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
-import { assetOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, type SectionContext, tr } from './context';
 
 /** Guarantee (phase 16): a promise beside a seal or photo (our shield when there's none). */
 interface Props {
@@ -20,7 +20,7 @@ const Heading = context.heading;
     <div class="guarantee-seal">
         {
             seal ? (
-                <Image asset={seal} alt="" lang={context.lang} sizes="120px" preferredWidth={240} />
+                <Image asset={seal} alt={altFor(seal, context)} lang={context.lang} sizes="120px" preferredWidth={240} />
             ) : (
                 <Icon name="shield" size={48} />
             )

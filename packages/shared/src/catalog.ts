@@ -13,6 +13,17 @@ import { cleanText } from './text';
 export const VARIATION_TYPES = ['none', 'size', 'colour', 'pack', 'custom'] as const;
 export type VariationType = (typeof VARIATION_TYPES)[number];
 
+/** What a kind of variation is (phase 29): the phase 05 types, without "none". */
+export const KIND_TYPES = ['size', 'colour', 'pack', 'custom'] as const;
+export type KindType = (typeof KIND_TYPES)[number];
+
+/** Names of the phase 05 kinds a product keeps for itself. */
+export const OWN_KIND_NAMES: Record<Exclude<KindType, 'custom'>, { bn: string; en: string }> = {
+    size: { bn: 'সাইজ', en: 'Size' },
+    colour: { bn: 'রং', en: 'Colour' },
+    pack: { bn: 'প্যাক', en: 'Pack' },
+};
+
 export const STOCK_REASONS = [
     'recount',
     'received',
@@ -41,6 +52,10 @@ export const CATALOG_LIMITS = {
     maxGrams: 1_000_000,
     maxCm: 10_000,
     code: 40,
+    /** Kinds of variation on one product (phase 29), e.g. size × colour. */
+    kinds: 3,
+    /** Options in one kind. */
+    kindOptions: 50,
 } as const;
 
 const text = (max: number, options: { multiline?: boolean } = {}) =>
@@ -100,10 +115,45 @@ const code = z
     .default(null)
     .transform(value => value || null);
 
+/**
+ * Phase 05's single-kind fields stay for older callers. They are checked against the option limit
+ * only when they are what the form is read from (see `usesKinds`); otherwise they are a summary
+ * the server writes, e.g. "M / লাল" for a two-kind product.
+ */
+const LEGACY_TEXT = CATALOG_LIMITS.option * CATALOG_LIMITS.kinds + 6;
+
+const kindOptionSchema = z.object({
+    /** The option's ID once saved; null for a new one. */
+    optionId: id.nullable().default(null),
+    name: bilingual(CATALOG_LIMITS.option),
+});
+
+/**
+ * One kind of variation on a product (phase 29): a store kind shared by products (a Vendure option
+ * group kept at store level), or a list only this product uses (phase 05's kind, or "custom").
+ */
+const kindSchema = z.object({
+    /** The option group's ID once saved (a store kind's, or this product's own); null for a new own list. */
+    kindId: id.nullable().default(null),
+    /** A store kind, shared by products. Its names and order are kept on the kinds screen. */
+    shared: z.boolean().default(false),
+    type: z.enum(KIND_TYPES).default('custom'),
+    name: bilingual(CATALOG_LIMITS.option),
+    /** The options this product uses, in order. */
+    options: z.array(kindOptionSchema).max(CATALOG_LIMITS.kindOptions, 'tooMany'),
+});
+
+export type ProductKindInput = z.input<typeof kindSchema>;
+
 const variantSchema = z.object({
     id: id.nullable(),
-    /** The option's name, e.g. "XL", "লাল", "২ পিস". Empty without variations. */
-    option: bilingual(CATALOG_LIMITS.option),
+    /** The option's name, e.g. "XL", "লাল", "২ পিস". Empty without variations. Phase 05's field. */
+    option: bilingual(LEGACY_TEXT),
+    /**
+     * The variation's option of each kind, in the order of `kinds` (phase 29), e.g. M and লাল.
+     * Omitted input (an older caller) is read from `option`.
+     */
+    options: z.array(bilingual(CATALOG_LIMITS.option)).max(CATALOG_LIMITS.kinds).default([]),
     sku: text(CATALOG_LIMITS.sku),
     price: money.refine(value => value > 0, 'required'),
     /** The struck-through "was" price; must be more than the price. */
@@ -170,40 +220,24 @@ export const productFormSchema = z
             title: bilingual(CATALOG_LIMITS.seoTitle),
             description: bilingual(CATALOG_LIMITS.seoDescription, { multiline: true }),
         }),
+        /** Phase 05's single kind; see `kinds`. */
         variationType: z.enum(VARIATION_TYPES),
-        /** With `custom`: what the options are, e.g. "Flavour". */
-        variationName: bilingual(CATALOG_LIMITS.option),
+        /** With `custom`: what the options are, e.g. "Flavour". Phase 05's field; see `kinds`. */
+        variationName: bilingual(LEGACY_TEXT),
+        /**
+         * The kinds of variation (phase 29), up to three, e.g. size × colour. Empty: read from
+         * `variationType` (phase 05), which is also how a product without variations says so.
+         */
+        kinds: z.array(kindSchema).max(CATALOG_LIMITS.kinds, 'tooMany').default([]),
         variants: z.array(variantSchema).min(1, 'required').max(CATALOG_LIMITS.variants, 'tooMany'),
     })
     .superRefine((value, context) => {
         if (!value.name.bn && !value.name.en) {
             context.addIssue({ code: 'custom', path: ['name', 'bn'], message: 'required' });
         }
-        if (value.variationType === 'none' && value.variants.length !== 1) {
-            context.addIssue({ code: 'custom', path: ['variants'], message: 'invalid' });
-        }
-        if (value.variationType === 'custom' && !value.variationName.bn && !value.variationName.en) {
-            context.addIssue({ code: 'custom', path: ['variationName', 'bn'], message: 'required' });
-        }
-        const seen = new Set<string>();
+        if (usesKinds(value)) checkKinds(value, context);
+        else checkLegacyKind(value, context);
         value.variants.forEach((variant, index) => {
-            if (value.variationType !== 'none') {
-                const key = (variant.option.en || variant.option.bn).toLowerCase();
-                if (!key) {
-                    context.addIssue({
-                        code: 'custom',
-                        path: ['variants', index, 'option', 'bn'],
-                        message: 'required',
-                    });
-                } else if (seen.has(key)) {
-                    context.addIssue({
-                        code: 'custom',
-                        path: ['variants', index, 'option', 'bn'],
-                        message: 'invalid',
-                    });
-                }
-                seen.add(key);
-            }
             if (variant.oldPrice !== null && variant.oldPrice <= variant.price) {
                 context.addIssue({
                     code: 'custom',
@@ -220,13 +254,205 @@ export const productFormSchema = z
             value.variants.findIndex(variant => variant.isDefault),
         );
         const status = value.status ?? (value.enabled ? 'published' : 'draft');
+        const shaped = usesKinds(value) ? withLegacyFields(value) : withKinds(value);
         return {
-            ...value,
+            ...shaped,
             status,
             enabled: status === 'published',
-            variants: value.variants.map((variant, index) => ({ ...variant, isDefault: index === first })),
+            variants: shaped.variants.map((variant, index) => ({ ...variant, isDefault: index === first })),
         };
     });
+
+type CheckedForm = {
+    variationType: VariationType;
+    variationName: { bn: string; en: string };
+    kinds: Array<z.output<typeof kindSchema>>;
+    variants: Array<{ option: { bn: string; en: string }; options: Array<{ bn: string; en: string }> }>;
+};
+
+/** How an option is told apart within its kind: the English name, else the Bangla one, in lower case. */
+export function optionKey(name: { bn: string; en: string }): string {
+    return (name.en || name.bn).trim().toLowerCase();
+}
+
+/**
+ * Whether the form is read from `kinds` and each variation's `options` (phase 29), or from phase
+ * 05's `variationType`, `variationName` and `option`: an older caller sends variations without
+ * `options`, and a product without variations has no kinds.
+ */
+export function usesKinds(form: Pick<CheckedForm, 'kinds' | 'variants'>): boolean {
+    return form.kinds.length > 0 && form.variants.some(variant => variant.options.length > 0);
+}
+
+function checkLegacyKind(value: CheckedForm, context: z.RefinementCtx) {
+    if (value.variationType === 'none' && value.variants.length !== 1) {
+        context.addIssue({ code: 'custom', path: ['variants'], message: 'invalid' });
+    }
+    if (value.variationType === 'custom' && !value.variationName.bn && !value.variationName.en) {
+        context.addIssue({ code: 'custom', path: ['variationName', 'bn'], message: 'required' });
+    }
+    for (const language of ['bn', 'en'] as const) {
+        if (value.variationName[language].length > CATALOG_LIMITS.option) {
+            context.addIssue({ code: 'custom', path: ['variationName', language], message: 'tooLong' });
+        }
+    }
+    const seen = new Set<string>();
+    value.variants.forEach((variant, index) => {
+        if (value.variationType === 'none') return;
+        const key = optionKey(variant.option);
+        if (!key) {
+            context.addIssue({
+                code: 'custom',
+                path: ['variants', index, 'option', 'bn'],
+                message: 'required',
+            });
+        } else if (seen.has(key)) {
+            context.addIssue({
+                code: 'custom',
+                path: ['variants', index, 'option', 'bn'],
+                message: 'invalid',
+            });
+        } else if (Math.max(variant.option.bn.length, variant.option.en.length) > CATALOG_LIMITS.option) {
+            context.addIssue({
+                code: 'custom',
+                path: ['variants', index, 'option', 'bn'],
+                message: 'tooLong',
+            });
+        }
+        seen.add(key);
+    });
+}
+
+/**
+ * Phase 29's rules: each kind has a name (a custom one) and options with different names; each
+ * variation has one option of every kind, from that kind's list; no two variations are the same
+ * combination; a store kind appears once.
+ */
+function checkKinds(value: CheckedForm, context: z.RefinementCtx) {
+    const groups = new Set<string>();
+    value.kinds.forEach((kind, index) => {
+        if (kind.kindId) {
+            if (groups.has(kind.kindId)) {
+                context.addIssue({ code: 'custom', path: ['kinds', index, 'kindId'], message: 'invalid' });
+            }
+            groups.add(kind.kindId);
+        }
+        if (kind.shared && !kind.kindId) {
+            context.addIssue({ code: 'custom', path: ['kinds', index, 'kindId'], message: 'required' });
+        }
+        if (!kind.shared && kind.type === 'custom' && !kind.name.bn && !kind.name.en) {
+            context.addIssue({ code: 'custom', path: ['kinds', index, 'name', 'bn'], message: 'required' });
+        }
+        if (kind.options.length === 0) {
+            context.addIssue({ code: 'custom', path: ['kinds', index, 'options'], message: 'required' });
+        }
+        const seen = new Set<string>();
+        kind.options.forEach((option, optionIndex) => {
+            const key = optionKey(option.name);
+            const path = ['kinds', index, 'options', optionIndex, 'name', 'bn'];
+            if (!key) context.addIssue({ code: 'custom', path, message: 'required' });
+            else if (seen.has(key)) context.addIssue({ code: 'custom', path, message: 'invalid' });
+            seen.add(key);
+        });
+    });
+    const combinations = new Set<string>();
+    value.variants.forEach((variant, index) => {
+        if (variant.options.length !== value.kinds.length) {
+            context.addIssue({ code: 'custom', path: ['variants', index, 'options'], message: 'invalid' });
+            return;
+        }
+        variant.options.forEach((option, kindIndex) => {
+            const key = optionKey(option);
+            if (!value.kinds[kindIndex]!.options.some(candidate => optionKey(candidate.name) === key)) {
+                context.addIssue({
+                    code: 'custom',
+                    path: ['variants', index, 'options', kindIndex],
+                    message: key ? 'invalid' : 'required',
+                });
+            }
+        });
+        const combination = combinationKey(variant.options);
+        if (combinations.has(combination)) {
+            context.addIssue({ code: 'custom', path: ['variants', index, 'options'], message: 'invalid' });
+        }
+        combinations.add(combination);
+    });
+}
+
+/** One key for a combination of options, e.g. `m|লাল`. */
+export function combinationKey(options: Array<{ bn: string; en: string }>): string {
+    return options.map(optionKey).join('|');
+}
+
+/** "M / লাল": a variation's options in one language, the other one where it has none. */
+export function optionsLabel(options: Array<{ bn: string; en: string }>, language: 'bn' | 'en'): string {
+    return options
+        .map(option => option[language] || option.bn || option.en)
+        .filter(Boolean)
+        .join(' / ');
+}
+
+/** An older caller's form (phase 05's fields) as kinds: none, or one list of this product's own. */
+function withKinds<T extends CheckedForm>(value: T): T {
+    if (value.variationType === 'none') {
+        return {
+            ...value,
+            kinds: [],
+            variants: value.variants.map(variant => ({ ...variant, options: [] })),
+        } as T;
+    }
+    const type = value.variationType;
+    // The checks above made each variation's option different from the others'.
+    const options = value.variants.map(variant => ({ optionId: null, name: { ...variant.option } }));
+    return {
+        ...value,
+        kinds: [
+            {
+                kindId: null,
+                shared: false,
+                type,
+                name: type === 'custom' ? { ...value.variationName } : { ...OWN_KIND_NAMES[type] },
+                options,
+            },
+        ],
+        variants: value.variants.map(variant => ({ ...variant, options: [{ ...variant.option }] })),
+    } as T;
+}
+
+/**
+ * Phase 05's fields from the kinds, for older readers: one kind as before; several as one summary
+ * ("Size × Colour", "M / লাল").
+ */
+export function withLegacyFields<T extends CheckedForm>(value: T): T {
+    const kinds = value.kinds;
+    const join = (names: Array<{ bn: string; en: string }>, glue: string) => ({
+        bn: names.map(name => name.bn || name.en).join(glue),
+        en: names.map(name => name.en || name.bn).join(glue),
+    });
+    const single = kinds.length === 1 ? kinds[0]! : null;
+    return {
+        ...value,
+        variationType: kinds.length === 0 ? 'none' : single ? single.type : 'custom',
+        variationName:
+            kinds.length === 0
+                ? { bn: '', en: '' }
+                : single
+                  ? { ...single.name }
+                  : join(
+                        kinds.map(kind => kind.name),
+                        ' × ',
+                    ),
+        variants: value.variants.map(variant => ({
+            ...variant,
+            option:
+                variant.options.length === 1
+                    ? { ...variant.options[0]! }
+                    : variant.options.length === 0
+                      ? { bn: '', en: '' }
+                      : join(variant.options, ' / '),
+        })),
+    } as T;
+}
 
 export type ProductForm = z.output<typeof productFormSchema>;
 export type ProductFormVariant = ProductForm['variants'][number];
@@ -259,6 +485,7 @@ export function emptyVariant(): ProductFormVariant {
         widthCm: null,
         heightCm: null,
         unitCost: null,
+        options: [],
     };
 }
 
@@ -284,6 +511,7 @@ export function emptyProductForm(): ProductForm {
         seo: { title: { bn: '', en: '' }, description: { bn: '', en: '' } },
         variationType: 'none',
         variationName: { bn: '', en: '' },
+        kinds: [],
         variants: [{ ...emptyVariant(), isDefault: true }],
     };
 }

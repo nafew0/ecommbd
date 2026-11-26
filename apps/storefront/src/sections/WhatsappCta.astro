@@ -2,7 +2,7 @@
 import type { DataOf, whatsappCta } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
-import { assetOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, type SectionContext, tr } from './context';
 
 /** Order on WhatsApp: a heading and buttons to WhatsApp (with a ready message), a call and Messenger. */
 interface Props {
@@ -39,7 +39,7 @@ const buttons = [
         <div class:list={['section-inner cta', { 'cta-with-image': image }]}>
             {image && (
                 <div class="cta-media">
-                    <Image asset={image} alt="" lang={context.lang} sizes="(min-width: 750px) 40vw, 100vw" preferredWidth={800} />
+                    <Image asset={image} alt={altFor(image, context)} lang={context.lang} sizes="(min-width: 750px) 40vw, 100vw" preferredWidth={800} />
                 </div>
             )}
             <div class="cta-text">

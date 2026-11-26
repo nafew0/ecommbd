@@ -251,6 +251,20 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'products/variation-kinds',
+                            lazy: () =>
+                                import('./pages/variation-kinds').then(module => ({
+                                    Component: module.VariationKindsPage,
+                                })),
+                        },
+                        {
+                            path: 'products/media',
+                            lazy: () =>
+                                import('./pages/media-library').then(module => ({
+                                    Component: module.MediaLibraryPage,
+                                })),
+                        },
+                        {
                             path: 'products/import',
                             lazy: () =>
                                 import('./pages/import-export').then(module => ({

@@ -25,6 +25,10 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomCollectionFields {
         bdCategory?: boolean;
     }
+    interface CustomProductOptionFields {
+        /** Phase 29: the option's place in its kind. */
+        position?: number;
+    }
 }
 
 export {};

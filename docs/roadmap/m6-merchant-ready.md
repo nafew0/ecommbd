@@ -467,6 +467,42 @@ Loyalty points, gift cards (later).
 | Depends on | 09, 55 |
 | Size | M |
 
+**Built 2026-11-26 (status: Review).** Part A, store kinds of variation and the matrix editor, is in `bd-catalog`. Part B, the media library, is a new plugin `bd-media`. Two add-only migrations (`variation-kinds`, `media-library`), a new store-defaults step (`variation-kinds`), and no new permission or environment setting. Decisions are in [decisions.md](../decisions.md) (rows "Phase 29").
+
+- **Built (part A):**
+  - Store kinds (Products → More → Kinds of variation): add, rename in Bangla and English, reorder options, see product counts. A kind in use can't be deleted.
+  - Up to three kinds per product, from the store's list or the product's own.
+  - The matrix editor: rows × columns on wider screens, sections and a list on a phone. Each combination can be switched on or off. Bulk price and stock for all, a row or a column.
+  - Old single-kind products work unchanged, with no data migration.
+  - A second kind added after a sale keeps the sold variation's ID, stock, price and order.
+  - A storefront picker with one control per kind; it works without JavaScript.
+  - CSV with two or three kinds. WooCommerce global attributes go into store kinds, with no duplicates on re-import.
+  - Fixed: an imported product with one local attribute lost its variation IDs on an unchanged save, and a product with two groups couldn't be saved.
+- **Not built (part A):**
+  - Choosing which kind is rows: the order is fixed (the product's own lists, then store kinds).
+  - A choice per kind on sales pages: they keep a flat list.
+  - Three kinds have only unit tests.
+- **Verified (part A):** `variation-matrix.e2e-spec.ts`; `tests/browser/variation-matrix.spec.ts` (desktop, phone, Bangla); size-limit (the product page's own script is 695 B gzipped).
+- **Built (part B):**
+  - Products → More → Media library: every uploaded picture, with search (file name and description, Bangla too), a "Not used" tab, paging, and upload through phase 09's pipeline. Each picture's details show its size, upload time, description and where it is used.
+  - The description (alt text, Bangla and English) is kept on the picture and used as the storefront's `alt` wherever the place has none of its own.
+  - One "Upload new / From library" picker on the product form (variation photos too), the page editor and sales pages.
+  - Delete asks first and lists where the picture is used, then takes it off those places. Logos are refused.
+- **Already there (part B):** phase 09's upload checks, WebP sizes and 7-day clean-up; Vendure's asset permissions on every role.
+- **Not built (part B):**
+  - The page editor's checklist still suggests a description for an Image element whose picture already has one.
+  - The store logo, favicon, invoice logo, brand logos and category images keep the plain upload button.
+  - Uploading several files at once.
+  - Removing a deleted picture from earlier published versions of a page.
+  - A Bangla help draft.
+- **Verified (part B):** `media-library.e2e-spec.ts` and the permissions matrix; `tests/browser/media-library.spec.ts`. It uploads a picture once, uses it on a product and a sales page, checks the storefront's `alt` in both languages, and shows the delete warning, on desktop and phone in Bangla.
+- **Speed (`npm run test:speed`, after both parts):**
+  - All size-limit checks pass; the product page's own script is 693 B gzipped.
+  - Lighthouse, three runs each:
+    - product page: performance 100, LCP about 1.2 s, CLS 0, TBT 0, 14.8 KB of JavaScript in 9 files (budget 30 KB);
+    - sales page: performance 100, LCP 1.4–1.5 s, CLS 0, TBT 0, 11.3 KB of JavaScript.
+  - The cache, warm-up, outage-grace and hard-purge checks pass.
+
 **Goal.** A size × colour product is set up on one screen, and every uploaded picture can be found and reused. Boneek has both.
 
 **Added 2026-11-25** from what phase 55 left out (items 1 and 5 there).

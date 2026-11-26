@@ -1,7 +1,7 @@
 ---
 import type { DataOf, hero } from '@ecommbd/sections';
 import { imageAttributes } from '../lib/images';
-import { assetOf, hrefOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, type SectionContext, tr } from './context';
 import Buttons from './parts/Buttons.astro';
 
 /**
@@ -45,7 +45,7 @@ const sizes = layout === 'split' ? '(min-width: 750px) 50vw, 100vw' : '100vw';
                         sizes={main.srcset ? sizes : undefined}
                         width={main.width}
                         height={main.height}
-                        alt=""
+                        alt={altFor(image, context)}
                         loading={context.first ? 'eager' : 'lazy'}
                         fetchpriority={context.first ? 'high' : undefined}
                         decoding={context.first ? 'sync' : 'async'}

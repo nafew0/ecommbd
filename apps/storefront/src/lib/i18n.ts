@@ -121,6 +121,8 @@ const en = {
     increase: 'One more',
     remove: 'Remove',
     chooseOption: 'Choose an option first.',
+    combinationUnavailable: 'That combination isn’t available. Please choose another.',
+    notAvailable: 'Not available',
     onlyLeft: (n: number) =>
         n > 0 ? `Only ${n} left: that many are in your cart.` : 'Sorry, this just sold out.',
     cartLimit: 'That’s the most you can order at once.',
@@ -516,6 +518,8 @@ const bn: Strings = {
     increase: 'একটি বাড়ান',
     remove: 'সরান',
     chooseOption: 'আগে একটি অপশন বেছে নিন।',
+    combinationUnavailable: 'এই কম্বিনেশনটি পাওয়া যায় না। অন্যটি বেছে নিন।',
+    notAvailable: 'পাওয়া যায় না',
     onlyLeft: (n: number) =>
         n > 0
             ? `মাত্র ${asciiToBanglaDigits(String(n))}টি আছে: সেগুলো আপনার কার্টে রাখা হয়েছে।`

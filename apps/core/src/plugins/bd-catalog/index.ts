@@ -7,3 +7,4 @@ export { ProductStatusService } from './product-status.service';
 export { channelPrice, ProductFormService } from './product-form.service';
 export { CatalogService } from './catalog.service';
 export { LowStockSettingsService } from './low-stock-settings.service';
+export { VariationKindService } from './variation-kinds.service';

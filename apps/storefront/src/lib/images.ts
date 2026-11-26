@@ -30,6 +30,22 @@ export function imageAttributes(asset: AssetData, preferredWidth = 480): ImageAt
     };
 }
 
+/**
+ * A picture's `alt` (phase 29): the place's own description when it has one, else the description
+ * kept with the picture in the media library (this language's, else the other's), else `fallback`
+ * (a product's name, or nothing for a picture that only decorates).
+ */
+export function altOf(
+    asset: Pick<AssetData, 'customFields'> | null | undefined,
+    lang: 'bn' | 'en',
+    own = '',
+    fallback = '',
+): string {
+    const fields = asset?.customFields;
+    const kept = { bn: fields?.altBn?.trim() ?? '', en: fields?.altEn?.trim() ?? '' };
+    return own.trim() || kept[lang] || kept[lang === 'bn' ? 'en' : 'bn'] || fallback;
+}
+
 /** The largest version, for Open Graph and JSON-LD. */
 export function largestImageUrl(asset: AssetData): string {
     const variants = asset.customFields?.bdImage?.variants ?? [];

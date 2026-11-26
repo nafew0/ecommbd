@@ -3,14 +3,18 @@ import {
     emptyProductForm,
     emptyVariant,
     isPlaceholderEmail,
+    type KindType,
+    optionKey,
+    OWN_KIND_NAMES,
     parseProductForm,
     type ProductCsvColumn,
     type ProductCsvRow,
     type ProductForm,
     type ProductFormVariant,
+    type ProductKind,
     type ProductStatus,
     readProductCsv,
-    type VariationType,
+    sameKindName,
     writeProductCsv,
 } from '@ecommbd/shared';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
@@ -29,7 +33,8 @@ import {
     UserInputError,
 } from '@vendure/core';
 import { In, IsNull, LessThan } from 'typeorm';
-import { CatalogService, ProductFormService } from '../bd-catalog';
+import { CatalogService, ProductFormService, VariationKindService } from '../bd-catalog';
+import { namesOf } from '../bd-catalog/variation-kinds.service';
 import { BdActivityEvent } from '../bd-core';
 import { BulkImportFinishedEvent } from '../cache-purge';
 import { markWooImportContext } from '../woo-import';
@@ -66,8 +71,24 @@ const PRODUCT_COLUMNS: Record<string, ProductCsvColumn> = {
     description: 'description_bn',
     variationName: 'variation_name_bn',
     variants: 'variation',
+    kinds: 'variation',
     categoryId: 'category',
 };
+
+/** The file's columns for kind 1, 2 or 3 (phase 29): `variation`, `variation_2`… */
+function kindColumns(index: number) {
+    const suffix = index === 0 ? '' : `_${index + 1}`;
+    return {
+        type: `variation${suffix}` as ProductCsvColumn,
+        nameBn: `variation${suffix}_name_bn` as ProductCsvColumn,
+        nameEn: `variation${suffix}_name_en` as ProductCsvColumn,
+        optionBn: `option${suffix}_bn` as ProductCsvColumn,
+        optionEn: `option${suffix}_en` as ProductCsvColumn,
+    };
+}
+
+type Name = { bn: string; en: string };
+const cell = (row: ProductCsvRow, column: ProductCsvColumn) => row[column] as string | undefined;
 
 /**
  * Products as CSV (roadmap phase 26).
@@ -91,6 +112,7 @@ export class ProductCsvService implements OnModuleInit {
         private config: ConfigService,
         private jobs: JobQueueService,
         private events: EventBus,
+        private kinds: VariationKindService,
     ) {}
 
     async onModuleInit() {
@@ -433,15 +455,24 @@ export class ProductCsvService implements OnModuleInit {
                 } else form.categoryId = categoryId;
             }
             if (!base) {
-                form.variationType = (head.variation ?? 'none') as VariationType;
-            } else if (head.variation !== undefined && head.variation !== form.variationType) {
-                // Changing the kind of variation replaces every variation: not something a file does.
-                fail(first.line, 'variation:mismatch');
+                form.kinds = await this.newKinds(ctx, head);
+                form.variationType = form.kinds.length ? form.kinds[0]!.type : 'none';
+            } else {
+                // Changing the kinds of variation replaces variations: not something a file does.
+                for (let index = 0; index < 3; index += 1) {
+                    const value = cell(head, kindColumns(index).type);
+                    const kind = form.kinds[index];
+                    if (value !== undefined && value !== (kind ? kind.type : 'none'))
+                        fail(first.line, `${kindColumns(index).type}:mismatch`);
+                }
             }
-            if (form.variationType === 'custom') {
-                if (head.variation_name_bn !== undefined) form.variationName.bn = head.variation_name_bn;
-                if (head.variation_name_en !== undefined) form.variationName.en = head.variation_name_en;
-            }
+            // A list of the product's own that is "custom" takes its name from the file.
+            form.kinds.forEach((kind, index) => {
+                if (kind.shared || kind.type !== 'custom') return;
+                const columns = kindColumns(index);
+                if (cell(head, columns.nameBn) !== undefined) kind.name.bn = cell(head, columns.nameBn)!;
+                if (cell(head, columns.nameEn) !== undefined) kind.name.en = cell(head, columns.nameEn)!;
+            });
             /** Which line each of the form's variations came from. */
             const lineOf = new Map<number, number>();
             for (const item of group.rows) {
@@ -449,13 +480,16 @@ export class ProductCsvService implements OnModuleInit {
                 let index = -1;
                 if (base) {
                     index = form.variants.findIndex(variant => !!row.sku && variant.sku === row.sku);
-                    if (index < 0 && form.variationType === 'none') index = 0;
+                    if (index < 0 && form.kinds.length === 0) index = 0;
                     if (index < 0) {
-                        const option = (row.option_en || row.option_bn || '').toLowerCase();
-                        index = form.variants.findIndex(
-                            variant =>
-                                !!option && (variant.option.en || variant.option.bn).toLowerCase() === option,
-                        );
+                        const wanted = fileOptions(form, row);
+                        index = wanted.every(Boolean)
+                            ? form.variants.findIndex(variant =>
+                                  variant.options.every(
+                                      (option, k) => optionKey(option) === optionKey(wanted[k]!),
+                                  ),
+                              )
+                            : -1;
                     }
                     if (lineOf.has(index)) {
                         fail(item.line, 'sku:duplicate');
@@ -469,11 +503,15 @@ export class ProductCsvService implements OnModuleInit {
                             fail(item.line, 'price:required');
                         continue;
                     }
-                    form.variants.push({ ...emptyVariant(), sku: row.sku ?? '' });
+                    form.variants.push({
+                        ...emptyVariant(),
+                        sku: row.sku ?? '',
+                        options: form.kinds.map(() => ({ bn: '', en: '' })),
+                    });
                     index = form.variants.length - 1;
                 }
                 lineOf.set(index, item.line);
-                applyRow(form.variants[index]!, row);
+                applyRow(form, form.variants[index]!, row);
             }
 
             let action: ProductImportAction;
@@ -482,12 +520,13 @@ export class ProductCsvService implements OnModuleInit {
                 const parsed = parseProductForm(form);
                 if (!parsed.ok) {
                     for (const error of parsed.errors) {
-                        const variant = /^variants\.(\d+)\.(\w+)/.exec(error.path);
+                        const variant = /^variants\.(\d+)\.(\w+)(?:\.(\d+))?/.exec(error.path);
                         if (variant) {
-                            fail(
-                                lineOf.get(Number(variant[1])) ?? first.line,
-                                `${VARIANT_COLUMNS[variant[2]!] ?? variant[2]}:${error.code}`,
-                            );
+                            const column =
+                                variant[2] === 'options'
+                                    ? kindColumns(Number(variant[3] ?? 0)).optionBn
+                                    : (VARIANT_COLUMNS[variant[2]!] ?? variant[2]);
+                            fail(lineOf.get(Number(variant[1])) ?? first.line, `${column}:${error.code}`);
                         } else {
                             const field = error.path.split('.')[0]!;
                             fail(first.line, `${PRODUCT_COLUMNS[field] ?? field}:${error.code}`);
@@ -517,6 +556,37 @@ export class ProductCsvService implements OnModuleInit {
         return { lines: [...lines.values()].sort((a, b) => a.line - b.line), products };
     }
 
+    /**
+     * The kinds of a product the file makes (phase 29): the store's kind by that name (a size or
+     * colour by its built-in name), as the product form would choose; else a list of its own.
+     */
+    private async newKinds(ctx: RequestContext, head: ProductCsvRow): Promise<ProductKind[]> {
+        const store = await this.kinds.storeKinds(ctx);
+        const kinds: ProductKind[] = [];
+        for (let index = 0; index < 3; index += 1) {
+            const columns = kindColumns(index);
+            const type = (cell(head, columns.type) ?? 'none') as KindType | 'none';
+            if (type === 'none') break;
+            const name: Name =
+                type === 'custom'
+                    ? { bn: cell(head, columns.nameBn) ?? '', en: cell(head, columns.nameEn) ?? '' }
+                    : { ...OWN_KIND_NAMES[type] };
+            const found = store.find(kind => sameKindName(namesOf(kind.translations), name));
+            kinds.push(
+                found
+                    ? {
+                          kindId: this.encode(found.id),
+                          shared: true,
+                          type,
+                          name: namesOf(found.translations),
+                          options: [],
+                      }
+                    : { kindId: null, shared: false, type, name, options: [] },
+            );
+        }
+        return kinds;
+    }
+
     private async staffName(ctx: RequestContext): Promise<string> {
         if (!ctx.activeUserId) return '';
         const [row] = (await this.connection
@@ -534,19 +604,18 @@ function toRow(
     slug: string,
     categoryNames: Map<string, string>,
 ): ProductCsvRow {
-    const custom = form.variationType === 'custom';
-    return {
+    const row: ProductCsvRow = {
         sku: variant.sku,
         slug,
         name_bn: form.name.bn,
         name_en: form.name.en,
         category: form.categoryId ? (categoryNames.get(form.categoryId) ?? '') : '',
         status: form.status,
-        variation: form.variationType,
-        variation_name_bn: custom ? form.variationName.bn : '',
-        variation_name_en: custom ? form.variationName.en : '',
-        option_bn: variant.option.bn,
-        option_en: variant.option.en,
+        variation: 'none',
+        variation_name_bn: '',
+        variation_name_en: '',
+        option_bn: '',
+        option_en: '',
         price: variant.price,
         old_price: variant.oldPrice,
         stock: variant.stock,
@@ -558,12 +627,52 @@ function toRow(
         description_bn: form.description.bn,
         description_en: form.description.en,
     };
+    const cells = row as Record<string, unknown>;
+    form.kinds.forEach((kind, index) => {
+        const columns = kindColumns(index);
+        const custom = kind.type === 'custom';
+        cells[columns.type] = kind.type;
+        cells[columns.nameBn] = custom ? kind.name.bn : '';
+        cells[columns.nameEn] = custom ? kind.name.en : '';
+        cells[columns.optionBn] = variant.options[index]?.bn ?? '';
+        cells[columns.optionEn] = variant.options[index]?.en ?? '';
+    });
+    return row;
 }
 
-/** A line's own columns onto a variation; a column the file doesn't have changes nothing. */
-function applyRow(variant: ProductFormVariant, row: ProductCsvRow) {
-    if (row.option_bn !== undefined) variant.option.bn = row.option_bn;
-    if (row.option_en !== undefined) variant.option.en = row.option_en;
+/** The options a line names, one per kind; undefined where the file doesn't say. */
+function fileOptions(form: ProductForm, row: ProductCsvRow): Array<Name | undefined> {
+    return form.kinds.map((_, index) => {
+        const columns = kindColumns(index);
+        const bn = cell(row, columns.optionBn);
+        const en = cell(row, columns.optionEn);
+        if (bn === undefined && en === undefined) return undefined;
+        return { bn: bn ?? '', en: en ?? '' };
+    });
+}
+
+/**
+ * A line's own columns onto a variation; a column the file doesn't have changes nothing. An option
+ * the kind doesn't list yet is added to it (to the store kind when the product uses one); a
+ * product's own option takes the file's spelling.
+ */
+function applyRow(form: ProductForm, variant: ProductFormVariant, row: ProductCsvRow) {
+    form.kinds.forEach((kind, index) => {
+        const columns = kindColumns(index);
+        const bn = cell(row, columns.optionBn);
+        const en = cell(row, columns.optionEn);
+        if (bn === undefined && en === undefined) return;
+        const before = variant.options[index] ?? { bn: '', en: '' };
+        const wanted = { bn: bn ?? before.bn, en: en ?? before.en };
+        if (!optionKey(wanted)) {
+            variant.options[index] = wanted;
+            return;
+        }
+        const listed = kind.options.find(option => optionKey(option.name) === optionKey(wanted));
+        if (!listed) kind.options.push({ optionId: null, name: { ...wanted } });
+        else if (!kind.shared) listed.name = { ...wanted };
+        variant.options[index] = kind.shared && listed ? { ...listed.name } : { ...wanted };
+    });
     if (row.price !== undefined) variant.price = row.price;
     if (row.old_price !== undefined) variant.oldPrice = row.old_price;
     if (row.stock !== undefined) variant.stock = row.stock;

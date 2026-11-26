@@ -16,7 +16,7 @@ import Image from '../components/Image.astro';
 import RichText from '../components/RichText.astro';
 import { percentOff } from '../lib/sales';
 import { SMART_COMPONENTS } from './components';
-import { assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, hrefOf, relOf, type SectionContext, tr } from './context';
 import CountdownClock from './parts/CountdownClock.astro';
 import EditorHint from './parts/EditorHint.astro';
 import LiteVideo from './parts/LiteVideo.astro';
@@ -125,10 +125,10 @@ const edit = (name: string) => (editor ? name : undefined);
                 (image ? (
                     href ? (
                         <a href={href} rel={relOf(href)}>
-                            <Image asset={image} alt={text('alt')} lang={lang} sizes="(min-width: 990px) 50vw, 100vw" preferredWidth={960} />
+                            <Image asset={image} alt={altFor(image, context, text('alt'))} lang={lang} sizes="(min-width: 990px) 50vw, 100vw" preferredWidth={960} />
                         </a>
                     ) : (
-                        <Image asset={image} alt={text('alt')} lang={lang} sizes="(min-width: 990px) 50vw, 100vw" preferredWidth={960} />
+                        <Image asset={image} alt={altFor(image, context, text('alt'))} lang={lang} sizes="(min-width: 990px) 50vw, 100vw" preferredWidth={960} />
                     )
                 ) : (
                     editor && <EditorHint text={s.editorAddImage} />

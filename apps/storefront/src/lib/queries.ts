@@ -21,6 +21,8 @@ export const AssetFields = graphql(`
                     url
                 }
             }
+            altBn
+            altEn
         }
     }
 `);
@@ -232,6 +234,8 @@ export const PRODUCT = graphql(
                     }
                 }
                 optionGroups {
+                    id
+                    code
                     name
                 }
                 variants {
@@ -242,7 +246,12 @@ export const PRODUCT = graphql(
                     stockLevel
                     bdOnOrder
                     options {
+                        id
                         name
+                        groupId
+                        customFields {
+                            position
+                        }
                     }
                     customFields {
                         oldPrice

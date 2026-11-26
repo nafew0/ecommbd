@@ -24,6 +24,8 @@ export const SETTINGS_ERROR_CODES = [
     'reserved',
     /** A page slug another page already has. */
     'taken',
+    /** Something products still use (a variation kind or option, phase 29). */
+    'inUse',
 ] as const;
 
 export type SettingsErrorCode = (typeof SETTINGS_ERROR_CODES)[number];

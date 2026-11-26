@@ -1,3 +1,4 @@
+export * from './asset-refs';
 export * from './checklist';
 export * from './css';
 export * from './define';

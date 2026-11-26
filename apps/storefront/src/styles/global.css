@@ -1584,6 +1584,42 @@ html[data-back-to-top='off'] .back-to-top-track {
     font-size: 0.875rem;
 }
 
+/* Two or more kinds of variation (phase 29): one row of square choices per kind. */
+.kind-picker {
+    display: grid;
+    gap: 16px;
+}
+
+.kind-chosen {
+    font-weight: 400;
+    color: var(--text-soft);
+}
+
+.kind-option {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.kind-option.is-out {
+    text-decoration: none;
+}
+
+.kind-option.is-out [data-name] {
+    text-decoration: line-through;
+}
+
+.kind-note {
+    font-size: 0.75rem;
+}
+
+.kind-note:empty {
+    display: none;
+}
+
 .buy-row {
     display: grid;
     grid-template-columns: 88px minmax(0, 1fr);

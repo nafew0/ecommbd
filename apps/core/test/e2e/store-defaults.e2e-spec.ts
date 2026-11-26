@@ -223,6 +223,7 @@ describe('running the initializer again', () => {
             // Registered by later plugins (registerStoreDefaults), in the order their files load:
             'brand-facet',
             'delivery-methods',
+            'variation-kinds',
             'coupons-own-rules',
             'order-permissions',
             'payment-methods',

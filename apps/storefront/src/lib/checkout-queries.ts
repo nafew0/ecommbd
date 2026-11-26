@@ -547,6 +547,8 @@ export const REVIEW_REQUEST = graphql(`
                                 url
                             }
                         }
+                        altBn
+                        altEn
                     }
                 }
             }

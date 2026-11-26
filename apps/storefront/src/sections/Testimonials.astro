@@ -2,7 +2,7 @@
 import type { DataOf, testimonials } from '@ecommbd/sections';
 import Icon from '../components/Icon.astro';
 import Image from '../components/Image.astro';
-import { assetOf, type SectionContext, tr } from './context';
+import { altFor, assetOf, type SectionContext, tr } from './context';
 import SectionHeader from './parts/SectionHeader.astro';
 
 /** Customer reviews: cards with stars, or the screenshots customers sent. */
@@ -36,7 +36,7 @@ const reviews = section.blocks.filter(block =>
                                 <figure>
                                     <Image
                                         asset={photo}
-                                        alt={name}
+                                        alt={altFor(photo, context, '', name)}
                                         lang={context.lang}
                                         sizes={`(min-width: 990px) ${Math.round(1200 / settings.columns)}px, 100vw`}
                                         preferredWidth={600}

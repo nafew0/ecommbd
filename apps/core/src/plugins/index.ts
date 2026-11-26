@@ -48,6 +48,8 @@ import { BdStockAlertsPlugin } from './bd-stock-alerts';
 import { BdStoreStatusPlugin } from './bd-store-status';
 // Phase 28: address clean-up (the order limit per device is in fraud-guard).
 import { type AddressAiOptions, BdAddressCheckPlugin } from './bd-address-check';
+// Phase 29: the media library (pictures' descriptions, where each is used, deleting).
+import { BdMediaPlugin } from './bd-media';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -243,6 +245,8 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
         }),
         // Uses bd-sections' layouts and bd-orders' permissions.
         BdSalesPagesPlugin.init({ storefrontUrl: options.previewStorefrontUrl ?? options.storefrontUrl }),
+        // Reads the tables of images, catalog, brands, reviews, layouts and sales pages, so after them.
+        BdMediaPlugin,
         CachePurgePlugin.init({
             storeId: options.cacheStoreId ?? options.redisKeyPrefix,
             redis: options.cacheRedis,

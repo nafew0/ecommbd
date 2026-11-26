@@ -8,6 +8,7 @@ import {
     ScheduledTask,
     VendurePlugin,
 } from '@vendure/core';
+import { registerStoreDefaults } from '../bd-core';
 import { ShippingBdPlugin } from '../shipping-bd';
 import { catalogAdminApiExtensions, catalogShopApiExtensions } from './catalog.api';
 import {
@@ -19,6 +20,7 @@ import { CatalogService } from './catalog.service';
 import { categoryCollectionFilter } from './category-filter';
 import {
     collectionCatalogCustomFields,
+    optionCatalogCustomFields,
     productCatalogCustomFields,
     variantCatalogCustomFields,
 } from './custom-fields';
@@ -30,7 +32,11 @@ import { ProductStatusService } from './product-status.service';
 import { BdStockAdjustment } from './stock-adjustment.entity';
 import { stockGuardProcess } from './stock-guard';
 import { StockService } from './stock.service';
+import { variationKindsStep } from './variation-kinds.defaults';
+import { VariationKindService } from './variation-kinds.service';
 import './types';
+
+registerStoreDefaults(variationKindsStep);
 
 /** Daily: products in the trash for more than 30 days are deleted (phase 55). */
 export const emptyProductTrashTask = new ScheduledTask({
@@ -63,6 +69,7 @@ export const emptyProductTrashTask = new ScheduledTask({
         ProductSettingsService,
         ProductStatusService,
         LowStockSettingsService,
+        VariationKindService,
     ],
     exports: [
         StockService,
@@ -72,6 +79,8 @@ export const emptyProductTrashTask = new ScheduledTask({
         ProductStatusService,
         CatalogService,
         LowStockSettingsService,
+        // Phase 29: the WooCommerce import puts global attributes into store kinds.
+        VariationKindService,
     ],
     adminApiExtensions: { schema: catalogAdminApiExtensions, resolvers: [CatalogAdminResolver] },
     shopApiExtensions: {
@@ -87,6 +96,10 @@ export const emptyProductTrashTask = new ScheduledTask({
         config.customFields.Collection = [
             ...(config.customFields.Collection ?? []),
             ...collectionCatalogCustomFields,
+        ];
+        config.customFields.ProductOption = [
+            ...(config.customFields.ProductOption ?? []),
+            ...optionCatalogCustomFields,
         ];
         config.catalogOptions.collectionFilters = [
             ...config.catalogOptions.collectionFilters,

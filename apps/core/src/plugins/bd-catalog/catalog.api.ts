@@ -131,7 +131,55 @@ export const catalogAdminApiExtensions = gql`
         stockLocationId: ID
     }
 
+    type BdVariationKindOption {
+        id: ID!
+        code: String!
+        name: BdCategoryName!
+        "Variations (not deleted) that use the option: it can't be removed while any do"
+        variantCount: Int!
+    }
+
+    "A kind of variation kept at store level and shared by products (phase 29)"
+    type BdVariationKind {
+        id: ID!
+        code: String!
+        name: BdCategoryName!
+        "Products (not deleted) that use the kind: it can't be deleted while any do"
+        productCount: Int!
+        "Size and Colour, which every store starts with"
+        builtIn: Boolean!
+        "In the order the matrix and the storefront show them"
+        options: [BdVariationKindOption!]!
+    }
+
+    input BdVariationKindOptionInput {
+        "Empty for a new option"
+        id: ID
+        name: BdCategoryNameInput!
+    }
+
+    input BdVariationKindInput {
+        "Empty for a new kind"
+        id: ID
+        name: BdCategoryNameInput!
+        "Every option, in order; one left out is deleted (refused while a variation uses it)"
+        options: [BdVariationKindOptionInput!]!
+    }
+
+    type BdSaveVariationKindResult {
+        kind: BdVariationKind
+        errors: [BdSettingsFieldError!]!
+    }
+
+    type BdDeleteVariationKindResult {
+        deleted: Boolean!
+        "When refused: how many products use the kind"
+        productCount: Int!
+    }
+
     extend type Query {
+        "The store's kinds of variation (phase 29)"
+        bdVariationKinds: [BdVariationKind!]!
         """
         costMissing limits the list to products with a variation that has no cost (ignored without ReadCost).
         status: published, draft, archived or trash; without it, every product not in the trash.
@@ -172,6 +220,10 @@ export const catalogAdminApiExtensions = gql`
         deleteBdProductForever(id: ID!): Boolean!
         updateBdProductSettings(input: JSON!): BdSaveProductSettingsResult!
         updateBdLowStockSettings(input: JSON!): BdSaveLowStockSettingsResult!
+        "Creates or updates a store kind of variation with its options in order (phase 29)"
+        saveBdVariationKind(input: BdVariationKindInput!): BdSaveVariationKindResult!
+        "Deletes a store kind no product uses"
+        deleteBdVariationKind(id: ID!): BdDeleteVariationKindResult!
     }
 
     type BdSaveProductSettingsResult {

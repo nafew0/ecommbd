@@ -42,19 +42,22 @@ test('adds a product with three sizes and a gallery photo on one page, in Bangla
     await upload(page, 'আরও ছবি', await photo('#2060c0'));
     await expect(page.locator('img[src*="preset=thumb"]')).toHaveCount(2);
 
-    await page.getByLabel('পণ্যটি পাওয়া যায়').selectOption('size');
-    for (let i = 0; i < 2; i += 1) {
-        await page.getByRole('button', { name: 'ভ্যারিয়েশন যোগ করুন' }).click();
+    // Phase 29: sizes are a kind of variation; a list of this product's own here, so other tests'
+    // store options don't matter.
+    await page.getByRole('button', { name: 'ভেরিয়েশনের ধরন যোগ করুন' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('ভেরিয়েশনের ধরন').selectOption({ label: 'অন্য কিছু (শুধু এই পণ্যের)' });
+    await dialog.getByLabel('এটি কী, বাংলায় (যেমন স্বাদ)').fill('সাইজ');
+    for (const size of ['M', 'L', 'XL']) {
+        await dialog.getByLabel('অপশন বাংলায়', { exact: true }).fill(size);
+        await dialog.getByRole('button', { name: 'এই অপশন যোগ করুন' }).click();
     }
-    const rows = page.getByRole('listitem').filter({ has: page.getByLabel('ভ্যারিয়েশনের নাম (বাংলায়)') });
-    await expect(rows).toHaveCount(3);
+    await dialog.getByRole('button', { name: 'ভেরিয়েশনের ধরন যোগ করুন' }).click();
     for (const [index, size] of ['M', 'L', 'XL'].entries()) {
-        const row = rows.nth(index);
-        await row.getByLabel('ভ্যারিয়েশনের নাম (বাংলায়)').fill(size);
-        const price = row.getByLabel('দাম', { exact: true });
+        const price = page.getByLabel(`${size}-এর দাম`, { exact: true });
         await price.fill(String(1250 + index * 50));
         await price.blur();
-        await row.getByLabel('স্টক', { exact: true }).fill('১০');
+        await page.getByLabel(`${size}-এর স্টক`, { exact: true }).fill('১০');
     }
     await page.getByRole('button', { name: 'পণ্য সেভ করুন' }).click();
     await expect(page.getByText('পণ্য সেভ হয়েছে।')).toBeVisible();

@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { PRODUCT_CSV_COLUMNS, PRODUCT_IMPORT_LIMITS, readProductCsv, writeProductCsv } from './product-csv';
+import {
+    KIND_CSV_COLUMNS,
+    PRODUCT_CSV_COLUMNS,
+    PRODUCT_IMPORT_LIMITS,
+    readProductCsv,
+    writeProductCsv,
+} from './product-csv';
 import { splitCsv } from './reconciliation';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const file = { fileName: 'products.csv', mimeType: 'text/csv' };
 const read = (text: string, as = file) => readProductCsv(bytes(text), as);
+
+/** Without a second or third kind, the file has the columns it had before phase 29. */
+const ONE_KIND = PRODUCT_CSV_COLUMNS.filter(
+    name => !([...KIND_CSV_COLUMNS[2], ...KIND_CSV_COLUMNS[3]] as string[]).includes(name),
+);
 
 const row = {
     sku: '-P1',
@@ -35,7 +46,7 @@ describe('product CSV: writing', () => {
 
     it('starts with a byte-order mark and the column titles', () => {
         expect(csv.startsWith('\uFEFF')).toBe(true);
-        expect(csv.slice(1).split('\n')[0]).toBe(PRODUCT_CSV_COLUMNS.join(','));
+        expect(csv.slice(1).split('\n')[0]).toBe(ONE_KIND.join(','));
     });
 
     it('quotes Bangla text with commas, quotes and line breaks', () => {
@@ -43,7 +54,7 @@ describe('product CSV: writing', () => {
         expect(csv).toContain('"প্রথম লাইন\nদ্বিতীয় লাইন, কমা সহ"');
         const cells = splitCsv(csv.slice(1))!;
         expect(cells).toHaveLength(3);
-        expect(cells[1]).toHaveLength(PRODUCT_CSV_COLUMNS.length);
+        expect(cells[1]).toHaveLength(ONE_KIND.length);
     });
 
     it('prefixes cells a spreadsheet would run as a formula', () => {
@@ -54,7 +65,7 @@ describe('product CSV: writing', () => {
 
     it('writes whole taka, yes or no, and empty for nothing', () => {
         const cells = splitCsv(csv.slice(1))!;
-        const at = (name: string) => PRODUCT_CSV_COLUMNS.indexOf(name as never);
+        const at = (name: string) => ONE_KIND.indexOf(name as never);
         expect(cells[1]![at('price')]).toBe('1250');
         expect(cells[1]![at('old_price')]).toBe('1500');
         expect(cells[1]![at('weight_grams')]).toBe('');
@@ -67,10 +78,29 @@ describe('product CSV: writing', () => {
         const result = read(csv);
         expect(result.ok).toBe(true);
         if (!result.ok) return;
-        expect(result.columns).toEqual(PRODUCT_CSV_COLUMNS);
+        expect(result.columns).toEqual(ONE_KIND);
         expect(result.ignored).toEqual([]);
         expect(result.rows[0]).toEqual({ line: 2, row, errors: [] });
         expect(result.rows[1]!.row.sku).toBe('P2');
+    });
+
+    it("adds the second kind's columns only when a product has one, and reads them back", () => {
+        const two = {
+            ...row,
+            variation_2: 'colour',
+            variation_2_name_bn: 'রং',
+            variation_2_name_en: 'Colour',
+            option_2_bn: 'গাঢ় সবুজ (জলপাই)',
+            option_2_en: 'Olive',
+        };
+        const text = writeProductCsv([two]);
+        const header = text.slice(1).split('\n')[0]!.split(',');
+        expect(header).toEqual(expect.arrayContaining([...KIND_CSV_COLUMNS[2]]));
+        expect(header).not.toContain('variation_3');
+        const result = read(text);
+        expect(result.ok && result.rows[0]!.row).toEqual(two);
+        const three = { ...two, variation_3: 'custom', variation_3_name_en: 'Fabric', option_3_en: 'Cotton' };
+        expect(writeProductCsv([three]).slice(1).split('\n')[0]).toContain('variation_3');
     });
 });
 

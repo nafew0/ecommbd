@@ -24,6 +24,7 @@ import {
     ID,
     isGraphQlErrorResult,
     LanguageCode,
+    ProductOptionGroup,
     ProductOptionGroupService,
     Product,
     ProductOptionService,
@@ -40,6 +41,7 @@ import { createHash } from 'node:crypto';
 import { IsNull } from 'typeorm';
 import sharp from 'sharp';
 import { BrandService } from '../bd-brands';
+import { VariationKindService } from '../bd-catalog';
 import { BdImageService } from '../bd-images';
 import { LegacyOrder, WooIssue, WooMapping, WooRun, WooSource } from './entities';
 import {
@@ -124,6 +126,7 @@ export class ImportMapperService {
         private stock: StockLevelService,
         private locations: StockLocationService,
         private brands: BrandService,
+        private kinds: VariationKindService,
     ) {}
 
     async issue(
@@ -288,7 +291,11 @@ export class ImportMapperService {
      * The product's facet values with its WooCommerce brand (phase 55), or undefined when the
      * product has no brand there, so a brand set here after the import is left alone.
      */
-    private async brandFacets(ctx: RequestContext, row: WooRecord, productId: ID | null): Promise<ID[] | undefined> {
+    private async brandFacets(
+        ctx: RequestContext,
+        row: WooRecord,
+        productId: ID | null,
+    ): Promise<ID[] | undefined> {
         const brand = wooBrand(row);
         if (!brand) return undefined;
         let slug = brand.slug;
@@ -330,6 +337,21 @@ export class ImportMapperService {
             ? await this.facetValues.update(ctx, { id: Number(old.targetId), ...input })
             : await this.facetValues.create(ctx, (await this.facets.findOne(ctx, facet.targetId!))!, input);
         await this.remember(ctx, source, 'tags', String(row.id), value.id, row);
+    }
+
+    /**
+     * The store kind for a global attribute (phase 29): found once by name (Size and the built-in
+     * Size are one; colour and color too), then remembered, so a later import reuses it.
+     */
+    private async storeKind(ctx: RequestContext, source: WooSource, attribute: WooRecord) {
+        const key = `attribute:${attribute.id}`;
+        const mapped = await this.mapping(ctx, source, 'kinds', key);
+        const known = mapped?.targetId ? await this.kinds.storeKind(ctx, mapped.targetId) : undefined;
+        if (known) return known;
+        const name = text(attribute.name, 255);
+        const kind = await this.kinds.findOrCreate(ctx, { bn: name, en: name });
+        await this.remember(ctx, source, 'kinds', key, kind.id, {});
+        return kind;
     }
 
     private async attributeValue(
@@ -500,16 +522,55 @@ export class ImportMapperService {
         for (const attribute of arrays(row.attributes).filter(a => a.variation)) {
             const key = `${row.id}:${attribute.id || nameKey(text(attribute.name))}`;
             let mapped = await this.mapping(ctx, source, 'optionGroups', key);
+            // Phase 29: a global attribute (it has an ID in WooCommerce) becomes one of the store's
+            // kinds of variation, shared by every product that uses it; a product's own attribute
+            // stays a list of its own. A product imported before keeps what it got then.
+            let kind: ProductOptionGroup | undefined;
             if (!mapped?.targetId) {
-                const group = await this.groups.create(ctx, {
-                    code: `woo-${source.id}-${key}`,
-                    translations: this.translations(attribute.name),
-                });
-                await this.products.addOptionGroupToProduct(ctx, product.id, group.id);
-                mapped = await this.remember(ctx, source, 'optionGroups', key, group.id, {});
+                let groupId: ID;
+                if (Number(attribute.id) > 0) {
+                    kind = await this.storeKind(ctx, source, attribute);
+                    groupId = kind.id;
+                } else {
+                    groupId = (
+                        await this.groups.create(ctx, {
+                            code: `woo-${source.id}-${key}`,
+                            translations: this.translations(attribute.name),
+                        })
+                    ).id;
+                }
+                await this.products.addOptionGroupToProduct(ctx, product.id, groupId);
+                mapped = await this.remember(ctx, source, 'optionGroups', key, groupId, {});
+            } else if (Number(attribute.id) > 0) {
+                kind = await this.kinds.storeKind(ctx, mapped.targetId);
             }
             const optionIds = new Map<string, ID>();
             for (const name of attribute.options ?? []) {
+                if (kind) {
+                    // Options of a store kind are shared too: one per attribute term, not per product.
+                    const optionKey = `attribute:${attribute.id}:${digest(name).slice(0, 16)}`;
+                    let mappedOption = await this.mapping(ctx, source, 'kindOptions', optionKey);
+                    if (
+                        !mappedOption?.targetId ||
+                        !kind.options.some(o => String(o.id) === mappedOption!.targetId)
+                    ) {
+                        const option = await this.kinds.findOrCreateOption(ctx, kind, {
+                            bn: text(name, 255),
+                            en: text(name, 255),
+                        });
+                        mappedOption = await this.remember(
+                            ctx,
+                            source,
+                            'kindOptions',
+                            optionKey,
+                            option.id,
+                            {},
+                        );
+                        kind = (await this.kinds.storeKind(ctx, kind.id)) ?? kind;
+                    }
+                    optionIds.set(nameKey(String(name)), mappedOption.targetId!);
+                    continue;
+                }
                 const optionKey = `${key}:${digest(name).slice(0, 16)}`;
                 let mappedOption = await this.mapping(ctx, source, 'options', optionKey);
                 if (!mappedOption?.targetId) {
