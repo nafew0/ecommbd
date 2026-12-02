@@ -40,6 +40,7 @@ Milestone files, in the order they are built:
 5. [M5 · WooCommerce migration](m5-migration.md) (21–22), built
 6. [M10 · Back office](m10-back-office.md) (51–55), built
 7. [M11 · Page builder v2](m11-page-builder.md) (56–62), built
+   - [Page builder redesign](m11-builder-redesign.md) (sessions R1–R8, planned 2026-12-03): one panel, Elements / Sections / Pages, Structure window, Theme Builder
 8. [M12 · Admin redesign](m12-admin-redesign.md) (63), built
 9. [M6 · Merchant-ready admin](m6-merchant-ready.md) (23–31), **next**
 10. [M7 · Storefront and shopper extras](m7-shopper-extras.md) (32–35)
