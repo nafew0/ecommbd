@@ -104,6 +104,13 @@ async function ensureSalesPage() {
         { id: page.id },
     );
     const draft = bdPageLayout.draft as { sections: Json[] };
+    // One hero: a run that failed half-way may have left a second one behind (or a block of one).
+    const first = draft.sections.findIndex(section => section.type === 'sales-hero');
+    draft.sections = draft.sections.filter(
+        (section, index) =>
+            (section.type !== 'sales-hero' || index === first) &&
+            !(section.type === 'custom' && JSON.stringify(section).includes('"sales-hero"')),
+    );
     for (const section of draft.sections) {
         if (section.type === 'sales-hero')
             section.settings = { ...section.settings, media: 'image', image: null };
@@ -228,7 +235,10 @@ test('chooses the same picture for a sales page in the page editor', async ({ pa
     await page.goto(`/admin/store/design/landing/${salesPage.id}`);
     const preview = page.frameLocator('iframe[title="পেজের প্রিভিউ"]');
     await expect(preview.locator('body[data-preview="editor"]')).toBeAttached({ timeout: 15_000 });
+    // Chosen in Structure (কাঠামো): the Add panel's tile of the same name would add another one.
+    await page.getByRole('button', { name: 'কাঠামো', exact: true }).click();
     await page
+        .getByRole('region', { name: 'কাঠামো' })
         .getByRole('button', { name: /^সেলস হিরো/ })
         .first()
         .click();

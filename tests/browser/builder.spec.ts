@@ -79,13 +79,25 @@ async function openEditor(page: Page) {
     await expect(preview(page).locator('body[data-preview="editor"]')).toBeAttached({ timeout: 15_000 });
 }
 
-const layersOf = (page: Page) => page.getByRole('list', { name: 'Layers' });
+/** Structure (redesign R2): the floating window with the page's sections and their layers. */
+const structureOf = (page: Page) => page.getByRole('region', { name: 'Structure' });
+const layersOf = (page: Page) => structureOf(page).getByRole('list', { name: 'Layers' });
+const sectionsOf = (page: Page) => structureOf(page).getByRole('list', { name: 'Sections' });
 
-/** Selects a layer by its name, then adds something inside it from its own picker. */
+/** Opens Structure from the top bar (it starts closed). */
+async function openStructure(page: Page) {
+    if (!(await structureOf(page).isVisible())) {
+        await page.getByRole('button', { name: 'Structure', exact: true }).click();
+    }
+    await expect(structureOf(page)).toBeVisible();
+}
+
+/** Selects a layer by its name, then adds something inside it from the Add panel (redesign R3). */
 async function addIn(page: Page, layer: RegExp, nth: number, name: string) {
     await layersOf(page).getByRole('button', { name: layer }).nth(nth).click();
     await page.getByRole('button', { name: 'Add inside' }).last().click();
-    const option = page.getByRole('button', { name, exact: true });
+    await expect(page.getByText(/^Adds to:/)).toContainText('inside');
+    const option = page.locator('aside').getByRole('button', { name, exact: true });
     await expect(option).toHaveCount(1);
     await option.click();
 }
@@ -176,18 +188,22 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [section] });
         await signIn(page, 'en');
         await openEditor(page);
-        await page
-            .getByRole('list', { name: 'Sections' })
-            .getByRole('button', { name: /^Free section/ })
+        await openStructure(page);
+        await sectionsOf(page)
+            .getByRole('button', { name: /^Section/ })
             .first()
             .click();
         await expect(page.getByText('This section is empty.')).toBeVisible();
 
-        // A two-column layout, then a heading inside its first column.
-        await page.getByRole('button', { name: 'Add a layout or element' }).click();
+        // A two-column layout from the Add panel, then a heading inside its first column.
+        await page.getByRole('button', { name: 'Add to this section' }).click();
         await page.getByRole('button', { name: 'Two columns', exact: true }).click();
-        // Its layers show under the section: a grid holding two columns.
-        await expect(layersOf(page).getByRole('button', { name: /^(Grid|Column)$/ })).toHaveCount(3);
+        // Its layers show under the section: columns holding two columns.
+        await sectionsOf(page)
+            .getByRole('button', { name: /^Section/ })
+            .first()
+            .click();
+        await expect(layersOf(page).getByRole('button', { name: /^(Columns|Column)$/ })).toHaveCount(3);
         await addIn(page, /^Column$/, 0, 'Heading');
         const title = `Winter shawls ${Math.random().toString(36).slice(2, 8)}`;
         await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(title);
@@ -195,7 +211,7 @@ test.describe('the element tree', () => {
 
         // Its size on phones only. The screen-size switch is the preview's too: styling phones
         // shows the phone. The number beside the phone says one thing is set there.
-        await page.getByRole('tab', { name: 'Design' }).last().click();
+        await page.getByRole('tab', { name: 'Style' }).last().click();
         await page.getByRole('radio', { name: 'Phone', exact: true }).last().click();
         await page.getByRole('slider', { name: 'Size' }).fill('18');
         await expect(page.getByRole('radio', { name: 'Phone (1)' })).toBeVisible();
@@ -211,10 +227,10 @@ test.describe('the element tree', () => {
         // A colour from the theme's own palette, then the design copied to a new heading.
         await page.getByRole('radio', { name: 'Computer', exact: true }).last().click();
         await page.getByRole('button', { name: 'Text colour: #b3261e' }).click();
-        await page.getByRole('button', { name: 'Copy design' }).click();
+        await page.getByRole('button', { name: 'Copy style' }).click();
         await addIn(page, /^Column$/, 0, 'Heading');
-        await page.getByRole('tab', { name: 'Design' }).last().click();
-        await page.getByRole('button', { name: 'Paste design' }).click();
+        await page.getByRole('tab', { name: 'Style' }).last().click();
+        await page.getByRole('button', { name: 'Paste style' }).click();
         await expect(page.getByRole('radio', { name: 'Phone (1)' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Text colour: #b3261e' })).toHaveAttribute(
             'aria-pressed',
@@ -256,12 +272,14 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [section] });
         await signIn(page, 'en');
         await openEditor(page);
-        await page
-            .getByRole('list', { name: 'Sections' })
+        await openStructure(page);
+        await sectionsOf(page)
             .getByRole('button', { name: /^Rich text/ })
             .first()
             .click();
-        await page.getByRole('button', { name: 'Open up to edit freely' }).click();
+        // "Edit as elements" is in the section's Advanced tab (redesign R4).
+        await page.getByRole('tab', { name: 'Advanced' }).click();
+        await page.getByRole('button', { name: 'Edit as elements' }).click();
         await expect(page.getByText('Opened up. Each part can now be changed on its own.')).toBeVisible();
         // Now a free section: its heading and text are elements of their own.
         await expect(layersOf(page).getByRole('button', { name: 'Heading About our shop' })).toBeVisible();
@@ -274,7 +292,7 @@ test.describe('the element tree', () => {
             timeout: 15_000,
         });
         await page.getByRole('button', { name: 'Undo' }).click();
-        await expect(page.getByRole('button', { name: 'Open up to edit freely' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Edit as elements' })).toBeVisible();
         await expect(preview(page).locator('.section-rich-text')).toBeVisible({ timeout: 15_000 });
         expect(errors).toEqual([]);
     });
@@ -294,6 +312,7 @@ test.describe('the element tree', () => {
         await page.setViewportSize({ width: 1700, height: 900 });
         await openEditor(page);
         await page.getByRole('radio', { name: 'Tablet', exact: true }).first().click();
+        await openStructure(page);
         const canvas = preview(page);
         const layers = layersOf(page);
 
@@ -344,7 +363,7 @@ test.describe('the element tree', () => {
         await page.getByRole('searchbox', { name: 'Search names or content' }).fill('intro');
         // Only the match and what holds it are left.
         await expect(layers.getByRole('button', { name: /^(Heading|Button|Image)/ })).toHaveCount(0);
-        await expect(layers.getByRole('button', { name: /^(Grid|Column)$/ })).toHaveCount(2);
+        await expect(layers.getByRole('button', { name: /^(Columns|Column)$/ })).toHaveCount(2);
         await page.getByRole('searchbox', { name: 'Search names or content' }).fill('');
 
         // Selecting from the list scrolls the page inside its frame, never the frame itself.
@@ -380,18 +399,18 @@ test.describe('the element tree', () => {
         });
 
         // Keys: ? shows the list, P expands the canvas and brings the panels back.
-        await page.getByRole('heading', { name: 'Sections' }).click();
+        await structureOf(page).getByRole('heading', { name: 'Sections' }).click();
         await page.keyboard.press('?');
         await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
         await page.keyboard.press('Escape');
         await page.keyboard.press('p');
-        await expect(page.getByRole('list', { name: 'Sections' })).toBeHidden();
+        await expect(sectionsOf(page)).toBeHidden();
         await page.getByRole('button', { name: 'Back to editing' }).click();
-        await expect(page.getByRole('list', { name: 'Sections' })).toBeVisible();
+        await expect(sectionsOf(page)).toBeVisible();
 
         // Copy the selected element, and paste it: on this page here, on any other page the same way.
         await layers.getByRole('button', { name: /^Button Order now/ }).click();
-        await page.getByRole('heading', { name: 'Sections' }).click();
+        await structureOf(page).getByRole('heading', { name: 'Sections' }).click();
         await page.keyboard.press('ControlOrMeta+c');
         await expect(page.getByText('Copied. Paste it here or on another page.')).toBeVisible();
         await page.keyboard.press('ControlOrMeta+v');
@@ -411,36 +430,22 @@ test.describe('the element tree', () => {
         await page.setViewportSize({ width: 1700, height: 900 });
         await openEditor(page);
         await page.getByRole('radio', { name: 'Tablet', exact: true }).first().click();
-        await page
-            .getByRole('list', { name: 'Sections' })
-            .getByRole('button', { name: /^Free section/ })
-            .first()
-            .click();
-        await page.getByRole('button', { name: 'Add a layout or element' }).click();
         const canvas = preview(page);
-        // Playwright can't carry a real drag from one frame into another, so the drag's own events
-        // are sent: picked up in the editor's list, then over and onto the first column on the page.
-        const data = await page.evaluateHandle(() => new DataTransfer());
-        await page
-            .getByRole('button', { name: 'Badge', exact: true })
-            .dispatchEvent('dragstart', { dataTransfer: data });
+        // A real pointer drag (redesign R5): pressed on the tile in the Add panel, carried over the
+        // page, let go on the first column. The editor follows the pointer; the page draws the line.
+        const badge = page.locator('aside').getByRole('button', { name: 'Badge', exact: true });
+        await badge.scrollIntoViewIfNeeded();
+        const tile = await badge.boundingBox();
         const column = canvas.locator(`[data-u="${left.uid}"]`);
         await column.scrollIntoViewIfNeeded();
-        const dropLine = canvas.locator('.canvas-drop');
-        await expect(async () => {
-            await column.evaluate(element => {
-                const box = element.getBoundingClientRect();
-                const at = { bubbles: true, cancelable: true, clientX: box.left + 30, clientY: box.top + 4 };
-                element.dispatchEvent(new DragEvent('dragover', at));
-            });
-            // A line shows where it would land: above the image.
-            await expect(dropLine).toBeVisible({ timeout: 500 });
-        }).toPass({ timeout: 5000 });
-        await column.evaluate(element => {
-            const box = element.getBoundingClientRect();
-            const at = { bubbles: true, cancelable: true, clientX: box.left + 30, clientY: box.top + 4 };
-            element.dispatchEvent(new DragEvent('drop', at));
-        });
+        const target = (await column.boundingBox())!;
+        await badge.hover();
+        await page.mouse.down();
+        await page.mouse.move(tile!.x + 40, tile!.y + 20, { steps: 4 });
+        await page.mouse.move(target.x + 30, target.y + 4, { steps: 12 });
+        // A line shows where it would land: above the image.
+        await expect(canvas.locator('.canvas-drop')).toBeVisible();
+        await page.mouse.up();
         await expect(canvas.locator(`[data-u="${left.uid}"] > .el`).first()).toHaveClass(/el-badge/, {
             timeout: 15_000,
         });
@@ -460,9 +465,9 @@ test.describe('the element tree', () => {
         await expect(tour.getByRole('heading', { name: 'This is your page editor' })).toBeVisible();
         await tour.getByRole('button', { name: 'Show me around' }).click();
         for (const title of [
-            'Your page, top to bottom',
+            'Add, then change',
             'Your real store, live',
-            'Settings for what you selected',
+            'The page’s structure',
             'Phone, tablet, computer',
         ]) {
             await expect(tour.getByRole('heading', { name: title })).toBeVisible();
@@ -490,22 +495,18 @@ test.describe('the element tree', () => {
         await openEditor(page);
         const canvas = preview(page);
 
-        // The library opens on ready sections: narrowed to a food store's, in the Trust category.
-        await page.getByRole('button', { name: 'Add section', exact: true }).last().click();
-        const library = page.getByRole('dialog', { name: 'Add a section' });
-        await expect(library.getByRole('tab', { name: 'Ready sections' })).toHaveAttribute(
-            'aria-selected',
-            'true',
-        );
+        // The Add panel's Sections tab: narrowed to a food store's ready sections, in Trust.
+        const library = page.locator('aside');
+        await library.getByRole('tab', { name: 'Sections', exact: true }).click();
         await library.getByRole('combobox', { name: 'Your kind of store' }).selectOption({ label: 'Food' });
         await library.getByRole('radio', { name: 'Trust' }).click();
         await expect(library.getByRole('button', { name: /^Fashion:/ })).toHaveCount(0);
         await library.getByRole('button', { name: /^Food: our promises/ }).click();
         await expect(canvas.getByText('Nothing added')).toBeVisible({ timeout: 15_000 });
 
-        // A whole design, tried on the real page; the page comes back with one click.
-        await page.getByRole('button', { name: 'Add section', exact: true }).last().click();
-        await library.getByRole('tab', { name: 'Templates' }).click();
+        // A whole design from the Pages tab, tried on the real page; the page comes back with one click.
+        await page.getByRole('button', { name: 'Back to Add' }).click();
+        await library.getByRole('tab', { name: 'Pages', exact: true }).click();
         await library.getByRole('button', { name: /^Fashion home page/ }).click();
         const bar = page.getByRole('status').filter({ hasText: 'You’re trying “Fashion home page”' });
         await expect(bar).toBeVisible();
@@ -517,15 +518,14 @@ test.describe('the element tree', () => {
         await bar.getByRole('button', { name: 'Put my page back' }).click();
         await expect(canvas.getByRole('heading', { name: 'My own page' })).toBeVisible({ timeout: 15_000 });
         await expect(canvas.getByRole('heading', { name: 'Your style, at your price' })).toHaveCount(0);
-        await expect(page.getByRole('list', { name: 'Sections' }).getByRole('listitem')).toHaveCount(2);
+        await openStructure(page);
+        await expect(sectionsOf(page).getByRole('listitem')).toHaveCount(2);
 
         // Tried again and kept.
-        await page.getByRole('button', { name: 'Add section', exact: true }).last().click();
-        await library.getByRole('tab', { name: 'Templates' }).click();
         await library.getByRole('button', { name: /^Fashion home page/ }).click();
         await bar.getByRole('button', { name: 'Keep it' }).click();
         await expect(page.getByText('Design kept. Change anything, then publish.')).toBeVisible();
-        await expect(page.getByRole('list', { name: 'Sections' }).getByRole('listitem')).toHaveCount(8);
+        await expect(sectionsOf(page).getByRole('listitem')).toHaveCount(8);
         expect(errors).toEqual([]);
     });
     test('the checklist finds what to fix before publishing, on the page and on a phone', async ({
@@ -549,9 +549,13 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [section] });
         await signIn(page, 'en');
         await openEditor(page);
+        await openStructure(page);
 
         // The count on the button is red while something blocks publishing.
-        await page.getByRole('button', { name: /^Checklist/ }).click();
+        await page
+            .getByRole('banner')
+            .getByRole('button', { name: /^Checklist/ })
+            .click();
         const checklist = page.getByRole('dialog', { name: 'Before you publish' });
         await expect(checklist.getByText('Must fix before publishing · 1')).toBeVisible();
         await expect(
@@ -609,7 +613,7 @@ test.describe('the element tree', () => {
         const menu = page.getByRole('navigation').first();
         for (const name of [
             'Home page',
-            'Product page',
+            'Theme Builder',
             'Sales pages',
             'Pages',
             'Menus',
@@ -727,15 +731,9 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [section] });
         await signIn(page, 'en');
         await openEditor(page);
-        await page
-            .getByRole('list', { name: 'Sections' })
-            .getByRole('button', { name: /^Free section/ })
-            .first()
-            .click();
-        await page.getByRole('button', { name: 'Add a layout or element' }).click();
 
-        // By name, in either language.
-        const search = page.getByRole('searchbox', { name: 'Search elements' });
+        // The Add panel opens on Elements. By name, in either language.
+        const search = page.getByRole('searchbox', { name: 'Search elements, sections, pages' });
         await search.fill('accord');
         await expect(page.getByRole('button', { name: 'Accordion', exact: true })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Heading', exact: true })).toHaveCount(0);
@@ -812,7 +810,8 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [banner, createSection('faq')] });
         await signIn(page, 'en');
         await openEditor(page);
-        const list = page.getByRole('list', { name: 'Sections' });
+        await openStructure(page);
+        const list = sectionsOf(page);
 
         // Saved as a linked section: the one it came from is linked too.
         await page.getByRole('button', { name: /^Actions for Offer banner/ }).click();
@@ -833,20 +832,23 @@ test.describe('the element tree', () => {
         await page.getByRole('menuitem', { name: 'Save page to my library' }).click();
         await page.locator('#saved-page-name').fill(`Page ${tag}`);
         await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await expect(page.getByText('Saved. Find it under Add section → My library.')).toBeVisible();
+        await expect(page.getByText('Saved. Find it under Add → Pages.')).toBeVisible();
 
-        // My library finds them: by kind, by name, favourites on top.
-        await page.getByRole('button', { name: 'Add section' }).first().click();
-        await page.getByRole('tab', { name: 'My library' }).click();
+        // The Add panel finds them: sections under Sections, pages under Pages, by name.
+        await page.getByRole('button', { name: 'Back to Add' }).click();
+        const panel = page.locator('aside');
         const linked = page.getByRole('button', { name: `Add linked: Strip ${tag}` });
         const saved = page.getByRole('button', { name: `Use this page: Page ${tag}` });
-        await expect(linked).toBeVisible();
+        await panel.getByRole('tab', { name: 'Pages', exact: true }).click();
         await expect(saved).toBeVisible();
-        await page.getByRole('radio', { name: /^Pages/ }).click();
         await expect(linked).toHaveCount(0);
-        await page.getByRole('radio', { name: /^All/ }).click();
-        await page.getByRole('searchbox', { name: 'Search my library' }).fill(`strip ${tag}`);
+        await panel.getByRole('tab', { name: 'Sections', exact: true }).click();
+        await expect(linked).toBeVisible();
+        await panel.getByRole('searchbox', { name: 'Search elements, sections, pages' }).fill(`strip ${tag}`);
+        await expect(linked).toBeVisible();
+        await panel.getByRole('tab', { name: /^Pages/ }).click();
         await expect(saved).toHaveCount(0);
+        await panel.getByRole('tab', { name: /^Sections/ }).click();
         await page.getByRole('button', { name: `Mark as favourite: Strip ${tag}` }).click();
         await expect(
             page.getByRole('button', { name: `Remove from favourites: Strip ${tag}` }),
@@ -884,9 +886,9 @@ test.describe('the element tree', () => {
         await setDraft(admin, 'home', { sections: [section] });
         await signIn(page, 'en');
         await openEditor(page);
-        await page
-            .getByRole('list', { name: 'Sections' })
-            .getByRole('button', { name: /^Free section/ })
+        await openStructure(page);
+        await sectionsOf(page)
+            .getByRole('button', { name: /^Section/ })
             .first()
             .click();
 
@@ -894,7 +896,7 @@ test.describe('the element tree', () => {
         await layersOf(page)
             .getByRole('button', { name: `Heading First ${tag}` })
             .click();
-        await page.getByRole('tab', { name: 'Design' }).last().click();
+        await page.getByRole('tab', { name: 'Style' }).last().click();
         await page.getByRole('button', { name: 'Save as a new style' }).click();
         await page.getByRole('textbox', { name: 'Name of the style' }).fill(`Red ${tag}`);
         await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -905,7 +907,7 @@ test.describe('the element tree', () => {
         await layersOf(page)
             .getByRole('button', { name: `Heading Second ${tag}` })
             .click();
-        await page.getByRole('tab', { name: 'Design' }).last().click();
+        await page.getByRole('tab', { name: 'Style' }).last().click();
         await page.getByLabel('Saved style').selectOption({ label: `Red ${tag}` });
         const red = 'rgb(179, 38, 30)';
         await expect(preview(page).getByRole('heading', { name: `Second ${tag}` })).toHaveCSS('color', red, {

@@ -45,8 +45,6 @@ let refreshWaiting = false;
  */
 let drag: { kind: 'node'; node: string; section: string; x: number; y: number; started: boolean } | null =
     null;
-/** A new element from the Add panel is over the page. */
-let draggingNew = false;
 /** The click that ends a drag selects nothing. */
 let swallowClick = false;
 /** The sections of the layout being edited, in order (the editor says which, redesign R5). */
@@ -281,17 +279,14 @@ window.addEventListener('message', event => {
         editable = data.uids.filter((uid): uid is string => typeof uid === 'string');
         placeEnd();
     } else if (data.type === 'drag-over' && typeof data.x === 'number' && typeof data.y === 'number') {
-        draggingNew = true;
         showLanding(landingAt(data.x, data.y, true));
         autoScroll(data.y);
     } else if (data.type === 'drop-at' && typeof data.x === 'number' && typeof data.y === 'number') {
         const spot = landingAt(data.x, data.y, true);
-        draggingNew = false;
         showLanding(null);
         if (spot) post({ type: 'drop', ...spot.drop });
         else post({ type: 'drag-end' });
     } else if (data.type === 'drag-leave' || data.type === 'drag-cancel') {
-        if (data.type === 'drag-cancel') draggingNew = false;
         showLanding(null);
     } else if (data.type === 'zoom' && typeof data.scale === 'number' && data.scale > 0) {
         // The editor shows this page scaled: the canvas's own controls keep their size on screen.

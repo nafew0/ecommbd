@@ -53,6 +53,8 @@ interface SectionListProps {
     onRemoved(): void;
     /** Right-click on a row (redesign R5): the item's menu at the pointer. */
     onContext?(sectionUid: string, nodeUid: string | null, x: number, y: number): void;
+    /** The section the Add panel is adding into: kept open, so what is added shows. */
+    reveal?: string | null;
 }
 
 const ERRORS = ['invalidUrl', 'invalidAnchor', 'invalidVideo', 'duplicateAnchor', 'tooManySections'];
@@ -83,7 +85,8 @@ export function SectionList(props: SectionListProps) {
      * opens when the merchant opens it, or on its own while it is selected.
      */
     const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-    const sectionOpen = (uid: string) => opened.has(uid) || (selected === uid && !collapsed.has(uid));
+    const sectionOpen = (uid: string) =>
+        opened.has(uid) || ((selected === uid || props.reveal === uid) && !collapsed.has(uid));
     const flip = (set: ReadonlySet<string>, uid: string, on: boolean) => {
         const next = new Set(set);
         if (on) next.add(uid);

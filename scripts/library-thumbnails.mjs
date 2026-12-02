@@ -158,7 +158,7 @@ async function main() {
                 for (let index = 0; index < (await sections.count()); index++) {
                     await sections.nth(index).scrollIntoViewIfNeeded();
                 }
-                await tab.evaluate(() => window.scrollTo(0, 0));
+                await tab.evaluate(() => globalThis.scrollTo(0, 0));
                 await tab
                     .waitForFunction(() => [...document.images].every(image => image.complete), null, {
                         timeout: 8000,
@@ -171,7 +171,12 @@ async function main() {
                 // A section whole; a page down to about two screens.
                 const height = Math.min(bottom - top, item.kind === 'page' ? 1600 : 1200);
                 const shot = await tab.screenshot({
-                    clip: { x: 0, y: top + (await tab.evaluate(() => window.scrollY)), width: 1280, height },
+                    clip: {
+                        x: 0,
+                        y: top + (await tab.evaluate(() => globalThis.scrollY)),
+                        width: 1280,
+                        height,
+                    },
                     fullPage: true,
                 });
                 await sharp(shot)

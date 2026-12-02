@@ -915,12 +915,20 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
             warnings={editor.warnings}
             language={language}
             selectedNode={selectedNode}
-            onSelect={uid => select(uid)}
-            onSelectNode={select}
+            // On a phone, choosing in Structure brings up that item's settings.
+            onSelect={uid => {
+                select(uid);
+                if (!wide) setSheet('panel');
+            }}
+            onSelectNode={(sectionUid, nodeUid) => {
+                select(sectionUid, nodeUid);
+                if (!wide) setSheet('panel');
+            }}
             onChange={editor.change}
             onAdd={() => openAdd(PAGE_END, 'sections')}
             onSaveForReuse={setSaving}
             onRemoved={() => toast.info(d.removed)}
+            reveal={addTarget.kind === 'inside' ? addTarget.section : null}
             onContext={(sectionUid, nodeUid, x, y) => {
                 select(sectionUid, nodeUid);
                 setContext({ section: sectionUid, node: nodeUid, x, y });
@@ -1184,35 +1192,6 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
 
                 {/* Live preview */}
                 <main className="flex min-w-0 flex-1 flex-col p-2 lg:p-4 lg:pt-2">
-                    {trying && (
-                        <div
-                            role="status"
-                            className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm text-white"
-                        >
-                            <span className="min-w-0 flex-1">{d.lib.trying(trying.name)}</span>
-                            <button
-                                type="button"
-                                className="min-h-8 rounded px-2.5 font-medium text-white/80 underline-offset-2 hover:text-white hover:underline"
-                                onClick={() => {
-                                    editor.change(trying.previous);
-                                    setTrying(null);
-                                    toast.info(d.lib.putBackDone);
-                                }}
-                            >
-                                {d.lib.putBack}
-                            </button>
-                            <button
-                                type="button"
-                                className="min-h-8 rounded bg-white px-3 font-medium text-ink hover:bg-white/90"
-                                onClick={() => {
-                                    setTrying(null);
-                                    toast.success(d.lib.kept);
-                                }}
-                            >
-                                {d.lib.keep}
-                            </button>
-                        </div>
-                    )}
                     {/* The canvas's own controls: the panel, its size, and the page alone. */}
                     <div className="mb-2 hidden items-center gap-1 text-xs lg:flex">
                         {!expanded && !panelCollapsed && (
@@ -1285,6 +1264,36 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                             onFit={setFit}
                         />
                     </div>
+                    {/* Below the page, where the notices at the top never cover it. */}
+                    {trying && (
+                        <div
+                            role="status"
+                            className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-ink px-3 py-2 text-sm text-white"
+                        >
+                            <span className="min-w-0 flex-1">{d.lib.trying(trying.name)}</span>
+                            <button
+                                type="button"
+                                className="min-h-8 rounded px-2.5 font-medium text-white/80 underline-offset-2 hover:text-white hover:underline"
+                                onClick={() => {
+                                    editor.change(trying.previous);
+                                    setTrying(null);
+                                    toast.info(d.lib.putBackDone);
+                                }}
+                            >
+                                {d.lib.putBack}
+                            </button>
+                            <button
+                                type="button"
+                                className="min-h-8 rounded bg-white px-3 font-medium text-ink hover:bg-white/90"
+                                onClick={() => {
+                                    setTrying(null);
+                                    toast.success(d.lib.kept);
+                                }}
+                            >
+                                {d.lib.keep}
+                            </button>
+                        </div>
+                    )}
                 </main>
             </div>
 

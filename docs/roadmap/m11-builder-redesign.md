@@ -451,6 +451,14 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 4. A real-mouse pass of what the session changed, locally and (from R5) on store1.
 5. Screenshots at 1440 × 900 and 390 × 844 attached to the session's notes below.
 
+## Final check of R1–R7 (2026-12-03)
+
+- Lint, type checks and every unit suite pass (1,463 tests); the core's sections e2e passes (19), including the hidden-page preview and the Error 404 layout.
+- Browser suites on a seeded test store (spare ports): builder, sections, system pages, sales pages, content, admin, media library and storefront pass (90 + 48 + 7, the rest skipped by design per device); the visual baselines pass (16). Updated for the new screens: Structure opened from the top bar, the Add panel's tabs, Style instead of Design, a real pointer drag from the panel, the Theme Builder.
+- Found and fixed while testing: the try-a-design bar sat under the notices (moved below the page); Structure now keeps open the section being added into; choosing in Structure on a phone opens that item's settings.
+- By hand in Chrome (local admin): a two-column layout, a heading and a button added to an empty page, the button dragged by its body into the other column, a Text tile dragged from the panel into a column, right-click Duplicate, the column divider dragged to 75/25, real pictures and the hover preview in the Sections tab.
+- Not checked yet: Safari, a trackpad, store1 (not deployed), the speed suite (it builds its own core); R8 (tour text review, help, usability check, rollout) is still to do.
+
 ## Status
 
 | Session | Status | Notes |

@@ -2269,11 +2269,11 @@ export const en = {
             saveLinked: 'Linked section',
             saveLinkedHint:
                 'One section on many pages: change it once and every page that uses it shows the change. Good for a campaign strip or delivery info.',
-            savedLinked: 'Saved as a linked section. Add it to other pages from Add section → My library.',
+            savedLinked: 'Saved as a linked section. Add it to other pages from Add → Sections.',
             savePage: 'Save page to my library',
             savePageTitle: 'Save this page to my library',
             savePageHint: 'All of this page’s sections, to start another page from.',
-            pageSaved: 'Saved. Find it under Add section → My library.',
+            pageSaved: 'Saved. Find it under Add → Pages.',
             linkedBadge: 'Linked',
             linkedTitle: 'Linked section',
             linkedBody:
@@ -2286,7 +2286,7 @@ export const en = {
         deleteSaved: 'Delete',
         saveSectionTitle: 'Save this section to my library',
         saveSectionName: 'Name',
-        sectionSaved: 'Saved. Find it under Add section → My library.',
+        sectionSaved: 'Saved. Find it under Add → Sections.',
         templates: 'Templates',
         templatesDescription:
             'A layout made for your kind of shop. It fills itself with your own products and categories; then change anything.',
@@ -2436,7 +2436,7 @@ export const en = {
             },
         },
         tree: {
-            add: 'Add a layout or element',
+            add: 'Add to this section',
             addInside: 'Add inside',
             empty: 'This section is empty. Start with a layout, or add one element.',
             allElements: 'This section',

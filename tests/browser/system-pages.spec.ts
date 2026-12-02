@@ -168,13 +168,25 @@ test.describe('system pages', () => {
         page.setDefaultTimeout(8000);
         await setDraft(admin, 'checkout', defaultSystemLayout());
         await signIn(page, 'en');
+        // Online store → Theme Builder (redesign R7): a card for each of the eight parts.
         await page.goto('/admin/store');
-        await expect(page.getByRole('heading', { name: 'Shop pages' })).toBeVisible();
-        await page.getByRole('link', { name: /^Checkout/ }).click();
+        await page
+            .getByRole('main')
+            .getByRole('link', { name: /^Theme Builder/ })
+            .click();
+        await expect(page).toHaveURL(/\/store\/theme-builder$/);
+        await expect(page.getByRole('heading', { name: 'Theme Builder', level: 1 })).toBeVisible();
+        await expect(page.locator('[data-part]')).toHaveCount(8);
+        await expect(page.locator('[data-part="notfound"]')).toContainText('Error 404');
+        await page
+            .getByRole('link', { name: /^Checkout/ })
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/store\/design\/checkout$/);
 
         // The block is named for this page, explains itself, and can't be copied.
-        const list = page.getByRole('list', { name: 'Sections' });
+        await page.getByRole('button', { name: 'Structure', exact: true }).click();
+        const list = page.getByRole('region', { name: 'Structure' }).getByRole('list', { name: 'Sections' });
         await list
             .getByRole('button', { name: /^Checkout form/ })
             .first()
@@ -196,5 +208,21 @@ test.describe('system pages', () => {
         expect(bdPageLayout.hasChanges).toBe(true);
         expect(errors).toEqual([]);
         await setDraft(admin, 'checkout', defaultSystemLayout());
+    });
+
+    test('the Error 404 page has the merchant’s sections around the not-found message', async ({
+        isMobile,
+    }) => {
+        test.skip(isMobile, 'Once is enough');
+        const marker = `lost${run}`;
+        const above = createSection('rich-text');
+        above.settings.heading = { bn: marker, en: marker };
+        await publishLayout(admin, 'notfound', { sections: [above, ...defaultSystemLayout().sections] });
+        const missing = `${SITE}/en/no-such-page-${run}/`;
+        const html = await waitForStorefront(missing, body => body.includes(marker));
+        // Still a 404, with the store's own message below the merchant's section.
+        expect((await fetch(missing)).status).toBe(404);
+        expect(html.indexOf(marker)).toBeLessThan(html.indexOf('class="missing"'));
+        await publishLayout(admin, 'notfound', defaultSystemLayout());
     });
 });

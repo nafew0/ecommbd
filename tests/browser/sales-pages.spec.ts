@@ -175,7 +175,10 @@ test.describe('sales pages', () => {
         await expect(preview.locator('body[data-preview="editor"]')).toBeAttached({ timeout: 15_000 });
         // The template took the product's name.
         await expect(preview.locator('.sales-headline')).toContainText('Sales test honey');
+        // The section is chosen in Structure (redesign R2); the Add panel's tiles would add another.
+        await page.getByRole('button', { name: 'Structure', exact: true }).click();
         await page
+            .getByRole('region', { name: 'Structure' })
             .getByRole('button', { name: /^Sales hero/ })
             .first()
             .click();

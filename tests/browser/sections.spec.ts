@@ -82,12 +82,29 @@ async function openEditor(page: Page, path = '/admin/store/design/home') {
 
 const preview = (page: Page) => page.frameLocator(`iframe[title="${PREVIEW}"]`);
 
+/** Structure (redesign R2): the floating window with the page's sections; it starts closed. */
+const sectionsOf = (page: Page) =>
+    page.getByRole('region', { name: 'Structure' }).getByRole('list', { name: 'Sections' });
+async function openStructure(page: Page) {
+    if (!(await sectionsOf(page).isVisible())) {
+        await page.getByRole('button', { name: 'Structure', exact: true }).click();
+    }
+    await expect(sectionsOf(page)).toBeVisible();
+}
+
+/** A plain section kind from the Add panel's Sections tab (redesign R3), below the selected one. */
 async function addFromLibrary(page: Page, name: string | RegExp) {
-    await page.getByRole('button', { name: 'Add section', exact: true }).last().click();
-    // The library opens on the ready sections (phase 59); the plain section types are one tab on.
-    const library = page.getByRole('dialog', { name: 'Add a section' });
-    await library.getByRole('tab', { name: 'Sections', exact: true }).click();
-    await library.getByRole('button', { name }).first().click();
+    const back = page.getByRole('button', { name: 'Back to Add' });
+    if (await back.isVisible()) await back.click();
+    const panel = page.locator('aside');
+    await panel.getByRole('tab', { name: 'Sections', exact: true }).click();
+    await panel
+        .getByRole('region', { name: 'Start from an empty section of a kind' })
+        .getByRole('button', { name })
+        .first()
+        .click();
+    // The new section is selected: the panel shows its settings.
+    await expect(page.getByRole('button', { name: 'Back to Add' })).toBeVisible();
 }
 
 test.describe('sections and the page editor', () => {
@@ -118,7 +135,10 @@ test.describe('sections and the page editor', () => {
         await setDraft(admin, 'home', { sections: [] });
         await signIn(page, 'en');
         await openEditor(page);
-        await expect(page.getByText('No sections yet')).toBeVisible();
+        // An empty page says so on the page itself, with the ways to start (redesign R5).
+        await expect(preview(page).getByText('This page is empty. Start here:')).toBeVisible({
+            timeout: 15_000,
+        });
 
         await addFromLibrary(page, /^Hero/);
         const title = `Eid panjabi ${unique()}`;
@@ -132,9 +152,11 @@ test.describe('sections and the page editor', () => {
         ]) {
             await addFromLibrary(page, name);
         }
-        await expect(page.getByRole('list', { name: 'Sections' }).getByRole('listitem')).toHaveCount(6);
+        await openStructure(page);
+        await expect(sectionsOf(page).getByRole('listitem')).toHaveCount(6);
 
-        // The preview is the real storefront, in phone view, showing the draft.
+        // The preview is the real storefront, here in phone view, showing the draft.
+        await page.getByRole('radio', { name: 'Phone', exact: true }).first().click();
         const frame = page.locator(`iframe[title="${PREVIEW}"]`);
         await expect(frame).toHaveJSProperty('offsetWidth', 390);
         await expect(preview(page).getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
@@ -166,6 +188,7 @@ test.describe('sections and the page editor', () => {
         // The home page's first heading is its h1.
         const titles = () => preview(page).locator('main .section-title').allTextContents();
         await expect.poll(titles).toEqual([first, second]);
+        await openStructure(page);
 
         await page.getByRole('button', { name: `Drag to reorder: Rich text` }).first().focus();
         await page.keyboard.press('ArrowDown');
@@ -173,7 +196,7 @@ test.describe('sections and the page editor', () => {
 
         await page.getByRole('button', { name: 'Hide: Rich text' }).first().click();
         await expect.poll(titles, { timeout: 10_000 }).toEqual([first]);
-        await expect(page.getByRole('list', { name: 'Sections' }).getByText('Hidden')).toBeVisible();
+        await expect(sectionsOf(page).getByText('Hidden')).toBeVisible();
 
         // Ctrl+Z outside text fields undoes the last change.
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -295,7 +318,7 @@ test.describe('sections and the page editor', () => {
         await visitor.close();
     });
 
-    test('the editor works on a phone: sections and preview are tabs, settings open over the list', async ({
+    test('the editor works on a phone: the page fills the screen, Structure and settings open as a sheet', async ({
         page,
         isMobile,
     }) => {
@@ -304,10 +327,13 @@ test.describe('sections and the page editor', () => {
         await setDraft(admin, 'home', { sections: [heading(`Before ${unique()}`)] });
         await signIn(page, 'en');
         await page.goto('/admin/store/design/home');
+        await page.getByRole('button', { name: 'Structure', exact: true }).click();
         await page.getByRole('list', { name: 'Sections' }).getByText('Rich text').click();
         await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(title);
-        await page.getByRole('button', { name: 'Preview of the page' }).click();
+        // The page stays in view above the sheet; dragging the handle down closes it.
         await expect(preview(page).getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
+        await page.getByRole('button', { name: 'Back to Add' }).click();
+        await expect(page.getByRole('tab', { name: 'Elements', exact: true })).toBeVisible();
     });
 
     test('the product page template adds sections below every product, and pages get their own', async ({
@@ -418,11 +444,7 @@ async function editorAs(browser: Browser, user?: { email: string; password: stri
 }
 
 async function selectFirstSection(page: Page) {
-    await page
-        .getByRole('list', { name: 'Sections' })
-        .getByRole('listitem')
-        .first()
-        .getByText('Rich text')
-        .click();
+    await openStructure(page);
+    await sectionsOf(page).getByRole('listitem').first().getByText('Rich text').click();
     await expect(page.getByRole('textbox', { name: 'Heading', exact: true })).toBeVisible();
 }
