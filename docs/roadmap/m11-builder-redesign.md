@@ -455,7 +455,7 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 | Session | Status | Notes |
 |---|---|---|
 | R1 | Done 2026-12-03 | Hidden pages preview (B1), selection (B2), "Design this page" (B5), computer view by default, sections folded, no empty right panel, toolbar keeps its size |
-| R2 | Not started | |
+| R2 | Done 2026-12-03 | One left panel (Add / Edit header with breadcrumb and actions), no right panel, Structure window (Ctrl/⌘+I, remembered), phone bottom sheet, panel rail, new tour |
 | R3 | Not started | |
 | R4 | Not started | |
 | R5 | Not started | |

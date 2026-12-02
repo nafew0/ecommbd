@@ -393,7 +393,7 @@ document.addEventListener('focusout', event => {
 });
 
 /** Keys the editor acts on, sent on when the frame has the keyboard. */
-const EDITOR_KEYS = ['z', 'y', 's', 'c', 'v', 'd'];
+const EDITOR_KEYS = ['z', 'y', 's', 'c', 'v', 'd', 'i'];
 document.addEventListener('keydown', event => {
     if (editing) {
         if (event.key === 'Enter') {

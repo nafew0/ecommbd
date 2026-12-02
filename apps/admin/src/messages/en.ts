@@ -2082,6 +2082,25 @@ export const en = {
         addAsSynonym: 'Add as synonym',
     },
     design: {
+        panel: {
+            addTitle: 'Add to your page',
+            backToAdd: 'Back to Add',
+            path: 'Where it is',
+            structure: 'Structure',
+            structureShortcut: 'Ctrl+I',
+            closeStructure: 'Close Structure',
+            moveStructure: 'Drag to move',
+            hidePanel: 'Hide panel',
+            showPanel: 'Show panel',
+            openAdd: 'Add',
+            onThisPage: 'On this page',
+            noSections: 'Nothing on this page yet.',
+            sheet: 'Editing panel',
+            sheetHandle: 'Drag up for more, down to close',
+            close: 'Close',
+            selectParent: 'Select what holds it',
+            actions: (name: string) => `More for ${name}`,
+        },
         homePage: 'Home page',
         productPage: 'Product page',
         productPageHint: 'Sections below every product',
@@ -2340,21 +2359,21 @@ export const en = {
                 title: 'This is your page editor',
                 body: 'Five short steps show you how to build a page. It takes under a minute, and you can skip it any time.',
             },
-            editorSections: {
-                title: 'Your page, top to bottom',
-                body: 'A page is a list of sections. Add one, drag to reorder, hide or remove. A free section also shows its layers here.',
+            editorPanel: {
+                title: 'Add, then change',
+                body: 'This panel adds elements, sections and whole pages. Click something on the page and the same panel shows its settings; the arrow takes you back.',
             },
             editorCanvas: {
                 title: 'Your real store, live',
-                body: 'Click anything to select it. In a free section, double-click words to change them right on the page.',
+                body: 'Click anything to select it. Double-click words to change them right on the page.',
             },
-            editorSettings: {
-                title: 'Settings for what you selected',
-                body: 'Content first: words, photos, products. Design and Advanced are there when you want more control.',
+            editorStructure: {
+                title: 'The page’s structure',
+                body: 'Open Structure (Ctrl+I) to see every section and element in order, rename, hide or move them.',
             },
             editorDevices: {
                 title: 'Phone, tablet, computer',
-                body: 'Most shoppers buy on a phone, so the preview starts there. Switch to check the other sizes, and style each one separately.',
+                body: 'Most shoppers buy on a phone: check the phone view before you publish. Each size can be styled on its own.',
             },
             editorPublish: {
                 title: 'Publish when you’re ready',

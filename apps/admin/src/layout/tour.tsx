@@ -22,7 +22,7 @@ export const TOUR_STEPS: TourStep[] = [
 
 const DONE_KEY = 'ecommbd-admin-tour-done';
 /** The page editor has a tour of its own (phase 62), remembered separately. */
-export const EDITOR_TOUR_KEY = 'ecommbd-editor-tour-done';
+export const EDITOR_TOUR_KEY = 'ecommbd-editor-tour-done-r2';
 
 /** A tour starts by itself once per device, and never for automated browsers (the tests). */
 export function shouldStartTour(key = DONE_KEY): boolean {

@@ -41,6 +41,8 @@ interface CanvasOptions {
     /** Opens the picker of a container (null: the section's own) in the settings panel. */
     addInside(nodeUid: string | null): void;
     toggleExpanded(): void;
+    /** Opens or closes the Structure window (redesign R2). */
+    toggleStructure(): void;
     showShortcuts(): void;
     expanded: boolean;
     /** Messages for toasts: `refused` by code, and a few fixed ones. */
@@ -160,6 +162,7 @@ export function useCanvas(o: CanvasOptions) {
             else if (key === 'c') copy();
             else if (key === 'v') paste();
             else if (key === 'd') duplicate();
+            else if (key === 'i') o.toggleStructure();
             else return false;
             return true;
         }

@@ -12,15 +12,7 @@ import { useI18n } from '../../lib/i18n';
 import { AnimatePresence, expand, m, rise } from '../../lib/motion';
 import { useToast } from '../../lib/toast';
 import type { LayoutWarning } from './design-api';
-import {
-    duplicateNode,
-    insertNode,
-    moveNode,
-    nodeName,
-    nodePath,
-    removeNode,
-    updateNode,
-} from './document-ops';
+import { insertNode, moveNode, nodeName } from './document-ops';
 import { ElementIcon } from './element-icon';
 import { ElementPicker } from './element-picker';
 import type { Language } from './field-controls';
@@ -183,9 +175,6 @@ export function NodeTree(props: NodeTreeProps) {
 
     if (current) {
         const { node } = current;
-        const siblings = current.parent?.children ?? nodes;
-        const index = siblings.indexOf(node);
-        const path = nodePath(nodes, node.uid);
         const general = warnings.filter(
             item =>
                 item.sectionId === section.uid &&
@@ -194,90 +183,6 @@ export function NodeTree(props: NodeTreeProps) {
         );
         return (
             <m.div key={node.uid} {...rise} className="space-y-5">
-                <nav aria-label={t.path} className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">
-                    <button
-                        type="button"
-                        onClick={() => setSelected(null)}
-                        className="-ml-1 flex min-h-8 items-center gap-1 rounded px-1 font-medium text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-                    >
-                        <ElementIcon name="back" className="size-4" />
-                        {t.allElements}
-                    </button>
-                    {path.slice(0, -1).map(parent => (
-                        <span key={parent.uid} className="flex items-center gap-1 text-ink-muted">
-                            <span aria-hidden>/</span>
-                            <button
-                                type="button"
-                                onClick={() => setSelected(parent.uid)}
-                                className="min-h-8 rounded px-0.5 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-                            >
-                                {nodeName(parent, ui)}
-                            </button>
-                        </span>
-                    ))}
-                </nav>
-                <div className="flex items-center gap-2">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded bg-surface-muted text-ink">
-                        <ElementIcon name={node.type} className="size-4.5" />
-                    </span>
-                    <h3 className="min-w-0 flex-1 truncate font-semibold">{nodeName(node, ui)}</h3>
-                    <IconButton
-                        aria-label={node.hidden ? d.show : d.hide}
-                        title={node.hidden ? d.show : d.hide}
-                        onClick={() =>
-                            onChange(
-                                updateNode(document, section.uid, node.uid, item => ({
-                                    ...item,
-                                    hidden: !item.hidden,
-                                })),
-                            )
-                        }
-                    >
-                        <ElementIcon name={node.hidden ? 'eye-off' : 'eye'} className="size-4" />
-                    </IconButton>
-                    <IconButton
-                        aria-label={d.moveUp}
-                        title={d.moveUp}
-                        disabled={index === 0}
-                        onClick={() => onChange(moveNode(document, section.uid, node.uid, -1))}
-                    >
-                        <ElementIcon name="up" className="size-4" />
-                    </IconButton>
-                    <IconButton
-                        aria-label={d.moveDown}
-                        title={d.moveDown}
-                        disabled={index === siblings.length - 1}
-                        onClick={() => onChange(moveNode(document, section.uid, node.uid, 1))}
-                    >
-                        <ElementIcon name="down" className="size-4" />
-                    </IconButton>
-                    <IconButton
-                        aria-label={d.duplicate}
-                        title={d.duplicate}
-                        onClick={() => {
-                            const result = duplicateNode(document, section.uid, node.uid);
-                            if (result.refused) {
-                                toast.error(t.refused[result.refused] ?? result.refused);
-                                return;
-                            }
-                            onChange(result.document);
-                            if (result.copy) setSelected(result.copy.uid);
-                        }}
-                    >
-                        <ElementIcon name="copy" className="size-4" />
-                    </IconButton>
-                    <IconButton
-                        tone="danger"
-                        aria-label={d.remove}
-                        title={d.remove}
-                        onClick={() => {
-                            onChange(removeNode(document, section.uid, node.uid));
-                            setSelected(current.parent?.uid ?? null);
-                        }}
-                    >
-                        <ElementIcon name="trash" className="size-4" />
-                    </IconButton>
-                </div>
                 {general.length > 0 && (
                     <ul className="space-y-1 rounded-md border border-line-strong bg-surface-muted px-3 py-2 text-sm text-danger">
                         {general.map(item => (

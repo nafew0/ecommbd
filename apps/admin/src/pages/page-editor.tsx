@@ -29,8 +29,12 @@ import {
     Maximize2,
     Minimize2,
     History,
+    ListTree,
     LoaderCircle,
     Monitor,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Plus,
     Redo2,
     Rocket,
     Settings2,
@@ -72,6 +76,7 @@ import {
     sectionLabel,
     updateSection,
 } from '../components/design/document-ops';
+import { BottomSheet, EditHeader } from '../components/design/editor-panel';
 import { IconButton } from '../components/design/icon-button';
 import {
     type Device,
@@ -84,6 +89,7 @@ import { SectionForm } from '../components/design/section-form';
 import { SectionIcon } from '../components/design/section-icon';
 import { SalesSettingsPanel } from '../components/design/sales-settings';
 import { RowMenu, SectionList } from '../components/design/section-list';
+import { StructureWindow, useStructureWindow } from '../components/design/structure-window';
 import { useCanvas } from '../components/design/use-canvas';
 import { useLayoutEditor } from '../components/design/use-layout-editor';
 import { Button } from '../components/ui/button';
@@ -92,9 +98,9 @@ import { PageSkeleton } from '../components/ui/misc';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { useConfirm } from '../lib/confirm';
-import { useFormat } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { AnimatePresence, m as motionTag } from '../lib/motion';
 import { useMediaQuery } from '../lib/use-media-query';
 
 /**
@@ -167,9 +173,9 @@ function initialDevice(): Device {
 /** The editor's tour, in this order: each step after the welcome points at its `data-tour` part. */
 const EDITOR_TOUR = [
     'welcome',
-    'editorSections',
+    'editorPanel',
     'editorCanvas',
-    'editorSettings',
+    'editorStructure',
     'editorDevices',
     'editorPublish',
 ] as const;
@@ -177,9 +183,9 @@ const EDITOR_TOUR = [
 function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: string }) {
     const { messages: m, language: ui } = useI18n();
     const d = m.design;
+    const p = d.panel;
     const toast = useToast();
     const confirm = useConfirm();
-    const format = useFormat();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const editor = useLayoutEditor(initial);
@@ -226,7 +232,11 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         markTourDone(EDITOR_TOUR_KEY);
         setTourOpen(false);
     }, []);
-    const [mobileTab, setMobileTab] = useState<'sections' | 'preview'>('sections');
+    /** Phones: what the sheet over the page shows (null: closed). */
+    const [sheet, setSheet] = useState<'panel' | 'structure' | null>(null);
+    /** Computers: the panel folded to a narrow rail (by default on narrow computer screens). */
+    const [panelCollapsed, setPanelCollapsed] = useState(() => window.innerWidth < 1150);
+    const structure = useStructureWindow();
     const [library, setLibrary] = useState<null | LibraryTab>(null);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
@@ -313,6 +323,8 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         },
         addInside: uid => setAddInside({ uid, at: Date.now() }),
         toggleExpanded: () => setExpanded(value => !value),
+        toggleStructure: () =>
+            wide ? structure.toggle() : setSheet(open => (open === 'structure' ? null : 'structure')),
         showShortcuts: () => setShortcutsOpen(true),
         expanded,
         say: {
@@ -373,10 +385,10 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         }
         if (message.type === 'select' && typeof message.uid === 'string') {
             select(message.uid, typeof message.node === 'string' ? message.node : null);
-            setMobileTab('sections');
+            setSheet('panel');
         }
         if (message.type === 'expired') void link.refetch();
-        if (canvas.onMessage(message) && message.type === 'add-inside') setMobileTab('sections');
+        if (canvas.onMessage(message) && message.type === 'add-inside') setSheet('panel');
     };
 
     // Shortcuts (the list is under "?"), outside text fields, which keep their own keys. The
@@ -469,7 +481,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 const first = result.errors.find(error => error.sectionId);
                 if (first) {
                     select(first.sectionId, first.blockId ?? null);
-                    setMobileTab('sections');
+                    setSheet('panel');
                 }
             }
         } catch {
@@ -580,6 +592,95 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
     ];
 
     const definition = selectedSection ? sectionDefinition(selectedSection.type) : undefined;
+
+    // The panel's mode follows the selection: Add with nothing selected, Edit otherwise.
+    const panelMode: 'add' | 'edit' | 'page' =
+        selectedSection && definition ? 'edit' : pageSettings && salesPage.data ? 'page' : 'add';
+    const panelBody =
+        panelMode === 'edit' && selectedSection ? (
+            <>
+                <EditHeader
+                    document={document}
+                    section={selectedSection}
+                    nodeUid={selectedNode}
+                    onBack={() => select(null)}
+                    onSelect={select}
+                    onChange={editor.change}
+                    onSaveForReuse={setSaving}
+                    onRemoved={() => {
+                        select(null);
+                        toast.info(d.removed);
+                    }}
+                />
+                <div className="relative min-h-0 flex-1 overflow-y-auto">
+                    <SectionForm
+                        key={selectedSection.uid}
+                        section={selectedSection}
+                        document={document}
+                        language={language}
+                        warnings={editor.warnings}
+                        layoutType={layout.type}
+                        onChange={editor.change}
+                        landing={landing}
+                        device={device === 'desktop' ? 'base' : device}
+                        onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
+                        node={selectedNode}
+                        onNode={uid => setSelectedNode(uid)}
+                        addInside={addInside}
+                        onDragNew={canvas.dragNew}
+                    />
+                </div>
+            </>
+        ) : panelMode === 'page' && salesPage.data ? (
+            <>
+                <PanelHeader
+                    title={d.pageSettings}
+                    type="settings"
+                    onClose={() => setPageSettings(false)}
+                    closeLabel={m.common.close}
+                />
+                <div className="relative min-h-0 flex-1 overflow-y-auto">
+                    <SalesSettingsPanel page={salesPage.data} language={language} onSaved={onSalesSaved} />
+                </div>
+            </>
+        ) : (
+            <PageSummary
+                document={document}
+                language={language}
+                onSelect={uid => select(uid)}
+                onAdd={() => setLibrary('ready')}
+                onTemplate={isSystemLayout(layout.type) ? undefined : () => setLibrary('templates')}
+            />
+        );
+    const panel = (
+        <AnimatePresence mode="wait" initial={false}>
+            <motionTag.div
+                key={panelMode === 'edit' ? `edit-${selected}` : panelMode}
+                initial={{ opacity: 0, x: panelMode === 'add' ? -10 : 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+                className="flex min-h-0 flex-1 flex-col"
+            >
+                {panelBody}
+            </motionTag.div>
+        </AnimatePresence>
+    );
+    const structureList = (
+        <SectionList
+            document={document}
+            selected={selected}
+            warnings={editor.warnings}
+            language={language}
+            selectedNode={selectedNode}
+            onSelect={uid => select(uid)}
+            onSelectNode={select}
+            onChange={editor.change}
+            onAdd={() => setLibrary('ready')}
+            onSaveForReuse={setSaving}
+            onRemoved={() => toast.info(d.removed)}
+        />
+    );
 
     return (
         <div className="flex h-dvh flex-col bg-surface-muted text-ink">
@@ -743,13 +844,23 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                             onClick={() => {
                                 select(null);
                                 setPageSettings(!pageSettings);
-                                setMobileTab('sections');
+                                setSheet('panel');
                             }}
                         >
                             <Settings2 className="size-4" aria-hidden />
                             <span className="hidden sm:inline">{d.pageSettings}</span>
                         </Button>
                     )}
+                    <IconButton
+                        aria-label={p.structure}
+                        title={`${p.structure} (${p.structureShortcut})`}
+                        aria-pressed={structure.open}
+                        data-tour="editorStructure"
+                        onClick={structure.toggle}
+                        className={cn('hidden lg:flex', structure.open && 'bg-accent-soft text-accent')}
+                    >
+                        <ListTree className="size-4" aria-hidden />
+                    </IconButton>
                     <RowMenu label={d.more} items={moreItems} />
                     <Button
                         variant="secondary"
@@ -783,97 +894,42 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 </div>
             </header>
 
-            <div className="flex min-h-0 flex-1">
-                {/* Sections (and, on phones, the selected section's settings over them) */}
-                <aside
-                    data-tour="editorSections"
-                    className={cn(
-                        'flex w-full min-w-0 flex-col border-r border-line bg-surface lg:w-[300px] lg:shrink-0',
-                        mobileTab === 'preview' && 'max-lg:hidden',
-                        expanded && 'lg:hidden',
-                    )}
-                >
-                    {selectedSection && definition && !wide ? (
-                        <div className="flex min-h-0 flex-1 flex-col">
-                            <PanelHeader
-                                title={sectionLabel(selectedSection, ui).name}
-                                type={selectedSection.type}
-                                onClose={() => select(null)}
-                                closeLabel={d.back}
-                            />
-                            <div className="relative min-h-0 flex-1 overflow-y-auto">
-                                <SectionForm
-                                    section={selectedSection}
-                                    document={document}
-                                    language={language}
-                                    warnings={editor.warnings}
-                                    layoutType={layout.type}
-                                    onChange={editor.change}
-                                    landing={landing}
-                                    device={device === 'desktop' ? 'base' : device}
-                                    onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
-                                    node={selectedNode}
-                                    onNode={uid => setSelectedNode(uid)}
-                                    addInside={addInside}
-                                    onDragNew={canvas.dragNew}
-                                />
-                            </div>
-                        </div>
-                    ) : null}
-                    {pageSettings && salesPage.data && !wide ? (
-                        <div className="flex min-h-0 flex-1 flex-col">
-                            <PanelHeader
-                                title={d.pageSettings}
-                                type="settings"
-                                onClose={() => setPageSettings(false)}
-                                closeLabel={d.back}
-                            />
-                            <div className="relative min-h-0 flex-1 overflow-y-auto">
-                                <SalesSettingsPanel
-                                    page={salesPage.data}
-                                    language={language}
-                                    onSaved={onSalesSaved}
-                                />
-                            </div>
-                        </div>
-                    ) : null}
-                    <div
-                        className={cn(
-                            'flex min-h-0 flex-1 flex-col',
-                            (selectedSection || (pageSettings && salesPage.data)) && !wide && 'hidden',
-                        )}
-                    >
-                        {document.sections.length === 0 ? (
-                            <EmptyLayout
-                                onAdd={() => setLibrary('ready')}
-                                onTemplate={() => setLibrary('templates')}
-                                canTemplate={!isSystemLayout(layout.type)}
-                            />
-                        ) : (
-                            <SectionList
-                                document={document}
-                                selected={selected}
-                                warnings={editor.warnings}
-                                language={language}
-                                selectedNode={selectedNode}
-                                onSelect={uid => select(uid)}
-                                onSelectNode={select}
-                                onChange={editor.change}
-                                onAdd={() => setLibrary('ready')}
-                                onSaveForReuse={setSaving}
-                                onRemoved={() => toast.info(d.removed)}
-                            />
-                        )}
+            <div className="relative flex min-h-0 flex-1">
+                {/* The one panel (redesign R2): Add with nothing selected, the selection's settings otherwise. */}
+                {wide && !expanded && panelCollapsed && (
+                    <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2">
+                        <IconButton
+                            aria-label={p.showPanel}
+                            title={p.showPanel}
+                            onClick={() => setPanelCollapsed(false)}
+                        >
+                            <PanelLeftOpen className="size-4" aria-hidden />
+                        </IconButton>
+                        <IconButton
+                            aria-label={p.openAdd}
+                            title={p.openAdd}
+                            onClick={() => {
+                                select(null);
+                                setPageSettings(false);
+                                setPanelCollapsed(false);
+                            }}
+                        >
+                            <Plus className="size-4" aria-hidden />
+                        </IconButton>
                     </div>
-                </aside>
+                )}
+                {wide && !expanded && !panelCollapsed && (
+                    <aside
+                        data-tour="editorPanel"
+                        aria-label={panelMode === 'add' ? p.addTitle : p.sheet}
+                        className="flex w-[320px] shrink-0 flex-col overflow-hidden border-r border-line bg-surface"
+                    >
+                        {panel}
+                    </aside>
+                )}
 
                 {/* Live preview */}
-                <main
-                    className={cn(
-                        'flex min-w-0 flex-1 flex-col p-2 lg:p-4 lg:pt-2',
-                        mobileTab === 'sections' && 'max-lg:hidden',
-                    )}
-                >
+                <main className="flex min-w-0 flex-1 flex-col p-2 lg:p-4 lg:pt-2">
                     {trying && (
                         <div
                             role="status"
@@ -903,10 +959,20 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                             </button>
                         </div>
                     )}
-                    {/* The canvas's own controls: its size, and the page alone without the panels. */}
-                    <div className="mb-2 hidden items-center justify-end gap-1 text-xs lg:flex">
+                    {/* The canvas's own controls: the panel, its size, and the page alone. */}
+                    <div className="mb-2 hidden items-center gap-1 text-xs lg:flex">
+                        {!expanded && !panelCollapsed && (
+                            <button
+                                type="button"
+                                onClick={() => setPanelCollapsed(true)}
+                                className="flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-ink-muted hover:bg-surface hover:text-ink"
+                            >
+                                <PanelLeftClose className="size-3.5" aria-hidden />
+                                {p.hidePanel}
+                            </button>
+                        )}
                         <div
-                            className="flex items-center rounded-md bg-surface text-ink-muted shadow-sm ring-1 ring-line"
+                            className="ml-auto flex items-center rounded-md bg-surface text-ink-muted shadow-sm ring-1 ring-line"
                             role="group"
                             aria-label={d.tree.zoom}
                         >
@@ -966,103 +1032,49 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                         />
                     </div>
                 </main>
-
-                {/* Selected section's settings (computers) */}
-                <aside
-                    data-tour="editorSettings"
-                    className={cn(
-                        'hidden w-[360px] shrink-0 flex-col border-l border-line bg-surface',
-                        !expanded && (selectedSection || (pageSettings && salesPage.data)) && 'lg:flex',
-                    )}
-                >
-                    {selectedSection && definition && wide ? (
-                        <>
-                            <PanelHeader
-                                title={sectionLabel(selectedSection, ui).name}
-                                type={selectedSection.type}
-                                onClose={() => select(null)}
-                                closeLabel={m.common.close}
-                            />
-                            <div className="relative min-h-0 flex-1 overflow-y-auto">
-                                <SectionForm
-                                    key={selectedSection.uid}
-                                    section={selectedSection}
-                                    document={document}
-                                    language={language}
-                                    warnings={editor.warnings}
-                                    layoutType={layout.type}
-                                    onChange={editor.change}
-                                    landing={landing}
-                                    device={device === 'desktop' ? 'base' : device}
-                                    onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
-                                    node={selectedNode}
-                                    onNode={uid => setSelectedNode(uid)}
-                                    addInside={addInside}
-                                    onDragNew={canvas.dragNew}
-                                />
-                            </div>
-                        </>
-                    ) : pageSettings && salesPage.data && wide ? (
-                        <>
-                            <PanelHeader
-                                title={d.pageSettings}
-                                type="settings"
-                                onClose={() => setPageSettings(false)}
-                                closeLabel={m.common.close}
-                            />
-                            <div className="relative min-h-0 flex-1 overflow-y-auto">
-                                <SalesSettingsPanel
-                                    page={salesPage.data}
-                                    language={language}
-                                    onSaved={onSalesSaved}
-                                />
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-                            <div className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
-                                <SectionIcon type="hero" className="size-6" />
-                            </div>
-                            <p className="font-medium">{d.noSelection}</p>
-                            <p className="text-sm text-ink-muted">{d.noSelectionHint}</p>
-                            {layout.publishedAt && (
-                                <p className="mt-4 text-xs text-ink-muted">
-                                    {d.versionMeta(
-                                        layout.publishedBy || d.someoneElse,
-                                        format.dateTime(layout.publishedAt),
-                                        digits(document.sections.length),
-                                    )}
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </aside>
             </div>
 
-            {/* Phones: switch between the sections and the preview */}
-            <nav className="flex shrink-0 border-t border-line bg-surface lg:hidden" aria-label={d.sections}>
-                {(
-                    [
-                        { key: 'sections', label: d.sections },
-                        { key: 'preview', label: d.previewTitle },
-                    ] as const
-                ).map(item => (
-                    <button
-                        key={item.key}
-                        type="button"
-                        aria-pressed={mobileTab === item.key}
-                        onClick={() => setMobileTab(item.key)}
-                        className={cn(
-                            'flex min-h-12 flex-1 items-center justify-center text-sm font-medium',
-                            mobileTab === item.key
-                                ? 'text-accent shadow-[inset_0_2px_0_0_#0f766e]'
-                                : 'text-ink-muted',
-                        )}
+            <AnimatePresence>
+                {wide && structure.open && !expanded && (
+                    <StructureWindow window={structure}>{structureList}</StructureWindow>
+                )}
+            </AnimatePresence>
+
+            {/* Phones: the page fills the screen; the panel and Structure open as a sheet over it. */}
+            {!wide && (
+                <>
+                    <nav className="flex shrink-0 border-t border-line bg-surface" aria-label={p.sheet}>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                select(null);
+                                setPageSettings(false);
+                                setSheet('panel');
+                            }}
+                            className="flex min-h-12 flex-1 items-center justify-center gap-2 text-sm font-medium text-accent"
+                        >
+                            <Plus className="size-4" aria-hidden />
+                            {p.openAdd}
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={sheet === 'structure'}
+                            onClick={() => setSheet(sheet === 'structure' ? null : 'structure')}
+                            className="flex min-h-12 flex-1 items-center justify-center gap-2 text-sm font-medium text-ink-muted"
+                        >
+                            <ListTree className="size-4" aria-hidden />
+                            {p.structure}
+                        </button>
+                    </nav>
+                    <BottomSheet
+                        open={sheet !== null}
+                        onClose={() => setSheet(null)}
+                        label={sheet === 'structure' ? p.structure : p.sheet}
                     >
-                        {item.label}
-                    </button>
-                ))}
-            </nav>
+                        {sheet === 'structure' ? structureList : panel}
+                    </BottomSheet>
+                </>
+            )}
 
             <AddSectionDialog
                 open={library !== null}
@@ -1111,7 +1123,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 measuring={measuring}
                 onShow={item => {
                     select(item.sectionId, item.nodeId ?? null);
-                    setMobileTab('sections');
+                    setSheet('panel');
                 }}
                 nameOf={item => {
                     const section = document.sections.find(entry => entry.uid === item.sectionId);
@@ -1165,41 +1177,62 @@ function PanelHeader({
     );
 }
 
-function EmptyLayout({
+/** Add mode until the Add panel (R3): the page's sections, and the ways to add one. */
+function PageSummary({
+    document,
+    language,
+    onSelect,
     onAdd,
     onTemplate,
-    canTemplate,
 }: {
+    document: LayoutDocument;
+    language: 'bn' | 'en';
+    onSelect(uid: string): void;
     onAdd(): void;
-    onTemplate(): void;
-    canTemplate: boolean;
+    onTemplate?(): void;
 }) {
-    const { messages: m } = useI18n();
-    const d = m.design;
+    const { messages, language: ui } = useI18n();
+    const d = messages.design;
     return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            <div className="grid grid-cols-2 gap-1.5 opacity-80" aria-hidden>
-                {['hero', 'product-grid', 'trust-badges', 'faq'].map(type => (
-                    <span
-                        key={type}
-                        className="flex size-12 items-center justify-center rounded-md bg-surface-muted text-ink-muted"
-                    >
-                        <SectionIcon type={type} className="size-5" />
-                    </span>
-                ))}
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
+                <h2 className="font-semibold">{d.panel.addTitle}</h2>
             </div>
-            <p className="mt-2 font-semibold">{d.emptyTitle}</p>
-            <p className="text-sm text-ink-muted">{d.emptyBody}</p>
-            <div className="mt-2 flex flex-col gap-2 self-stretch">
-                <Button onClick={onAdd} className="justify-center">
+            <div className="space-y-2 p-4">
+                <Button onClick={onAdd} className="w-full justify-center">
+                    <Plus className="size-4" aria-hidden />
                     {d.addSection}
                 </Button>
-                {canTemplate && (
-                    <Button variant="secondary" onClick={onTemplate} className="justify-center">
+                {onTemplate && (
+                    <Button variant="secondary" onClick={onTemplate} className="w-full justify-center">
                         {d.useTemplate}
                     </Button>
                 )}
             </div>
+            <p className="px-4 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                {d.panel.onThisPage}
+            </p>
+            <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+                {document.sections.length === 0 && (
+                    <li className="px-2 py-3 text-sm text-ink-muted">{d.panel.noSections}</li>
+                )}
+                {document.sections.map(section => (
+                    <li key={section.uid}>
+                        <button
+                            type="button"
+                            onClick={() => onSelect(section.uid)}
+                            className={cn(
+                                'flex min-h-10 w-full items-center gap-2.5 rounded px-2 text-left text-sm hover:bg-surface-muted',
+                                section.hidden && 'text-ink-faint',
+                            )}
+                        >
+                            <SectionIcon type={section.type} className="size-4 shrink-0 text-ink-muted" />
+                            <span className="truncate">{sectionLabel(section, language).name}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            <span className="sr-only">{ui}</span>
         </div>
     );
 }
