@@ -367,7 +367,7 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 
 **Goal.** Choose sections and pages by how they look.
 
-**Decide at start**
+**Decide at start** (chosen 2026-12-03: pre-rendered pictures, made on the seeded test store with product and category names replaced by neutral words, about 5 KB each, 132 items, 630 KB)
 - Pre-rendered pictures (recommended): a script renders every ready section, store design, page design and sales template on the demo store and saves a small WebP per item in `apps/admin/public/library/` (≈ 20 KB each, loaded lazily). Re-run when the library changes.
 - Alternative: live previews in a hidden frame (always current, but slower and heavier).
 
@@ -460,6 +460,6 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 | R3 | Done 2026-12-03 | Add panel (Elements / Sections / Pages, one search with counts, "Adds to" line that follows the selection), `addToPage` makes a section around an element, old dialog and "Add a layout or element" retired, "Free section" now "Section". The on-page empty-state buttons moved to R5 with the other canvas buttons |
 | R4 | Done 2026-12-03 | Content / Style / Advanced for sections and elements; section Style = presets + "More styling" (former Design); section Advanced = ID, motion, devices, "Edit as elements"; element style groups show `ESSENTIAL_STYLE_PROPS` first. The saved-style picker stays at the top of Style (picking one is styling); its delete and update stay with it |
 | R5 | Done 2026-12-03 | Pointer-event drag (grab by body; panel to page), "+" and folder between sections and at the end, empty-page starting buttons, large "+" in empty columns, right-click menu (page and Structure), column resize with snapping (25/33/50/66/75, new templates `3-1` and `1-3`). Checked with a real mouse in Chrome locally; Safari and store1 in the final pass |
-| R6 | Not started | |
+| R6 | Done 2026-12-03 | `scripts/library-thumbnails.mjs` (hidden page + share preview, so it also exercises B1), pictures in `apps/admin/public/library`, manifest `library-pictures.json` with a unit test; real pictures on ready sections, designs and sales templates; larger picture on hover (computer). My library items keep their wireframe (the editor can't photograph its cross-origin frame); no long-press preview on phones yet |
 | R7 | Not started | |
 | R8 | Not started | |

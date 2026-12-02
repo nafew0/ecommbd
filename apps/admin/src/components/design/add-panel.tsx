@@ -25,7 +25,7 @@ import {
 } from '@ecommbd/sections';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { type PointerEvent, useMemo, useState } from 'react';
+import { type FocusEvent, type MouseEvent, type PointerEvent, useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
 import { fetchStoreLogo } from './design-api';
@@ -34,7 +34,7 @@ import { countTiles, ElementPicker, useElementTiles } from './element-picker';
 import { IconButton } from './icon-button';
 import { MyLibrary } from './my-library';
 import { SectionIcon } from './section-icon';
-import { SectionThumbnail } from './section-thumbnail';
+import { libraryPicture, SectionThumbnail } from './section-thumbnail';
 
 /**
  * The Add panel (redesign R3): everything that can go on a page, in three tabs. **Elements** are
@@ -73,6 +73,24 @@ export function AddPanel(props: AddPanelProps) {
     const a = d.add;
     const [search, setSearch] = useState('');
     const words = search.trim().toLowerCase();
+    // Pointing at a card with a picture shows it larger beside the panel (redesign R6).
+    const [peek, setPeek] = useState<{ src: string; name: string; top: number; left: number } | null>(null);
+    const peekProps = (key: string, name: string) => {
+        const src = libraryPicture(key);
+        if (!src) return {};
+        const show = (element: HTMLElement) => {
+            if (!window.matchMedia('(hover: hover) and (min-width: 1024px)').matches) return;
+            const box = element.getBoundingClientRect();
+            const panel = element.closest('aside')?.getBoundingClientRect();
+            setPeek({ src, name, top: box.top, left: (panel?.right ?? box.right) + 12 });
+        };
+        return {
+            onMouseEnter: (event: MouseEvent<HTMLElement>) => show(event.currentTarget),
+            onMouseLeave: () => setPeek(null),
+            onFocus: (event: FocusEvent<HTMLElement>) => show(event.currentTarget),
+            onBlur: () => setPeek(null),
+        };
+    };
     const landing = layoutType === 'landing';
     const withPages = !isSystemLayout(layoutType);
     const tiles = useElementTiles(landing);
@@ -148,6 +166,19 @@ export function AddPanel(props: AddPanelProps) {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
+            {peek && (
+                <div
+                    aria-hidden
+                    style={{
+                        left: peek.left,
+                        top: Math.max(64, Math.min(peek.top, window.innerHeight - 340)),
+                    }}
+                    className="pointer-events-none fixed z-40 w-[380px] overflow-hidden rounded-lg border border-line bg-surface shadow-xl"
+                >
+                    <img src={peek.src} alt="" className="max-h-[300px] w-full object-cover object-top" />
+                    <p className="border-t border-line px-3 py-2 text-sm font-medium">{peek.name}</p>
+                </div>
+            )}
             <div className="shrink-0 space-y-2 border-b border-line px-3 pt-3 pb-2">
                 <div
                     role="tablist"
@@ -284,11 +315,13 @@ export function AddPanel(props: AddPanelProps) {
                                         type="button"
                                         onClick={() => props.onAddSection(item.build())}
                                         title={pick(item.description, language)}
+                                        {...peekProps(`ready:${item.id}`, pick(item.name, language))}
                                         className="flex h-full w-full flex-col overflow-hidden rounded-md border border-line bg-surface text-left transition hover:border-ink focus-visible:outline-2 focus-visible:outline-accent"
                                     >
                                         <span className="block border-b border-line bg-surface-muted p-1.5">
                                             <SectionThumbnail
                                                 type={sample.type}
+                                                picture={`ready:${item.id}`}
                                                 className="aspect-[16/10] w-full rounded-sm ring-1 ring-line"
                                             />
                                         </span>
@@ -376,7 +409,13 @@ export function AddPanel(props: AddPanelProps) {
                                     </h3>
                                     <ul className="space-y-2">
                                         {shown.map(template => (
-                                            <li key={template.id}>
+                                            <li
+                                                key={template.id}
+                                                {...peekProps(
+                                                    `landing:${template.id}`,
+                                                    pick(template.name, language),
+                                                )}
+                                            >
                                                 <LandingTemplateCard
                                                     id={template.id}
                                                     onPick={() => props.onLandingTemplate(template.id)}
@@ -399,17 +438,26 @@ export function AddPanel(props: AddPanelProps) {
                                         <button
                                             type="button"
                                             onClick={() => props.onDesign(design.build(), design.name)}
+                                            {...peekProps(`design:${design.id}`, design.name)}
                                             className="group flex w-full gap-3 rounded-md border border-line bg-surface p-2.5 text-left transition hover:border-ink focus-visible:outline-2 focus-visible:outline-accent"
                                         >
-                                            <span className="flex w-20 shrink-0 flex-col gap-0.5 rounded-sm bg-surface-muted p-1 ring-1 ring-line">
-                                                {types.slice(0, 4).map((type, index) => (
-                                                    <SectionThumbnail
-                                                        key={`${type}-${index}`}
-                                                        type={type}
-                                                        className="w-full rounded-sm"
-                                                    />
-                                                ))}
-                                            </span>
+                                            {libraryPicture(`design:${design.id}`) ? (
+                                                <SectionThumbnail
+                                                    type={types[0] ?? 'hero'}
+                                                    picture={`design:${design.id}`}
+                                                    className="aspect-[4/5] w-20 shrink-0 rounded-sm ring-1 ring-line"
+                                                />
+                                            ) : (
+                                                <span className="flex w-20 shrink-0 flex-col gap-0.5 rounded-sm bg-surface-muted p-1 ring-1 ring-line">
+                                                    {types.slice(0, 4).map((type, index) => (
+                                                        <SectionThumbnail
+                                                            key={`${type}-${index}`}
+                                                            type={type}
+                                                            className="w-full rounded-sm"
+                                                        />
+                                                    ))}
+                                                </span>
+                                            )}
                                             <span className="min-w-0">
                                                 <span className="block text-sm font-medium">
                                                     {design.name}

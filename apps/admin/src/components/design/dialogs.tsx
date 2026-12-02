@@ -24,7 +24,7 @@ import {
     savePageTemplate,
     saveSection,
 } from './design-api';
-import { SectionThumbnail } from './section-thumbnail';
+import { libraryPicture, SectionThumbnail } from './section-thumbnail';
 
 /** The page editor's dialogs (roadmap phase 15). */
 
@@ -54,11 +54,23 @@ export function LandingTemplateCard({
                 selected ? 'border-accent ring-2 ring-accent/30' : 'border-line',
             )}
         >
-            <span className="flex w-20 shrink-0 flex-col gap-1 rounded bg-surface-muted p-1.5 ring-1 ring-line">
-                {types.slice(0, 5).map((type, index) => (
-                    <SectionThumbnail key={`${type}-${index}`} type={type} className="w-full rounded-sm" />
-                ))}
-            </span>
+            {libraryPicture(`landing:${id}`) ? (
+                <SectionThumbnail
+                    type={types[0] ?? 'sales-hero'}
+                    picture={`landing:${id}`}
+                    className="aspect-[4/5] w-20 shrink-0 rounded-sm ring-1 ring-line"
+                />
+            ) : (
+                <span className="flex w-20 shrink-0 flex-col gap-1 rounded bg-surface-muted p-1.5 ring-1 ring-line">
+                    {types.slice(0, 5).map((type, index) => (
+                        <SectionThumbnail
+                            key={`${type}-${index}`}
+                            type={type}
+                            className="w-full rounded-sm"
+                        />
+                    ))}
+                </span>
+            )}
             <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-medium">
                     {selected ? (

@@ -1,3 +1,5 @@
+import { cn } from '../../lib/cn';
+import pictures from './library-pictures.json';
 import type { ReactNode } from 'react';
 
 /**
@@ -298,7 +300,40 @@ const DRAWINGS: Record<string, ReactNode> = {
     ],
 };
 
-export function SectionThumbnail({ type, className }: { type: string; className?: string }) {
+const PICTURES: Record<string, string> = pictures;
+
+/**
+ * The real picture of a library item (redesign R6), made by scripts/library-thumbnails.mjs:
+ * `ready:<id>`, `design:<id>` or `landing:<id>`. Null when there is none yet.
+ */
+export function libraryPicture(key: string | undefined): string | null {
+    const file = key ? PICTURES[key] : undefined;
+    return file ? `${import.meta.env.BASE_URL}library/${file}` : null;
+}
+
+/** A section drawn as a wireframe, or the item's real picture when the library has one. */
+export function SectionThumbnail({
+    type,
+    className,
+    picture,
+}: {
+    type: string;
+    className?: string;
+    /** The library item's key: its real picture is shown when there is one. */
+    picture?: string;
+}) {
+    const src = libraryPicture(picture);
+    if (src) {
+        return (
+            <img
+                src={src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className={cn('bg-surface object-cover object-top', className)}
+            />
+        );
+    }
     return (
         <svg viewBox="0 0 160 100" className={className} aria-hidden focusable="false">
             <rect width={160} height={100} fill="#ffffff" />
