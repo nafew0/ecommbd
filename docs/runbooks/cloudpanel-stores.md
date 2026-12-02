@@ -17,7 +17,7 @@ It's a small, early version of roadmap phase 37 (create a store with one command
 | Services, per store | `ecommbd-core@<site user>`, `ecommbd-worker@<site user>`, `ecommbd-storefront@<site user>`, running as the site user, restarted if they crash and after a reboot |
 | Services, per server | `ecommbd-redis@queue` (port 63790, never evicts) and `ecommbd-redis@cache` (63791), separate from any Redis the other sites use. PostgreSQL 17 on 127.0.0.1:5432 |
 | A store's settings | `/etc/ecommbd/stores/<site user>/` (`core.env`, `storefront.env`, `store.conf`), readable by root only |
-| A store's files | `/home/<site user>/ecommbd/`: `assets/` (uploads), `images/` (WebP sizes), `ADMIN-LOGIN.txt` |
+| A store's files | `/home/<site user>/ecommbd/`: `assets/` (uploads), `images/` (WebP sizes), `feeds/` (product feeds, phase 31), `ADMIN-LOGIN.txt` |
 | Database backups | `/var/backups/ecommbd/<site user>/`, taken before every update (last 10 kept) |
 | Server settings | `/etc/ecommbd/ecommbd.conf` |
 
@@ -135,6 +135,7 @@ All as root (`sudo`):
 | 502 Bad Gateway | `ecommbd-stores status`, then `journalctl -u ecommbd-core@<site user> -n 100` |
 | An update says `NOT answering` | `journalctl -u ecommbd-core@<site user> -n 100`; `ecommbd-stores rollback` if it's the new code |
 | A store needs an extra setting (email: `SMTP_*`) | Add it to `/etc/ecommbd/stores/<site user>/core.env`, then `systemctl restart ecommbd-core@<site user> ecommbd-worker@<site user>` |
+| A store made before phase 31 has no `feeds/` folder (its product feeds fail to build) | `install -d -m 750 -o <site user> -g <site user> /home/<site user>/ecommbd/feeds`, add `FEEDS_DIR=/home/<site user>/ecommbd/feeds` to its `core.env`, then restart its core and worker |
 
 ## Limits, and what comes later
 

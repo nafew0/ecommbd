@@ -182,6 +182,7 @@ CORS_ORIGINS=https://$domain
 ASSET_URL_PREFIX=https://$domain/assets/
 ASSETS_DIR=$home/ecommbd/assets
 IMAGES_DIR=$home/ecommbd/images
+FEEDS_DIR=$home/ecommbd/feeds
 DB_HOST=127.0.0.1
 DB_PORT=5432
 DB_NAME=$db
@@ -218,8 +219,9 @@ PROXY_CORE=true
 EOF
     mv -f "$storefront_env.new" "$storefront_env"
 
-    # Uploads and image sizes live in the site's home folder, owned by the site user.
-    install -d -m 750 -o "$user" -g "$user" "$home/ecommbd" "$home/ecommbd/assets" "$home/ecommbd/images"
+    # Uploads, image sizes and product feeds live in the site's home folder, owned by the site user.
+    install -d -m 750 -o "$user" -g "$user" "$home/ecommbd" "$home/ecommbd/assets" "$home/ecommbd/images" \
+        "$home/ecommbd/feeds"
 
     systemctl enable --quiet $(units "$user")
     systemctl restart $(units "$user")
