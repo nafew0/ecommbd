@@ -154,7 +154,8 @@ export const MENU: MenuGroup[] = [
             // product page, theme) are full screen and have no menu, so they can't be the way in.
             link('storeOverview', '/store', '15', true),
             link('homePage', '/store/design/home', '15', true, 'EditStorefront'),
-            link('productPage', '/store/design/product', '15', true, 'EditStorefront'),
+            // The header, footer, product page and the other parts every shop has (redesign R7).
+            link('themeBuilder', '/store/theme-builder', '60', true, 'EditStorefront'),
             link('landingPages', '/sales-pages', '16', true, 'EditStorefront'),
             link('pages', '/store/pages', '12', true, 'ManageContent'),
             link('menus', '/store/menus', '12', true, 'ManageContent'),

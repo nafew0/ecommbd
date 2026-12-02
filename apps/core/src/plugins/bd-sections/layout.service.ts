@@ -569,6 +569,8 @@ export class LayoutService {
             cart: '/cart/',
             checkout: '/checkout/',
             thanks: '/checkout/thank-you/',
+            // Any address that doesn't exist shows the 404 page (redesign R7).
+            notfound: '/page-not-found-preview/',
         };
         return paths[layout.type] ?? '/';
     }

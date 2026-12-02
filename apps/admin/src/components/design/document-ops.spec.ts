@@ -353,8 +353,8 @@ describe('moving nodes, anchors and the clipboard (phase 58)', () => {
         const { section, grid, left, right } = free();
         expect(moveTargets(section, right.children![0]!.uid, 'en')).toEqual([
             { uid: grid.uid, label: 'Columns', count: 2 },
-            { uid: left.uid, label: 'Grid / Column', count: 1 },
-            { uid: right.uid, label: 'Grid / Column', count: 2 },
+            { uid: left.uid, label: 'Columns / Column', count: 1 },
+            { uid: right.uid, label: 'Columns / Column', count: 2 },
         ]);
         // A container can't move into itself or into what it holds.
         expect(moveTargets(section, grid.uid, 'en')).toEqual([]);
@@ -369,7 +369,7 @@ describe('moving nodes, anchors and the clipboard (phase 58)', () => {
             anchor: 'sizes',
         }));
         expect(anchorsOf(withAnchor, 'en')).toEqual([
-            { anchor: 'offer', label: 'Free section' },
+            { anchor: 'offer', label: 'Section' },
             { anchor: 'sizes', label: 'Heading' },
         ]);
     });

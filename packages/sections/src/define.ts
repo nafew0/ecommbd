@@ -18,6 +18,8 @@ export const LAYOUT_TYPES = [
     'cart',
     'checkout',
     'thanks',
+    // The page a missing address shows (redesign R7).
+    'notfound',
 ] as const;
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
@@ -34,6 +36,7 @@ export const SYSTEM_LAYOUTS = [
     'cart',
     'checkout',
     'thanks',
+    'notfound',
 ] as const satisfies readonly LayoutType[];
 export type SystemLayout = (typeof SYSTEM_LAYOUTS)[number];
 

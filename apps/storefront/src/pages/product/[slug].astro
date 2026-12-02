@@ -157,6 +157,9 @@ if (!Astro.locals.preview) {
         Astro.response.headers.set('xkey', 'listing');
     }
 }
+// The merchant's Error 404 design around the "not found" message (redesign R7).
+const missingArea = missing ? await loadArea(Astro, 'notfound') : null;
+addAreaTags(Astro, missingArea);
 ---
 
 {
@@ -362,7 +365,7 @@ if (!Astro.locals.preview) {
             )}
         </Layout>
     ) : (
-        <Layout title={missing === 'gone' ? s.goneTitle : s.notFoundTitle} noindex>
+        <Layout title={missing === 'gone' ? s.goneTitle : s.notFoundTitle} noindex area={missingArea}>
             <Missing kind={missing!} suggestions={suggestions} />
         </Layout>
     )

@@ -890,6 +890,8 @@ describe('page sections (phase 15)', () => {
             ['cart', '/en/cart/'],
             ['checkout', '/en/checkout/'],
             ['thanks', '/en/checkout/thank-you/'],
+            // Redesign R7: the Error 404 page, previewed on an address that doesn't exist.
+            ['notfound', '/en/page-not-found-preview/'],
         ] as const) {
             const layout = await layoutOf(type);
             expect(layout.type).toBe(type);

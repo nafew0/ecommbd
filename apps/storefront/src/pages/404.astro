@@ -2,12 +2,16 @@
 import Missing from '../components/Missing.astro';
 import Layout from '../layouts/Layout.astro';
 import { pageContext } from '../lib/page';
+import { addAreaTags, loadArea } from '../lib/sections';
 
 /** Any URL no route matches. */
 const { s } = pageContext(Astro);
 Astro.response.status = 404;
+// The merchant's Error 404 design around the message (redesign R7).
+const area = await loadArea(Astro, 'notfound');
+addAreaTags(Astro, area);
 ---
 
-<Layout title={s.notFoundTitle} noindex>
+<Layout title={s.notFoundTitle} noindex area={area}>
     <Missing kind="not-found" />
 </Layout>

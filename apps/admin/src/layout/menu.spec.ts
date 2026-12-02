@@ -100,7 +100,7 @@ describe('menu', () => {
         expect(menu[7]!.children!.map(child => child.to)).toEqual([
             '/store',
             '/store/design/home',
-            '/store/design/product',
+            '/store/theme-builder',
             '/sales-pages',
             '/store/pages',
             '/store/menus',

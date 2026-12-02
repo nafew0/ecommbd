@@ -124,6 +124,7 @@ export const en = {
         theme: 'Theme',
         homePage: 'Home page',
         productPage: 'Product page',
+        themeBuilder: 'Theme Builder',
         menus: 'Menus',
         pages: 'Pages',
         marketing: 'Marketing',
@@ -221,11 +222,28 @@ export const en = {
         takeTour: 'Take the tour again',
         keys: 'Enter to open · Esc to close',
     },
+    themeBuilder: {
+        title: 'Theme Builder',
+        description:
+            'The parts every shop has. The store draws their main part, so they always work; design what goes around it.',
+        storeDefault: 'Store default',
+        live: (version: string) => `Designed · live version ${version}`,
+        draft: 'Changes not published',
+        edit: 'Edit',
+        reset: 'Back to store default',
+        resetTitle: (name: string) => `Put “${name}” back to the store default?`,
+        resetBody:
+            'Your sections around it are removed and the change goes live. Older versions stay in History.',
+        resetDone: (name: string) => `“${name}” is back to the store default.`,
+        later: 'Coming later: a product card you design once for every product list, and different pages per category.',
+    },
     storeHome: {
         description: 'Everything shoppers see. Choose what to design or set up.',
         items: {
             homePage: 'The first page shoppers see. Build it from ready sections and designs.',
             productPage: 'What shows below every product: delivery details, trust badges and more.',
+            themeBuilder:
+                'The header, footer, product page, cart, checkout, 404 and the other parts every shop has.',
             landingPages: 'One-product pages with their own order form, for Facebook ads.',
             pages: 'About us, Contact, policies and any other page.',
             menus: 'The links in your header and footer.',
@@ -2142,7 +2160,7 @@ export const en = {
         productPage: 'Product page',
         productPageHint: 'Sections below every product',
         pagesGroup: 'Pages',
-        systemPages: 'Shop pages',
+        systemPages: 'Theme Builder',
         system: {
             lockedRequired:
                 'This part is drawn by the store, so it always works. Add your own sections above or below it, and drag it to where it should sit.',

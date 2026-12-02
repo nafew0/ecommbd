@@ -102,6 +102,19 @@ export const SYSTEM_PAGES: Record<SystemLayout, SystemPage> = {
         },
         required: true,
     },
+    notfound: {
+        name: { en: 'Error 404', bn: 'এরর ৪০৪' },
+        description: {
+            en: 'Shown when an address doesn’t exist',
+            bn: 'ঠিকানাটি না থাকলে দেখানো হয়',
+        },
+        block: { en: 'Not found message', bn: '“পাওয়া যায়নি” বার্তা' },
+        blockHint: {
+            en: 'Says the page wasn’t found and links back to the home page.',
+            bn: 'জানায় পেজটি পাওয়া যায়নি, আর হোম পেজে ফেরার লিংক দেয়।',
+        },
+        required: true,
+    },
 };
 
 export function isSystemLayout(type: string): type is SystemLayout {

@@ -689,6 +689,13 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'store/theme-builder',
+                            lazy: () =>
+                                import('./pages/theme-builder').then(module => ({
+                                    Component: module.ThemeBuilderPage,
+                                })),
+                        },
+                        {
                             path: 'store/pages',
                             lazy: () =>
                                 import('./pages/content-pages').then(module => ({

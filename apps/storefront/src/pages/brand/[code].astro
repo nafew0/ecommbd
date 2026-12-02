@@ -74,6 +74,9 @@ const crumbs = brand ? [{ name: s.home, href: href('/') }, { name: brand.name, h
 // The merchant's sections around this page's own part (phase 60).
 const area = await loadArea(Astro, 'listing');
 addAreaTags(Astro, area);
+// The merchant's Error 404 design around the "not found" message (redesign R7).
+const missingArea = missing ? await loadArea(Astro, 'notfound') : null;
+addAreaTags(Astro, missingArea);
 ---
 
 {
@@ -112,7 +115,7 @@ addAreaTags(Astro, area);
             </Listing>
         </Layout>
     ) : (
-        <Layout title={s.notFoundTitle} noindex>
+        <Layout title={s.notFoundTitle} noindex area={missingArea}>
             <Missing kind="not-found" />
         </Layout>
     )

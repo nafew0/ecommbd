@@ -10,6 +10,8 @@ import {
     type LoadedLayout,
     pageStyle,
     previewLookup,
+    addAreaTags,
+    loadArea,
     setCacheTags,
     visibleSections,
 } from '../lib/sections';
@@ -93,6 +95,9 @@ if (!Astro.locals.preview) {
 const css = layout && data ? pageStyle(Astro, layout.document) : '';
 const titleHidden =
     !!shown && !shown.body.trim() && ['hero', 'slideshow', 'banner'].includes(sections[0]?.type ?? '');
+// The merchant's Error 404 design around the "not found" message (redesign R7).
+const missingArea = !shown ? await loadArea(Astro, 'notfound') : null;
+addAreaTags(Astro, missingArea);
 ---
 
 {
@@ -112,7 +117,7 @@ const titleHidden =
             {layout && data && <Sections layout={layout} data={data} />}
         </Layout>
     ) : (
-        <Layout title={s.notFoundTitle} noindex>
+        <Layout title={s.notFoundTitle} noindex area={missingArea}>
             <Missing kind="not-found" />
         </Layout>
     )
