@@ -28,7 +28,8 @@ function defaults(): Place {
     return {
         open: false,
         x: Math.max(8, window.innerWidth - WIDTH - 24),
-        y: 72,
+        // Below the canvas's own controls (hide panel, zoom).
+        y: 104,
         width: WIDTH,
         height: Math.min(HEIGHT, window.innerHeight - 96),
     };

@@ -1,5 +1,6 @@
 import {
     defaultSystemLayout,
+    PAGE_CONTENT,
     pick,
     SYSTEM_LAYOUTS,
     SYSTEM_PAGES,
@@ -98,7 +99,12 @@ export function ThemeBuilderPage() {
                 {SYSTEM_LAYOUTS.map((type, index) => {
                     const layout = layouts[index]?.data ?? null;
                     const Icon = ICONS[type];
-                    const designed = !!layout && layout.publishedVersion > 0;
+                    // Published with something of the merchant's own around the store's block.
+                    const designed =
+                        !!layout &&
+                        layout.publishedVersion > 0 &&
+                        (layout.hasChanges ||
+                            layout.draft.sections.some(section => section.type !== PAGE_CONTENT));
                     return (
                         <m.li
                             key={type}
