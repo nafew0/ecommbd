@@ -270,3 +270,35 @@ export function BottomSheet({
         </section>
     );
 }
+
+export type EditTab = 'content' | 'style' | 'advanced';
+
+/**
+ * The Edit panel's tabs (redesign R4), the same for sections and elements: Content (what it says
+ * and shows), Style (how it looks) and Advanced (place, motion, ID). A tab with nothing in it for
+ * this item is left out.
+ */
+export function EditTabs({ tab, onTab, tabs }: { tab: EditTab; onTab(tab: EditTab): void; tabs: EditTab[] }) {
+    const { messages } = useI18n();
+    const d = messages.design;
+    const labels: Record<EditTab, string> = { content: d.content, style: d.style, advanced: d.tree.advanced };
+    return (
+        <div role="tablist" className="flex rounded-md bg-surface-muted p-0.5">
+            {tabs.map(key => (
+                <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => onTab(key)}
+                    className={cn(
+                        'h-8 flex-1 rounded text-sm font-medium transition-colors',
+                        tab === key ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
+                    )}
+                >
+                    {labels[key]}
+                </button>
+            ))}
+        </div>
+    );
+}

@@ -24,9 +24,11 @@ import { useI18n } from '../../lib/i18n';
 import { useToast } from '../../lib/toast';
 import { ImagePicker } from '../media/image-picker';
 import { Button } from '../ui/button';
+import { MoreFields } from '../ui/disclosure';
 import { Switch } from '../ui/switch';
 import type { LayoutWarning } from './design-api';
 import { openUpSection, setStyle, updateSection } from './document-ops';
+import { EditTabs, type EditTab } from './editor-panel';
 import { ElementIcon } from './element-icon';
 import { FieldControl, type Language, Segmented } from './field-controls';
 import { NodeTree } from './node-tree';
@@ -64,7 +66,7 @@ export function SectionForm(props: SectionFormProps) {
     const { messages: m } = useI18n();
     const d = m.design;
     const toast = useToast();
-    const [tab, setTab] = useState<'content' | 'style' | 'design'>('content');
+    const [tab, setTab] = useState<EditTab>('content');
     // A free section's open node: its settings take the panel over, so the section's tabs step aside.
     const { node: nodeUid, onNode: setNodeUid } = props;
     // Selecting an element always shows that element's settings, whichever section tab was open (R1, B2).
@@ -77,11 +79,6 @@ export function SectionForm(props: SectionFormProps) {
     const definition = sectionDefinition(section.type);
     if (!definition) return null;
     if (section.type === PAGE_CONTENT) return <LockedBlock layoutType={props.layoutType} />;
-    const tabs = [
-        { key: 'content' as const, label: d.content },
-        { key: 'style' as const, label: d.style },
-        { key: 'design' as const, label: d.designTab },
-    ];
     const issueFor = (field: string, blockUid?: string) => {
         const warning = warnings.find(
             item =>
@@ -98,24 +95,8 @@ export function SectionForm(props: SectionFormProps) {
     return (
         <div>
             {!inNode && (
-                <div role="tablist" className="sticky top-0 z-10 flex border-b border-line bg-surface px-4">
-                    {tabs.map(item => (
-                        <button
-                            key={item.key}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === item.key}
-                            onClick={() => setTab(item.key)}
-                            className={cn(
-                                '-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
-                                tab === item.key
-                                    ? 'border-accent text-accent'
-                                    : 'border-transparent text-ink-muted hover:text-ink',
-                            )}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
+                <div className="sticky top-0 z-10 border-b border-line bg-surface px-4 py-2">
+                    <EditTabs tab={tab} onTab={setTab} tabs={['content', 'style', 'advanced']} />
                 </div>
             )}
             {section.linked && !inNode && (
@@ -178,38 +159,43 @@ export function SectionForm(props: SectionFormProps) {
                                     onChange(updateSection(document, section.uid, change), key)
                                 }
                             />
-                            <div className="border-t border-line pt-4">
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    className="w-full justify-center"
-                                    onClick={() => {
-                                        onChange(openUpSection(document, section.uid));
-                                        toast.info(d.tree.opened);
-                                    }}
-                                >
-                                    <ElementIcon name="open" className="size-4" />
-                                    {d.tree.openUp}
-                                </Button>
-                                <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                                    {opensToElements(section.type)
-                                        ? d.tree.openUpHint
-                                        : d.tree.openUpLiveHint}
-                                </p>
-                            </div>
                         </>
                     )}
                 </div>
             ) : tab === 'style' ? (
-                <StyleForm
+                <div>
+                    <StyleForm section={section} document={document} onChange={onChange} />
+                    <div className="px-4 pb-4">
+                        <MoreFields
+                            label={d.moreStyling}
+                            summary={d.moreStylingSummary}
+                            forceOpen={hasDesign(section.style.design)}
+                        >
+                            <DesignForm
+                                section={section}
+                                document={document}
+                                language={language}
+                                onChange={onChange}
+                            />
+                        </MoreFields>
+                    </div>
+                </div>
+            ) : (
+                <AdvancedForm
                     section={section}
                     document={document}
                     onChange={onChange}
                     issue={issueFor('style.anchor')}
                     landing={landing}
+                    openUp={
+                        definition.tree
+                            ? undefined
+                            : () => {
+                                  onChange(openUpSection(document, section.uid));
+                                  toast.info(d.tree.opened);
+                              }
+                    }
                 />
-            ) : (
-                <DesignForm section={section} document={document} language={language} onChange={onChange} />
             )}
         </div>
     );
@@ -236,7 +222,7 @@ function DesignForm({
             `${section.uid}.design.${name}`,
         );
     return (
-        <div className="space-y-6 p-4">
+        <div className="space-y-6">
             <p className="text-sm text-ink-muted">{d.designIntro}</p>
             {DESIGN_GROUPS.map(group => (
                 <fieldset
@@ -285,19 +271,14 @@ function StyleForm({
     section,
     document,
     onChange,
-    issue,
-    landing,
 }: {
     section: SectionData;
     document: LayoutDocument;
     onChange(document: LayoutDocument, key?: string): void;
-    issue?: string;
-    landing?: boolean;
 }) {
     const { messages: m, language: ui } = useI18n();
     const s = m.design.styleLabels;
     const style = section.style;
-    const anchorId = useId();
     const set = (patch: Partial<SectionStyle>, key?: string) =>
         onChange(setStyle(document, section.uid, patch), key);
     const options = <K extends keyof typeof STYLE_CHOICES>(key: K) =>
@@ -393,12 +374,41 @@ function StyleForm({
                 onChange={align => set({ align })}
                 options={options('align')}
             />
-            <Segmented
-                label={s.hideOn}
-                value={style.hideOn}
-                onChange={hideOn => set({ hideOn })}
-                options={options('hideOn')}
-            />
+        </div>
+    );
+}
+
+/** A section's Advanced tab (redesign R4): its ID for links, motion, devices, and opening it up. */
+function AdvancedForm({
+    section,
+    document,
+    onChange,
+    issue,
+    landing,
+    openUp,
+}: {
+    section: SectionData;
+    document: LayoutDocument;
+    onChange(document: LayoutDocument, key?: string): void;
+    issue?: string;
+    landing?: boolean;
+    /** A ready-made section can be turned into elements (undo puts it back). */
+    openUp?(): void;
+}) {
+    const { messages: m, language: ui } = useI18n();
+    const d = m.design;
+    const s = d.styleLabels;
+    const style = section.style;
+    const anchorId = useId();
+    const set = (patch: Partial<SectionStyle>, key?: string) =>
+        onChange(setStyle(document, section.uid, patch), key);
+    const options = <K extends keyof typeof STYLE_CHOICES>(key: K) =>
+        STYLE_CHOICES[key].map(choice => ({
+            value: choice.value as SectionStyle[K],
+            label: choice.label[ui],
+        }));
+    return (
+        <div className="space-y-5 p-4">
             <div>
                 <label htmlFor={anchorId} className="mb-1.5 block text-sm font-medium text-ink">
                     {s.anchor}
@@ -443,6 +453,23 @@ function StyleForm({
                     label={s.orderButton}
                     description={s.orderButtonHint}
                 />
+            )}
+            <Segmented
+                label={s.hideOn}
+                value={style.hideOn}
+                onChange={hideOn => set({ hideOn })}
+                options={options('hideOn')}
+            />
+            {openUp && (
+                <div className="border-t border-line pt-4">
+                    <Button variant="secondary" size="sm" className="w-full justify-center" onClick={openUp}>
+                        <ElementIcon name="open" className="size-4" />
+                        {d.tree.openUp}
+                    </Button>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                        {opensToElements(section.type) ? d.tree.openUpHint : d.tree.openUpLiveHint}
+                    </p>
+                </div>
             )}
         </div>
     );

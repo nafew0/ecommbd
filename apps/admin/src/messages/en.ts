@@ -2420,11 +2420,12 @@ export const en = {
             themeColours: 'Your theme’s colours',
             searchSettings: 'Search settings',
             noSettingsFound: 'No setting with that name.',
-            copyDesign: 'Copy design',
-            pasteDesign: 'Paste design',
-            designCopied: 'Design copied. Paste it on another element, on this page or another.',
-            designPasted: 'Design pasted.',
-            nothingCopied: 'Copy an element’s design first.',
+            copyDesign: 'Copy style',
+            moreStyling: (count: string) => `${count} more settings`,
+            pasteDesign: 'Paste style',
+            designCopied: 'Style copied. Paste it on another element, on this page or another.',
+            designPasted: 'Style pasted.',
+            nothingCopied: 'Copy an element’s style first.',
             clipboardBlocked: 'Your browser didn’t allow copying.',
             deviceNote: {
                 base: 'For computers, and every smaller screen unless you set something else there. What you don’t set follows your theme.',
@@ -2553,7 +2554,7 @@ export const en = {
                 tooManyNodes: 'A page can have at most 400 elements. Remove some first.',
             } as Record<string, string>,
             liveHint: 'This block shows live data from your store. Its own settings are below.',
-            openUp: 'Open up to edit freely',
+            openUp: 'Edit as elements',
             openUpHint:
                 'Turns this section into separate headings, text, images and buttons you can move and style one by one. Undo brings it back.',
             openUpLiveHint:
@@ -2613,8 +2614,10 @@ export const en = {
         // Phase 16
         designTab: 'Design',
         designIntro:
-            'Any colour, space, width, corners and text size for this section. Empty means as the theme and Style tab say.',
-        resetDesign: 'Reset this section’s design',
+            'Exact colours, spacing, width, corners and text sizes for this section. Empty means as the theme and the choices above say.',
+        resetDesign: 'Reset these style settings',
+        moreStyling: 'More styling',
+        moreStylingSummary: 'Exact colours, spacing, corners, border, text sizes',
         auto: 'Auto',
         clear: 'Clear',
         hoursShort: 'h',

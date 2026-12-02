@@ -14,7 +14,7 @@ import {
     pasteStyle,
     type SectionData,
     styleCount,
-    styleGroupsFor,
+    styleGroupsSplit,
     withoutDevice,
 } from '@ecommbd/sections';
 import { useQuery } from '@tanstack/react-query';
@@ -26,6 +26,7 @@ import { useToast } from '../../lib/toast';
 import { Input } from '../ui/input';
 import { fetchTheme, type LayoutWarning } from './design-api';
 import { nodePath, setNodeProp, setNodeStyle, updateNode } from './document-ops';
+import { EditTabs } from './editor-panel';
 import { ElementIcon } from './element-icon';
 import { FieldControl, type Language } from './field-controls';
 import { NodeAdvanced } from './node-advanced';
@@ -34,7 +35,7 @@ import { SmartContent } from './smart-content';
 
 /**
  * One node's settings (roadmap phases 56 and 57). **Content** is generated from the element's
- * schema. **Design** is the node's look for the screen size chosen in the editor's top bar: the
+ * schema. **Style** is the node's look for the screen size chosen in the editor's top bar: the
  * same switch sizes the preview, so what is being styled is always what is being looked at.
  * Groups are closed until opened, a dot marks what is set on this screen size, and anything not
  * set follows the wider screen, then the theme.
@@ -64,12 +65,14 @@ export function NodeSettings(props: NodeSettingsProps) {
     const d = m_.design;
     const t = d.tree;
     const toast = useToast();
-    const [tab, setTab] = useState<'content' | 'design' | 'advanced'>('content');
+    const [tab, setTab] = useState<'content' | 'style' | 'advanced'>('content');
+    /** Style groups whose less-used properties are showing (redesign R4: essentials first). */
+    const [more, setMore] = useState<ReadonlySet<string>>(new Set());
     const [query, setQuery] = useState('');
     const [open, setOpen] = useState<string | null>(null);
     const theme = useQuery({ queryKey: ['themeSettings'], queryFn: fetchTheme, staleTime: 60_000 });
     const definition = elementDefinition(node.type)!;
-    const groups = styleGroupsFor(node.type);
+    const groups = styleGroupsSplit(node.type);
     const digits = (text: string) =>
         ui === 'bn' ? text.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[Number(digit)]!) : text;
 
@@ -251,35 +254,11 @@ export function NodeSettings(props: NodeSettingsProps) {
                         aria-label={t.searchSettings}
                     />
                     {!searching && (
-                        <div role="tablist" className="flex rounded-md bg-surface-muted p-0.5">
-                            {(
-                                [
-                                    'content',
-                                    ...(groups.length ? (['design'] as const) : []),
-                                    'advanced',
-                                ] as const
-                            ).map(key => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={tab === key}
-                                    onClick={() => setTab(key)}
-                                    className={cn(
-                                        'h-8 flex-1 rounded text-sm font-medium transition-colors',
-                                        tab === key
-                                            ? 'bg-surface text-ink shadow-sm'
-                                            : 'text-ink-muted hover:text-ink',
-                                    )}
-                                >
-                                    {key === 'content'
-                                        ? d.content
-                                        : key === 'design'
-                                          ? d.designTab
-                                          : t.advanced}
-                                </button>
-                            ))}
-                        </div>
+                        <EditTabs
+                            tab={tab}
+                            onTab={setTab}
+                            tabs={['content', ...(groups.length ? (['style'] as const) : []), 'advanced']}
+                        />
                     )}
                 </div>
             }
@@ -429,7 +408,32 @@ export function NodeSettings(props: NodeSettingsProps) {
                                         {expanded && (
                                             <m.div {...expand} className="overflow-hidden">
                                                 <div className="space-y-5 px-4 pt-1 pb-5 pl-7">
-                                                    {group.props.map(styleField)}
+                                                    {group.essential.map(styleField)}
+                                                    {group.more.length > 0 &&
+                                                        (more.has(key) ||
+                                                        group.more.some(
+                                                            name => node.style[device]?.[name] !== undefined,
+                                                        ) ? (
+                                                            group.more.map(styleField)
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setMore(current =>
+                                                                        new Set(current).add(key),
+                                                                    )
+                                                                }
+                                                                className="flex min-h-8 items-center gap-1.5 text-sm font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                                                            >
+                                                                <ElementIcon
+                                                                    name="plus"
+                                                                    className="size-3.5"
+                                                                />
+                                                                {t.moreStyling(
+                                                                    digits(String(group.more.length)),
+                                                                )}
+                                                            </button>
+                                                        ))}
                                                 </div>
                                             </m.div>
                                         )}

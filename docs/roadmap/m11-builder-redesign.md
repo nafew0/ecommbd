@@ -457,7 +457,7 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 | R1 | Done 2026-12-03 | Hidden pages preview (B1), selection (B2), "Design this page" (B5), computer view by default, sections folded, no empty right panel, toolbar keeps its size |
 | R2 | Done 2026-12-03 | One left panel (Add / Edit header with breadcrumb and actions), no right panel, Structure window (Ctrl/⌘+I, remembered), phone bottom sheet, panel rail, new tour |
 | R3 | Done 2026-12-03 | Add panel (Elements / Sections / Pages, one search with counts, "Adds to" line that follows the selection), `addToPage` makes a section around an element, old dialog and "Add a layout or element" retired, "Free section" now "Section". The on-page empty-state buttons moved to R5 with the other canvas buttons |
-| R4 | Not started | |
+| R4 | Done 2026-12-03 | Content / Style / Advanced for sections and elements; section Style = presets + "More styling" (former Design); section Advanced = ID, motion, devices, "Edit as elements"; element style groups show `ESSENTIAL_STYLE_PROPS` first. The saved-style picker stays at the top of Style (picking one is styling); its delete and update stay with it |
 | R5 | Not started | |
 | R6 | Not started | |
 | R7 | Not started | |

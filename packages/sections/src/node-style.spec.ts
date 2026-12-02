@@ -4,6 +4,7 @@ import type { SectionData } from './define';
 import { createSection } from './document';
 import { ELEMENTS } from './elements';
 import {
+    ESSENTIAL_STYLE_PROPS,
     inheritedFrom,
     NODE_FONTS,
     NODE_STYLE_FIELDS,
@@ -13,6 +14,7 @@ import {
     readNodeStyle,
     STYLE_GROUPS,
     styleGroupsFor,
+    styleGroupsSplit,
     withoutDevice,
 } from './node-style';
 import { createNode, type NodeData } from './nodes';
@@ -266,5 +268,21 @@ describe('the stylesheet for each style group', () => {
         );
         // Read first, as every stored style is, none of it is there at all.
         expect(readNodeStyle({ base: forged })).toEqual({ base: { background: '#112233', borderWidth: 2 } });
+    });
+});
+
+describe('essential style properties (redesign R4)', () => {
+    it('shows a few essentials first in every group of every element, and keeps every property', () => {
+        for (const definition of ELEMENTS) {
+            for (const group of styleGroupsSplit(definition.type)) {
+                expect(group.essential.length, `${definition.type} ${group.key}`).toBeGreaterThan(0);
+                expect(group.essential.length, `${definition.type} ${group.key}`).toBeLessThanOrEqual(4);
+                expect([...group.essential, ...group.more].sort()).toEqual([...group.props].sort());
+            }
+        }
+        for (const [key, props] of Object.entries(ESSENTIAL_STYLE_PROPS)) {
+            const group = STYLE_GROUPS.find(item => item.key === key)!;
+            for (const name of props) expect(group.props as readonly string[]).toContain(name);
+        }
     });
 });

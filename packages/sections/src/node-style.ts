@@ -379,6 +379,37 @@ export function styleGroupsFor(
     });
 }
 
+/**
+ * The few properties of each style group a merchant reaches for most (redesign R4): the editor
+ * shows these first and the rest of the group under "More". Anything not listed is still there.
+ */
+export const ESSENTIAL_STYLE_PROPS: Record<StyleGroupKey, readonly NodeStyleProp[]> = {
+    typography: ['color', 'fontSize', 'fontWeight', 'textAlign'],
+    button: ['buttonBg', 'buttonText', 'buttonHoverBg'],
+    image: ['aspect', 'objectFit', 'objectPosition'],
+    spacing: ['padding', 'marginBottom', 'maxWidth'],
+    background: ['background'],
+    border: ['borderWidth', 'borderColor', 'radius'],
+    sizing: ['width'],
+};
+
+/** A node's style groups, each split into what shows first and what waits under "More". */
+export function styleGroupsSplit(type: string): Array<{
+    key: StyleGroupKey;
+    label: Bilingual;
+    props: NodeStyleProp[];
+    essential: NodeStyleProp[];
+    more: NodeStyleProp[];
+}> {
+    return styleGroupsFor(type).map(group => {
+        const first = ESSENTIAL_STYLE_PROPS[group.key];
+        const essential = group.props.filter(name => first.includes(name));
+        // A group whose essentials are all skipped for this kind shows everything at once.
+        if (!essential.length) return { ...group, essential: group.props, more: [] };
+        return { ...group, essential, more: group.props.filter(name => !first.includes(name)) };
+    });
+}
+
 const isSet = (value: unknown) => value !== '' && value !== null && value !== undefined;
 
 function readValues(raw: unknown): NodeStyleValues {
