@@ -51,6 +51,8 @@ interface SectionListProps {
     onAdd(): void;
     onSaveForReuse(section: SectionData): void;
     onRemoved(): void;
+    /** Right-click on a row (redesign R5): the item's menu at the pointer. */
+    onContext?(sectionUid: string, nodeUid: string | null, x: number, y: number): void;
 }
 
 const ERRORS = ['invalidUrl', 'invalidAnchor', 'invalidVideo', 'duplicateAnchor', 'tooManySections'];
@@ -249,6 +251,11 @@ export function SectionList(props: SectionListProps) {
                                 <button
                                     type="button"
                                     onClick={() => onSelect(section.uid)}
+                                    onContextMenu={event => {
+                                        if (!props.onContext) return;
+                                        event.preventDefault();
+                                        props.onContext(section.uid, null, event.clientX, event.clientY);
+                                    }}
                                     aria-current={isSelected ? 'true' : undefined}
                                     className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left"
                                 >
@@ -388,6 +395,9 @@ export function SectionList(props: SectionListProps) {
                                     onToggle={toggle}
                                     onSelect={nodeUid => props.onSelectNode(section.uid, nodeUid)}
                                     onChange={onChange}
+                                    onContext={(nodeUid, x, y) =>
+                                        props.onContext?.(section.uid, nodeUid, x, y)
+                                    }
                                 />
                             )}
                         </li>

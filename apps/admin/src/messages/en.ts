@@ -2082,6 +2082,20 @@ export const en = {
         addAsSynonym: 'Add as synonym',
     },
     design: {
+        menu: {
+            label: 'Actions',
+            edit: 'Edit',
+            duplicate: 'Duplicate',
+            copy: 'Copy',
+            paste: 'Paste',
+            copyStyle: 'Copy style',
+            pasteStyle: 'Paste style',
+            resetStyle: 'Reset style',
+            styleReset: 'Style reset: it looks as the theme says again.',
+            selectParent: 'Select what holds it',
+            saveToLibrary: 'Save to my library',
+            remove: 'Delete',
+        },
         add: {
             elements: 'Elements',
             sections: 'Sections',

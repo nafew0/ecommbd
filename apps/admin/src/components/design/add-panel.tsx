@@ -25,7 +25,7 @@ import {
 } from '@ecommbd/sections';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type PointerEvent, useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
 import { fetchStoreLogo } from './design-api';
@@ -63,7 +63,7 @@ interface AddPanelProps {
     onAddSection(section: SectionData): void;
     onDesign(document: LayoutDocument, name: string): void;
     onLandingTemplate(id: string): void;
-    onDragNew?(make: (() => NodeData) | null): void;
+    onDragNew?(make: () => NodeData, event: PointerEvent<HTMLElement>, label: string): void;
 }
 
 export function AddPanel(props: AddPanelProps) {

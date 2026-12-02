@@ -408,11 +408,12 @@ export function nodeName(node: NodeData, ui: 'bn' | 'en'): string {
         const definition = sectionDefinition(node.section.type);
         if (definition) return pick(definition.name, ui);
     }
-    // A container is named by how it lays things out, so a tree of them reads at a glance.
+    // A container is named by how it lays things out, in plain words (redesign R3): columns side by
+    // side, a box of things across, or one column of things down.
     if (node.type === 'container') {
-        if (node.props.mode === 'grid') return ui === 'bn' ? 'গ্রিড' : 'Grid';
+        if (node.props.mode === 'grid') return ui === 'bn' ? 'কলামসমূহ' : 'Columns';
         const row = node.props.direction === 'row' || node.props.direction === 'row-reverse';
-        return row ? (ui === 'bn' ? 'সারি' : 'Row') : ui === 'bn' ? 'কলাম' : 'Column';
+        return row ? (ui === 'bn' ? 'বক্স' : 'Box') : ui === 'bn' ? 'কলাম' : 'Column';
     }
     const definition = elementDefinition(node.type);
     return definition ? pick(definition.name, ui) : node.type;

@@ -39,8 +39,18 @@ let selectedNode: string | null = null;
 /** Text being changed on the canvas: nothing redraws the page until it's finished. */
 let editing: { element: HTMLElement; before: string } | null = null;
 let refreshWaiting = false;
-/** Something is being dragged: from the editor's list of elements, or a node on the canvas. */
-let dragging = false;
+/**
+ * A drag in progress (redesign R5, pointer events): a node grabbed on the page, or something new
+ * from the editor's Add panel, which the editor follows over this frame and reports by position.
+ */
+let drag: { kind: 'node'; node: string; section: string; x: number; y: number; started: boolean } | null =
+    null;
+/** A new element from the Add panel is over the page. */
+let draggingNew = false;
+/** The click that ends a drag selects nothing. */
+let swallowClick = false;
+/** The sections of the layout being edited, in order (the editor says which, redesign R5). */
+let editable: string[] = [];
 
 const LABELS: Record<string, string> = JSON.parse(
     document.getElementById('preview-labels')?.dataset.labels ?? '{}',
@@ -107,7 +117,21 @@ const frame = make(
         .join('')}</span>`,
 );
 const hover = make('canvas-hover', '<span class="canvas-tag"></span>');
-const adder = make('canvas-add', `<button type="button">${LABELS.addSection ?? '+'}</button>`);
+// Between sections (redesign R5): "+" adds a section (the Add panel opens on layouts and
+// elements), the folder picks a ready section.
+const PLUS =
+    '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>';
+const FOLDER =
+    '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.75 5.25h5l1.5 1.75h8v8.75H2.75z"/></svg>';
+const addButtons = () =>
+    `<button type="button" data-add="blank" title="${LABELS.addBlank ?? ''}" aria-label="${LABELS.addBlank ?? ''}">${PLUS}</button><button type="button" data-add="library" title="${LABELS.addFromLibrary ?? ''}" aria-label="${LABELS.addFromLibrary ?? ''}">${FOLDER}</button>`;
+const adder = make('canvas-add', addButtons());
+/** At the end of the layout's sections: always there, and the empty page's starting point. */
+const end = make('canvas-end');
+end.hidden = true;
+/** The line between two grid columns, dragged to resize them (redesign R5). */
+const resizer = make('canvas-resize', '<span class="canvas-resize-label"></span>');
+resizer.hidden = true;
 const dropLine = make('canvas-drop');
 let adderAfter: string | null = null;
 
@@ -152,6 +176,7 @@ function highlight(scroll: boolean) {
     }
     const node = findNode(selectedNode);
     place(frame, node);
+    if (!resizing) placeResizer(node);
     if (node && scroll) {
         const box = node.getBoundingClientRect();
         if (box.top < 40 || box.bottom > window.innerHeight) scrollTo(node, 'center');
@@ -196,6 +221,7 @@ async function refresh() {
     attachSlideshows();
     attachVideos();
     attachCountdowns();
+    placeEnd();
     highlight(false);
     announce();
 }
@@ -233,8 +259,10 @@ window.addEventListener('message', event => {
         uid?: string;
         node?: string;
         url?: string;
-        active?: boolean;
         scale?: number;
+        uids?: unknown[];
+        x?: number;
+        y?: number;
     } & ThemeMessage;
     if (data?.source !== 'ecommbd-editor') return;
     if (data.type === 'select') {
@@ -249,9 +277,22 @@ window.addEventListener('message', event => {
         // The editor's "Play" button: this element's entrance, once.
         const element = document.querySelector<HTMLElement>(`[data-u="${CSS.escape(data.node)}"][data-anim]`);
         if (element) playMotion(element);
-    } else if (data.type === 'drag') {
-        dragging = data.active === true;
-        if (!dragging) dropLine.hidden = true;
+    } else if (data.type === 'sections' && Array.isArray(data.uids)) {
+        editable = data.uids.filter((uid): uid is string => typeof uid === 'string');
+        placeEnd();
+    } else if (data.type === 'drag-over' && typeof data.x === 'number' && typeof data.y === 'number') {
+        draggingNew = true;
+        showLanding(landingAt(data.x, data.y, true));
+        autoScroll(data.y);
+    } else if (data.type === 'drop-at' && typeof data.x === 'number' && typeof data.y === 'number') {
+        const spot = landingAt(data.x, data.y, true);
+        draggingNew = false;
+        showLanding(null);
+        if (spot) post({ type: 'drop', ...spot.drop });
+        else post({ type: 'drag-end' });
+    } else if (data.type === 'drag-leave' || data.type === 'drag-cancel') {
+        if (data.type === 'drag-cancel') draggingNew = false;
+        showLanding(null);
     } else if (data.type === 'zoom' && typeof data.scale === 'number' && data.scale > 0) {
         // The editor shows this page scaled: the canvas's own controls keep their size on screen.
         document.documentElement.style.setProperty(
@@ -343,6 +384,12 @@ document.addEventListener(
         const target = event.target as Element;
         if (editing?.element.contains(target)) return;
         if (target.closest('a')) event.preventDefault();
+        // The click that ends a drag (a node let go on the page) selects nothing.
+        if (swallowClick) {
+            swallowClick = false;
+            event.preventDefault();
+            return;
+        }
         const button = target.closest<HTMLElement>('[data-tool]');
         if (button) {
             const node = findNode(selectedNode);
@@ -356,8 +403,16 @@ document.addEventListener(
             }
             return;
         }
-        if (target.closest('.canvas-add')) {
-            post({ type: 'add-section', after: adderAfter });
+        const add = target.closest<HTMLElement>('[data-add]');
+        if (add) {
+            // Between sections (the hover bar) or at the end of the page.
+            const after = add.closest('.canvas-end') ? (editable.at(-1) ?? null) : adderAfter;
+            post({ type: 'add-section', after, library: add.dataset.add === 'library' });
+            return;
+        }
+        const start = target.closest<HTMLElement>('[data-start]');
+        if (start) {
+            post({ type: 'start', what: start.dataset.start });
             return;
         }
         const section = sectionOf(target);
@@ -420,7 +475,8 @@ document.addEventListener('mouseover', event => {
     const section = sectionOf(target);
     for (const item of sections()) item.classList.toggle('preview-hover', item === section);
     const node = nodeOf(target);
-    place(hover, node && node.dataset.u !== selectedNode ? node : null);
+    place(hover, node && node.dataset.u !== selectedNode && !drag?.started ? node : null);
+    if (!resizing) placeResizer(node ?? findNode(selectedNode));
     // "Add section" sits on the lower edge of the section under the pointer.
     if (section) {
         const box = section.getBoundingClientRect();
@@ -434,25 +490,83 @@ document.addEventListener('mouseleave', () => {
     adder.hidden = true;
 });
 
-/** Where a dragged element would land: inside which container (null: the section itself), and where. */
-interface Landing {
-    section: string;
-    parent: string | null;
-    index: number;
+/**
+ * Where something dragged would land (redesign R5): inside a section's tree (in which container,
+ * at which place), or, for something new, between two sections (a section is then made around
+ * it). `drop` is what the editor is told; `line` is where the line is drawn, in page coordinates.
+ */
+interface Spot {
+    drop: Record<string, unknown>;
     line: { top: number; left: number; width: number; height: number };
 }
 
-function landing(event: DragEvent): Landing | null {
-    const target = document.elementFromPoint(event.clientX, event.clientY);
+/** Between sections: before the section under the pointer (upper half) or after it. */
+function pageSpot(section: HTMLElement | null, y: number): Spot | null {
+    const shown = editable
+        .map(uid => document.querySelector<HTMLElement>(`[data-section="${CSS.escape(uid)}"]`))
+        .filter((item): item is HTMLElement => !!item);
+    const mine = section && editable.includes(section.dataset.section ?? '') ? section : null;
+    let after: HTMLElement | null = null;
+    let before: HTMLElement | null = null;
+    if (mine) {
+        const box = mine.getBoundingClientRect();
+        if (y < box.top + box.height / 2) before = mine;
+        else after = mine;
+    } else {
+        after = shown.at(-1) ?? null;
+    }
+    const edge = before
+        ? before.getBoundingClientRect().top
+        : after
+          ? after.getBoundingClientRect().bottom
+          : null;
+    const area = (before ?? after ?? document.querySelector('main'))?.getBoundingClientRect();
+    if (!area) return null;
+    const top = edge ?? area.bottom;
+    return {
+        drop: {
+            page: true,
+            before: before?.dataset.section ?? null,
+            after: after?.dataset.section ?? null,
+        },
+        line: {
+            top: top - 2 + window.scrollY,
+            left: area.left + window.scrollX,
+            width: area.width,
+            height: 4,
+        },
+    };
+}
+
+function landingAt(x: number, y: number, fresh: boolean): Spot | null {
+    const target = document.elementFromPoint(x, y);
+    if (fresh && target?.closest('.canvas-end')) return pageSpot(null, y);
     const section = sectionOf(target);
     const root = section?.querySelector<HTMLElement>(':scope > .tree');
-    if (!section || !root) return null;
+    if (section && root && editable.includes(section.dataset.section ?? '')) {
+        // The top and bottom edges of a section are "between sections" for something new.
+        const band = section.getBoundingClientRect();
+        if (fresh && (y < band.top + 10 || y > band.bottom - 10)) return pageSpot(section, y);
+        return treeSpot(section, root, target, x, y);
+    }
+    return fresh ? pageSpot(section, y) : null;
+}
+
+function treeSpot(
+    section: HTMLElement,
+    root: HTMLElement,
+    target: Element | null,
+    x: number,
+    y: number,
+): Spot {
     const over = nodeOf(target);
     // Onto an empty container (or the bare inside of one): it goes in, at the end.
     const into = over?.classList.contains('box') ? over : null;
     const holder = into ?? over?.parentElement?.closest<HTMLElement>('.box') ?? root;
-    const children = [...holder.children].filter((child): child is HTMLElement =>
-        (child as HTMLElement).hasAttribute('data-node'),
+    const children = [...holder.children].filter(
+        (child): child is HTMLElement =>
+            (child as HTMLElement).hasAttribute('data-node') &&
+            (child as HTMLElement).dataset.u !== drag?.node,
     );
     const flow = getComputedStyle(holder);
     const across =
@@ -464,7 +578,7 @@ function landing(event: DragEvent): Landing | null {
     for (const [position, child] of children.entries()) {
         const box = child.getBoundingClientRect();
         const middle = across ? box.left + box.width / 2 : box.top + box.height / 2;
-        if ((across ? event.clientX : event.clientY) < middle) {
+        if ((across ? x : y) < middle) {
             index = position;
             edge = box;
             before = true;
@@ -476,49 +590,205 @@ function landing(event: DragEvent): Landing | null {
     const line = across
         ? { top: box.top, left: (before || !edge ? box.left : box.right) - 1, width: 3, height: box.height }
         : { top: (before || !edge ? box.top : box.bottom) - 1, left: box.left, width: box.width, height: 3 };
+    // The place among what the editor stores counts the dragged node itself, where it still is.
+    const all = [...holder.children].filter(child => (child as HTMLElement).hasAttribute('data-node'));
+    const at = children[index] ? all.indexOf(children[index]!) : all.length;
     return {
-        section: section.dataset.section ?? '',
-        parent: holder === root ? null : (holder.dataset.u ?? null),
-        index,
+        drop: {
+            uid: section.dataset.section ?? '',
+            parent: holder === root ? null : (holder.dataset.u ?? null),
+            index: at,
+        },
         line: { ...line, top: line.top + window.scrollY, left: line.left + window.scrollX },
     };
 }
 
-frame.addEventListener('dragstart', event => {
-    const node = findNode(selectedNode);
-    if (!node || !event.dataTransfer) return;
-    dragging = true;
-    event.dataTransfer.setData('text/plain', selectedNode ?? '');
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setDragImage(node, 12, 12);
-    post({ type: 'drag-start', uid: sectionOf(node)?.dataset.section, node: selectedNode });
-});
-document.addEventListener('dragend', () => {
-    dragging = false;
-    dropLine.hidden = true;
-    post({ type: 'drag-end' });
-});
-document.addEventListener('dragover', event => {
-    if (!dragging) return;
-    const spot = landing(event);
+function showLanding(spot: Spot | null) {
     dropLine.hidden = !spot;
     if (!spot) return;
-    event.preventDefault();
     Object.assign(dropLine.style, {
         top: `${spot.line.top}px`,
         left: `${spot.line.left}px`,
         width: `${spot.line.width}px`,
         height: `${spot.line.height}px`,
     });
+}
+
+/** Near the top or bottom of the frame, a drag scrolls the page. */
+function autoScroll(y: number) {
+    if (y < 56) window.scrollBy(0, -18);
+    else if (y > window.innerHeight - 56) window.scrollBy(0, 18);
+}
+
+// The browser's own drag (of a picture or a link) has no place in the editor.
+document.addEventListener('dragstart', event => event.preventDefault());
+
+// Grab a node by its body, or by the toolbar's handle, and move it (redesign R5). Under 5 px of
+// movement it stays a click. Fingers drag only by the handle, so the page still scrolls.
+document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || editing || drag) return;
+    const target = event.target as Element;
+    const handle = target.closest('[data-tool="drag"]');
+    if (!handle && (target.closest('[data-canvas-ui], [data-add-inside]') || event.pointerType === 'touch'))
+        return;
+    const node = handle ? findNode(selectedNode) : nodeOf(target);
+    const section = sectionOf(node);
+    if (!node?.dataset.u || !section?.dataset.section) return;
+    drag = {
+        kind: 'node',
+        node: node.dataset.u,
+        section: section.dataset.section,
+        x: event.clientX,
+        y: event.clientY,
+        started: false,
+    };
 });
-document.addEventListener('drop', event => {
-    if (!dragging) return;
-    const spot = landing(event);
-    dropLine.hidden = true;
-    if (!spot) return;
+document.addEventListener('pointermove', event => {
+    if (!drag) return;
+    if (!drag.started) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+        drag.started = true;
+        getSelection()?.removeAllRanges();
+        document.body.classList.add('canvas-dragging');
+        findNode(drag.node)?.classList.add('canvas-lifted');
+        hover.hidden = true;
+        post({ type: 'drag-start', uid: drag.section, node: drag.node });
+    }
     event.preventDefault();
-    post({ type: 'drop', uid: spot.section, parent: spot.parent, index: spot.index });
+    showLanding(landingAt(event.clientX, event.clientY, false));
+    autoScroll(event.clientY);
 });
+function endDrag(event: PointerEvent, drop: boolean) {
+    if (!drag) return;
+    const was = drag;
+    drag = null;
+    if (!was.started) return;
+    document.body.classList.remove('canvas-dragging');
+    findNode(was.node)?.classList.remove('canvas-lifted');
+    const spot = drop ? landingAt(event.clientX, event.clientY, false) : null;
+    showLanding(null);
+    swallowClick = true;
+    if (spot) post({ type: 'drop', ...spot.drop });
+    post({ type: 'drag-end' });
+}
+document.addEventListener('pointerup', event => endDrag(event, true));
+document.addEventListener('pointercancel', event => endDrag(event, false));
+
+// Right-click (redesign R5): the item is selected and the editor opens its menu at the pointer.
+document.addEventListener('contextmenu', event => {
+    const target = event.target as Element;
+    if (editing || target.closest('[data-canvas-ui]')) return;
+    const section = sectionOf(target);
+    if (!section) return;
+    event.preventDefault();
+    const node = nodeOf(target);
+    selected = section.dataset.section ?? null;
+    selectedNode = node?.dataset.u ?? null;
+    highlight(false);
+    post({ type: 'select', uid: selected, node: selectedNode });
+    post({ type: 'context', uid: selected, node: selectedNode, x: event.clientX, y: event.clientY });
+});
+
+/** Two columns side by side, and the template each width share is stored as (redesign R5). */
+const SHARES: Array<[number, string]> = [
+    [0.25, '1-3'],
+    [1 / 3, '1-2'],
+    [0.5, '1-1'],
+    [2 / 3, '2-1'],
+    [0.75, '3-1'],
+];
+let resizeBox: HTMLElement | null = null;
+let resizing: { box: HTMLElement; share: number } | null = null;
+
+/** The grid of two columns at or around a node: its divider gets the resize handle. */
+function twoColumns(node: HTMLElement | null): HTMLElement | null {
+    for (let box = node; box; box = box.parentElement?.closest<HTMLElement>('[data-node]') ?? null) {
+        if (!box.classList.contains('box')) continue;
+        const style = getComputedStyle(box);
+        const columns = [...box.children].filter(child => (child as HTMLElement).hasAttribute('data-node'));
+        if (
+            style.display === 'grid' &&
+            style.gridTemplateColumns.split(' ').length === 2 &&
+            columns.length === 2
+        ) {
+            return box;
+        }
+    }
+    return null;
+}
+
+function placeResizer(node: HTMLElement | null) {
+    resizeBox = twoColumns(node);
+    if (!resizeBox) {
+        resizer.hidden = true;
+        return;
+    }
+    const [left, right] = [...resizeBox.children].filter(child =>
+        (child as HTMLElement).hasAttribute('data-node'),
+    ) as HTMLElement[];
+    const box = resizeBox.getBoundingClientRect();
+    const middle = (left!.getBoundingClientRect().right + right!.getBoundingClientRect().left) / 2;
+    resizer.hidden = false;
+    Object.assign(resizer.style, {
+        top: `${box.top + window.scrollY}px`,
+        left: `${middle + window.scrollX - 6}px`,
+        height: `${box.height}px`,
+    });
+}
+
+resizer.addEventListener('pointerdown', event => {
+    if (!resizeBox) return;
+    event.preventDefault();
+    event.stopPropagation();
+    resizer.setPointerCapture(event.pointerId);
+    resizing = { box: resizeBox, share: 0.5 };
+    resizer.classList.add('canvas-resize-active');
+});
+resizer.addEventListener('pointermove', event => {
+    if (!resizing) return;
+    const box = resizing.box.getBoundingClientRect();
+    const raw = (event.clientX - box.left) / box.width;
+    const [share] = SHARES.reduce((best, item) =>
+        Math.abs(item[0] - raw) < Math.abs(best[0] - raw) ? item : best,
+    );
+    resizing.share = share;
+    resizing.box.style.gridTemplateColumns = `${share}fr ${1 - share}fr`;
+    const label = resizer.querySelector('.canvas-resize-label');
+    if (label) label.textContent = `${Math.round(share * 100)}% · ${Math.round((1 - share) * 100)}%`;
+    placeResizer(resizing.box);
+});
+resizer.addEventListener('pointerup', () => {
+    if (!resizing) return;
+    const { box, share } = resizing;
+    resizing = null;
+    resizer.classList.remove('canvas-resize-active');
+    const template = SHARES.find(item => item[0] === share)?.[1];
+    post({ type: 'resize', uid: sectionOf(box)?.dataset.section, node: box.dataset.u, columns: template });
+});
+
+/** The end of the layout's sections: add or drop here; on an empty page, the three ways to start. */
+function placeEnd() {
+    const last = editable
+        .map(uid => document.querySelector<HTMLElement>(`[data-section="${CSS.escape(uid)}"]`))
+        .filter((item): item is HTMLElement => !!item)
+        .at(-1);
+    if (!editable.length) {
+        end.className = 'canvas-end canvas-end-empty';
+        end.innerHTML = `<p>${LABELS.emptyPage ?? ''}</p><div>${[
+            ['layout', LABELS.startLayout],
+            ['section', LABELS.startSection],
+            ['page', LABELS.startPage],
+        ]
+            .map(([key, text]) => `<button type="button" data-start="${key}">${text ?? key}</button>`)
+            .join('')}</div>`;
+        document.querySelector('main')?.append(end);
+    } else {
+        end.className = 'canvas-end';
+        end.innerHTML = `<div>${addButtons()}</div><p>${LABELS.dropHere ?? ''}</p>`;
+        if (last) last.after(end);
+    }
+    end.hidden = !last && editable.length > 0;
+}
 
 // The outline follows its node when the page moves under it.
 window.addEventListener('resize', () => highlight(false));

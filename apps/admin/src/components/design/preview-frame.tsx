@@ -31,6 +31,10 @@ export interface PreviewMessage {
 
 export interface PreviewHandle {
     post(message: PreviewMessage): void;
+    /** A point on the screen in the page's own coordinates; null when it isn't over the page. */
+    toFrame(clientX: number, clientY: number): { x: number; y: number } | null;
+    /** A point in the page's own coordinates, on the screen. */
+    toScreen(x: number, y: number): { x: number; y: number };
 }
 
 interface PreviewFrameProps {
@@ -73,7 +77,36 @@ export const PreviewFrame = forwardRef<PreviewHandle, PreviewFrameProps>(functio
         },
         [origin],
     );
-    useImperativeHandle(ref, () => ({ post }), [post]);
+    useImperativeHandle(
+        ref,
+        () => ({
+            post,
+            toFrame(clientX, clientY) {
+                const element = frame.current;
+                const clip = element?.parentElement?.getBoundingClientRect();
+                if (!element || !clip) return null;
+                if (
+                    clientX < clip.left ||
+                    clientX > clip.right ||
+                    clientY < clip.top ||
+                    clientY > clip.bottom
+                ) {
+                    return null;
+                }
+                const box = element.getBoundingClientRect();
+                const scale = box.width / element.offsetWidth || 1;
+                return { x: (clientX - box.left) / scale, y: (clientY - box.top) / scale };
+            },
+            toScreen(x, y) {
+                const element = frame.current;
+                if (!element) return { x, y };
+                const box = element.getBoundingClientRect();
+                const scale = box.width / element.offsetWidth || 1;
+                return { x: box.left + x * scale, y: box.top + y * scale };
+            },
+        }),
+        [post],
+    );
 
     useEffect(() => {
         const receive = (event: MessageEvent) => {

@@ -1816,7 +1816,129 @@ body[data-preview='editor'] [data-node] {
 }
 
 .canvas-add button {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    padding: 0;
     transform: translateY(-50%);
+}
+
+.canvas-add button + button {
+    margin-left: 4px;
+}
+
+/*
+ * The end of the layout being edited (redesign R5): add a section or pick one, or drop an element
+ * from the editor here. On an empty page it is the starting point.
+ */
+.canvas-end {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 24px var(--gutter, 16px);
+    padding: 20px 16px;
+    border: 1px dashed #14b8a6;
+    color: #5c6b6a;
+    font:
+        500 13px/1.4 system-ui,
+        sans-serif;
+    text-align: center;
+}
+
+.canvas-end > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.canvas-end button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid #0f766e;
+    border-radius: 2px;
+    background: #fff;
+    color: #0f766e;
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease-out,
+        color 120ms ease-out;
+}
+
+.canvas-end button:hover,
+.canvas-end button:focus-visible {
+    background: #0f766e;
+    color: #fff;
+}
+
+.canvas-end-empty {
+    margin-block: 48px;
+    padding: 40px 16px;
+}
+
+.canvas-end-empty p {
+    margin: 0;
+    font-size: 15px;
+    color: #121212;
+}
+
+/* A node being moved: its old place stays, faded, until it is let go. */
+body.canvas-dragging,
+body.canvas-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+}
+
+.canvas-lifted {
+    opacity: 0.35;
+}
+
+/* The divider between two columns: drag it to resize them (snaps to 25, 33, 50, 66, 75 %). */
+.canvas-resize {
+    position: absolute;
+    z-index: 32;
+    width: 12px;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.canvas-resize::before {
+    content: '';
+    position: absolute;
+    inset: 0 5px;
+    background: #14b8a6;
+    opacity: 0.45;
+    transition: opacity 120ms ease-out;
+}
+
+.canvas-resize:hover::before,
+.canvas-resize-active::before {
+    opacity: 1;
+}
+
+.canvas-resize-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 4px 6px;
+    background: #0f766e;
+    color: #fff;
+    font:
+        500 12px/1 system-ui,
+        sans-serif;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    scale: var(--canvas-ui, 1);
+    visibility: hidden;
+}
+
+.canvas-resize-active .canvas-resize-label {
+    visibility: visible;
 }
 
 .canvas-add button:hover,
@@ -1825,10 +1947,26 @@ body[data-preview='editor'] [data-node] {
     color: #fff;
 }
 
-/* An empty container's own "Add inside". */
+/* An empty container's own "+" (redesign R5): large, so an empty column is easy to fill. */
 .box-empty {
     align-items: center;
     justify-content: center;
+    min-height: 96px;
+    outline: 1px dashed #99d5cc;
+    outline-offset: -1px;
+}
+
+.box-empty > .box-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+}
+
+.box-empty > .box-add::before {
+    content: '+';
+    font-size: 20px;
+    line-height: 1;
 }
 
 /* Where a dragged element would land. */
@@ -1849,6 +1987,8 @@ body[data-preview='editor'] [data-node] {
 @media (prefers-reduced-motion: reduce) {
     .canvas-tools button,
     .canvas-add button,
+    .canvas-end button,
+    .canvas-resize::before,
     .box-add {
         transition: none;
     }

@@ -1,6 +1,13 @@
-import { type Bilingual, findNode, type LayoutDocument, type NodeData } from '@ecommbd/sections';
+import {
+    type Bilingual,
+    COLUMN_TEMPLATES,
+    findNode,
+    type LayoutDocument,
+    type NodeData,
+} from '@ecommbd/sections';
 import { useRef } from 'react';
 import {
+    type AddTarget,
     duplicateNode,
     duplicateSection,
     insertNode,
@@ -36,8 +43,14 @@ interface CanvasOptions {
     language: 'bn' | 'en';
     /** Tells the preview frame something. */
     post(message: PreviewMessage): void;
-    /** Opens the section library, to add at this place in the page. */
-    addSectionAt(index: number): void;
+    /** Opens the Add panel aimed at this place in the page: on its sections (library) or its layouts. */
+    addSectionAt(index: number, library: boolean): void;
+    /** Adds a new element or layout at a place (the Add panel's way, redesign R3). */
+    addNode(target: AddTarget, node: NodeData): void;
+    /** Right-click on the page (redesign R5): the item's menu at this point of the page. */
+    onContext(sectionUid: string, nodeUid: string | null, x: number, y: number): void;
+    /** One of the empty page's three starting points. */
+    start(what: 'layout' | 'section' | 'page'): void;
     /** Opens the Add panel aimed inside a container (null: the section's top). */
     addInside(sectionUid: string, nodeUid: string | null): void;
     toggleExpanded(): void;
@@ -224,7 +237,29 @@ export function useCanvas(o: CanvasOptions) {
             }
             case 'add-section': {
                 const after = document.sections.findIndex(item => item.uid === message.after);
-                o.addSectionAt(after < 0 ? document.sections.length : after + 1);
+                o.addSectionAt(
+                    message.after === null ? 0 : after < 0 ? document.sections.length : after + 1,
+                    message.library === true,
+                );
+                return true;
+            }
+            case 'start':
+                if (message.what === 'layout' || message.what === 'section' || message.what === 'page') {
+                    o.start(message.what);
+                }
+                return true;
+            case 'context':
+                if (target && typeof message.x === 'number' && typeof message.y === 'number') {
+                    o.onContext(target.uid, nodeUid, message.x, message.y);
+                }
+                return true;
+            case 'resize': {
+                // The line between two columns was dragged: the grid's column widths (redesign R5).
+                const found = target?.children && nodeUid ? findNode(target.children, nodeUid) : null;
+                const columns = typeof message.columns === 'string' ? message.columns : '';
+                if (found?.node.type === 'container' && columns in COLUMN_TEMPLATES) {
+                    o.change(setNodeProp(document, target!.uid, nodeUid!, 'columns', columns));
+                }
                 return true;
             }
             case 'add-inside':
@@ -242,8 +277,18 @@ export function useCanvas(o: CanvasOptions) {
             case 'drop': {
                 const drag = dragged.current;
                 dragged.current = null;
-                o.post({ type: 'drag', active: false });
-                if (!drag || !target?.children) return true;
+                if (!drag) return true;
+                // Between sections: something new gets a section made around it (moving an
+                // existing element there isn't offered: its line isn't drawn).
+                if (message.page === true) {
+                    if (drag.kind !== 'new') return true;
+                    const before = document.sections.findIndex(item => item.uid === message.before);
+                    const after = document.sections.findIndex(item => item.uid === message.after);
+                    const index = before >= 0 ? before : after >= 0 ? after + 1 : document.sections.length;
+                    o.addNode({ kind: 'page', index }, drag.make());
+                    return true;
+                }
+                if (!target?.children) return true;
                 const parentUid = typeof message.parent === 'string' ? message.parent : null;
                 const holder = parentUid
                     ? findNode(target.children, parentUid)?.node.children
@@ -251,13 +296,7 @@ export function useCanvas(o: CanvasOptions) {
                 if (!holder) return true;
                 const index = shownIndex(holder, Number(message.index) || 0);
                 if (drag.kind === 'new') {
-                    const node = drag.make();
-                    const result = insertNode(document, target.uid, parentUid, node, index);
-                    if (result.refused) refuse(result.refused);
-                    else {
-                        o.change(result.document);
-                        o.select(target.uid, node.uid);
-                    }
+                    o.addNode({ kind: 'inside', section: target.uid, parent: parentUid, index }, drag.make());
                 } else {
                     const result = moveNodeTo(document, drag.uid, drag.node, parentUid, index, target.uid);
                     if (result.refused) refuse(result.refused);
@@ -273,13 +312,11 @@ export function useCanvas(o: CanvasOptions) {
         }
     };
 
-    /** An element or layout picked up from the settings panel's list (null: let go without a drop). */
+    /** An element or layout picked up from the Add panel (null: let go without a drop). */
     const dragNew = (make: (() => NodeData) | null) => {
         if (make) dragged.current = { kind: 'new', make };
-        // Letting go fires here and in the frame in no fixed order: the drop gets a moment to arrive.
-        else window.setTimeout(() => (dragged.current = null), 300);
-        o.post({ type: 'drag', active: !!make });
+        else dragged.current = null;
     };
 
-    return { onMessage, runKey, dragNew };
+    return { onMessage, runKey, dragNew, copy, paste, duplicate, remove };
 }

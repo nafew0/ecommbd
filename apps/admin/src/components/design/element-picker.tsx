@@ -11,7 +11,7 @@ import {
     sectionsFor,
     STRUCTURE_PRESETS,
 } from '@ecommbd/sections';
-import { type DragEvent, useMemo, useState } from 'react';
+import { type PointerEvent, useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
 import { m } from '../../lib/motion';
@@ -27,8 +27,8 @@ import { SectionIcon } from './section-icon';
 
 interface ElementPickerProps {
     onPick(node: NodeData): void;
-    /** An element or layout picked up, to drop on the canvas (null: let go). */
-    onDragNew?(make: (() => NodeData) | null): void;
+    /** A tile pressed: it may be dragged onto the page (redesign R5, panel-drag.ts). */
+    onDragNew?(make: () => NodeData, event: PointerEvent<HTMLElement>, label: string): void;
     /** A sales page: its own sections (the order form, price packs) are offered as blocks. */
     landing?: boolean;
     /**
@@ -131,15 +131,10 @@ export function ElementPicker({
         .map(key => ({ key, tiles: shown.filter(tile => tile.group === key) }))
         .filter(section => section.tiles.length > 0);
 
-    const drag = (make: () => NodeData) => ({
-        draggable: !!onDragNew,
-        onDragStart: (event: DragEvent<HTMLButtonElement>) => {
-            event.dataTransfer.effectAllowed = 'copy';
-            event.dataTransfer.setData('text/plain', 'new');
-            onDragNew?.(make);
-        },
-        onDragEnd: () => onDragNew?.(null),
-    });
+    const drag = (tile: Tile) =>
+        onDragNew
+            ? { onPointerDown: (event: PointerEvent<HTMLElement>) => onDragNew(tile.make, event, tile.name) }
+            : {};
 
     return (
         <div
@@ -226,7 +221,7 @@ export function ElementPicker({
                                         onClick={() => onPick(tile.make())}
                                         onMouseEnter={() => setHint(`${tile.name}: ${tile.description}`)}
                                         onFocus={() => setHint(`${tile.name}: ${tile.description}`)}
-                                        {...drag(tile.make)}
+                                        {...drag(tile)}
                                         className={cn(
                                             'group flex w-full rounded border border-line text-ink transition-[border-color,transform] duration-150 hover:-translate-y-px hover:border-ink focus-visible:outline-2 focus-visible:outline-accent active:translate-y-0',
                                             section.key === 'layout' && !panel

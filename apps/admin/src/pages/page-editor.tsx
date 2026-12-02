@@ -13,6 +13,7 @@ import {
     LAYOUT_LIMITS,
     type LayoutDocument,
     type NodeData,
+    pasteStyle,
     pick,
     type SectionData,
     sectionDefinition,
@@ -60,6 +61,7 @@ import {
     type SalesPage,
 } from '../components/design/design-api';
 import { type AddTab, AddPanel } from '../components/design/add-panel';
+import { type ContextItem, ContextMenu } from '../components/design/context-menu';
 import {
     ChecklistDialog,
     ConflictDialog,
@@ -74,12 +76,16 @@ import {
     addToPage,
     editingSystemPage,
     insertSection,
+    moveNode,
+    moveSection,
     nodeName,
     PAGE_END,
     sectionIndexFor,
     sectionLabel,
+    updateNode,
     updateSection,
 } from '../components/design/document-ops';
+import { startPanelDrag } from '../components/design/panel-drag';
 import { BottomSheet, EditHeader } from '../components/design/editor-panel';
 import { IconButton } from '../components/design/icon-button';
 import {
@@ -159,6 +165,8 @@ export function PageEditorPage() {
 }
 
 const RENEW_PREVIEW_MS = 12 * 60_000;
+/** Where a copied style waits (the same place as the Style tab's own Copy style). */
+const STYLE_CLIPBOARD = 'ecommbd:design-clipboard';
 
 /** The screen size the merchant last chose, kept in this browser (redesign R1). */
 const DEVICE_KEY = 'ecommbd.editor.device';
@@ -241,6 +249,14 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
     /** Computers: the panel folded to a narrow rail (by default on narrow computer screens). */
     const [panelCollapsed, setPanelCollapsed] = useState(() => window.innerWidth < 1150);
     const structure = useStructureWindow();
+    /** The right-click menu (redesign R5): for which item, and where on the screen. */
+    const [context, setContext] = useState<{
+        section: string;
+        node: string | null;
+        x: number;
+        y: number;
+    } | null>(null);
+    const closeContext = useCallback(() => setContext(null), []);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
     const [saving, setSaving] = useState<SectionData | null>(null);
@@ -309,6 +325,12 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         preview.current?.post({ type: 'select', uid: selected, node: selectedNode });
     }, [selected, selectedNode]);
 
+    // The page learns which of its sections are this layout's: its "+" and drop places use them.
+    const sectionUids = document.sections.map(section => section.uid).join(' ');
+    useEffect(() => {
+        preview.current?.post({ type: 'sections', uids: sectionUids ? sectionUids.split(' ') : [] });
+    }, [sectionUids]);
+
     const canvas = useCanvas({
         document,
         change: editor.change,
@@ -320,7 +342,14 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         select,
         language,
         post: message => preview.current?.post(message),
-        addSectionAt: index => openAdd({ kind: 'page', index }, 'sections'),
+        addSectionAt: (index, library) => openAdd({ kind: 'page', index }, library ? 'sections' : 'elements'),
+        addNode: (target, node) => addNodeAt(target, node),
+        onContext: (sectionUid, nodeUid, x, y) => {
+            const point = preview.current?.toScreen(x, y) ?? { x, y };
+            setContext({ section: sectionUid, node: nodeUid, ...point });
+        },
+        start: what =>
+            openAdd(PAGE_END, what === 'layout' ? 'elements' : what === 'section' ? 'sections' : 'pages'),
         addInside: (sectionUid, nodeUid) =>
             openAdd({ kind: 'inside', section: sectionUid, parent: nodeUid, index: null }, 'elements'),
         toggleExpanded: () => setExpanded(value => !value),
@@ -383,6 +412,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         if (message.type === 'audit-result') onAudit(message);
         if (message.type === 'ready') {
             preview.current?.post({ type: 'select', uid: selected, node: selectedNode });
+            preview.current?.post({ type: 'sections', uids: document.sections.map(section => section.uid) });
         }
         if (message.type === 'select' && typeof message.uid === 'string') {
             select(message.uid, typeof message.node === 'string' ? message.node : null);
@@ -475,11 +505,16 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         }
         const section = document.sections.find(item => item.uid === addTarget.section);
         if (!section?.children) return a.end;
-        const holder = addTarget.parent ? findNode(section.children, addTarget.parent)?.node : null;
+        const found = addTarget.parent ? findNode(section.children, addTarget.parent) : null;
+        const holder = found?.node ?? null;
         const list = holder ? (holder.children ?? []) : section.children;
         const before = addTarget.index !== null ? list[addTarget.index - 1] : undefined;
         if (before) return a.after(nodeName(before, ui));
-        return a.inside(holder ? nodeName(holder, ui) : sectionLabel(section, ui).name);
+        if (!holder) return a.inside(sectionLabel(section, ui).name);
+        // A column is named by its place: "Column 2".
+        const columns = found?.parent?.props.mode === 'grid' ? found.parent.children : null;
+        const place = columns && columns.length > 1 ? ` ${digits(columns.indexOf(holder) + 1)}` : '';
+        return a.inside(`${nodeName(holder, ui)}${place}`);
     })();
 
     const addSection = (section: SectionData) => {
@@ -492,8 +527,9 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
     };
 
     /** An element or a layout from the Add panel, at the target (a section is made around it if needed). */
-    const addNode = (node: NodeData) => {
-        const result = addToPage(document, addTarget, node);
+    const addNode = (node: NodeData) => addNodeAt(addTarget, node);
+    const addNodeAt = (target: AddTarget, node: NodeData) => {
+        const result = addToPage(document, target, node);
         if (result.refused) {
             toast.error(
                 result.refused === 'tooManySections'
@@ -743,7 +779,13 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 onAddSection={addSection}
                 onDesign={applyDesign}
                 onLandingTemplate={id => void applyLandingTemplate(id)}
-                onDragNew={canvas.dragNew}
+                onDragNew={(make, event, label) =>
+                    startPanelDrag(event, make, label, {
+                        preview: () => preview.current,
+                        begin: next => canvas.dragNew(next),
+                        cancel: () => canvas.dragNew(null),
+                    })
+                }
             />
         );
     const panel = (
@@ -760,6 +802,112 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
             </motionTag.div>
         </AnimatePresence>
     );
+    const contextItems = ((): ContextItem[] => {
+        if (!context) return [];
+        const section = document.sections.find(item => item.uid === context.section);
+        if (!section) return [];
+        const found = context.node && section.children ? findNode(section.children, context.node) : null;
+        const node = found?.node ?? null;
+        const k = d.menu;
+        const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+        const index = document.sections.indexOf(section);
+        const siblings = found ? (found.parent?.children ?? section.children ?? []) : document.sections;
+        const at = node ? siblings.indexOf(node as never) : index;
+        const restyle = (style: NodeData['style']) =>
+            node &&
+            editor.change(
+                updateNode(document, section.uid, node.uid, item => {
+                    const { styleRef: _ref, ...rest } = item;
+                    return { ...rest, style };
+                }),
+            );
+        return [
+            {
+                label: k.edit,
+                run: () => {
+                    select(section.uid, node?.uid ?? null);
+                    setPanelCollapsed(false);
+                    setSheet('panel');
+                },
+            },
+            {
+                label: k.duplicate,
+                shortcut: `${mod}D`,
+                run: canvas.duplicate,
+                disabled: section.type === PAGE_CONTENT,
+            },
+            { label: k.copy, shortcut: `${mod}C`, run: canvas.copy, divider: true },
+            { label: k.paste, shortcut: `${mod}V`, run: canvas.paste },
+            {
+                label: k.copyStyle,
+                disabled: !node,
+                run: () => {
+                    try {
+                        window.localStorage.setItem(STYLE_CLIPBOARD, JSON.stringify(node!.style));
+                        toast.success(d.tree.designCopied);
+                    } catch {
+                        toast.error(d.tree.clipboardBlocked);
+                    }
+                },
+            },
+            {
+                label: k.pasteStyle,
+                disabled: !node,
+                run: () => {
+                    let copied: unknown = null;
+                    try {
+                        copied = JSON.parse(window.localStorage.getItem(STYLE_CLIPBOARD) ?? 'null');
+                    } catch {
+                        // Nothing usable there.
+                    }
+                    if (!copied) return toast.info(d.tree.nothingCopied);
+                    restyle(pasteStyle(copied, node!.type));
+                    toast.success(d.tree.designPasted);
+                },
+            },
+            {
+                label: k.resetStyle,
+                disabled: !node,
+                run: () => {
+                    restyle({ base: {} });
+                    toast.info(k.styleReset);
+                },
+            },
+            {
+                label: d.moveUp,
+                divider: true,
+                disabled: at <= 0,
+                run: () =>
+                    editor.change(
+                        node
+                            ? moveNode(document, section.uid, node.uid, -1)
+                            : moveSection(document, index, index - 1),
+                    ),
+            },
+            {
+                label: d.moveDown,
+                disabled: at < 0 || at >= siblings.length - 1,
+                run: () =>
+                    editor.change(
+                        node
+                            ? moveNode(document, section.uid, node.uid, 1)
+                            : moveSection(document, index, index + 1),
+                    ),
+            },
+            {
+                label: k.selectParent,
+                disabled: !node,
+                run: () => select(section.uid, found?.parent?.uid ?? null),
+            },
+            {
+                label: k.saveToLibrary,
+                disabled: !!node || section.type === PAGE_CONTENT,
+                run: () => setSaving(section),
+            },
+            { label: k.remove, shortcut: 'Delete', danger: true, divider: true, run: canvas.remove },
+        ];
+    })();
+
     const structureList = (
         <SectionList
             document={document}
@@ -773,6 +921,10 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
             onAdd={() => openAdd(PAGE_END, 'sections')}
             onSaveForReuse={setSaving}
             onRemoved={() => toast.info(d.removed)}
+            onContext={(sectionUid, nodeUid, x, y) => {
+                select(sectionUid, nodeUid);
+                setContext({ section: sectionUid, node: nodeUid, x, y });
+            }}
         />
     );
 
@@ -1170,6 +1322,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 </>
             )}
 
+            <ContextMenu at={context} items={contextItems} label={d.menu.label} onClose={closeContext} />
             <SaveSectionDialog
                 section={saving}
                 onClose={() => setSaving(null)}

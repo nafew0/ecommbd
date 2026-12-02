@@ -277,7 +277,7 @@ describe('changes to a free section’s tree', () => {
 
         const button = tree(document)[0]!.children![1]!.children![2]!;
         expect(nodePath(tree(document), button.uid).map(node => nodeName(node, 'en'))).toEqual([
-            'Grid',
+            'Columns',
             'Column',
             'Button',
         ]);
@@ -352,7 +352,7 @@ describe('moving nodes, anchors and the clipboard (phase 58)', () => {
     it('lists where a node can move to, by path', () => {
         const { section, grid, left, right } = free();
         expect(moveTargets(section, right.children![0]!.uid, 'en')).toEqual([
-            { uid: grid.uid, label: 'Grid', count: 2 },
+            { uid: grid.uid, label: 'Columns', count: 2 },
             { uid: left.uid, label: 'Grid / Column', count: 1 },
             { uid: right.uid, label: 'Grid / Column', count: 2 },
         ]);

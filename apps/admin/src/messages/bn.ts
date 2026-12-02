@@ -2077,6 +2077,20 @@ export const bn: Messages = {
         addAsSynonym: 'সমার্থক শব্দ হিসেবে যোগ করুন',
     },
     design: {
+        menu: {
+            label: 'কাজ',
+            edit: 'এডিট করুন',
+            duplicate: 'কপি বানান',
+            copy: 'কপি',
+            paste: 'পেস্ট',
+            copyStyle: 'স্টাইল কপি',
+            pasteStyle: 'স্টাইল পেস্ট',
+            resetStyle: 'স্টাইল আগের মতো করুন',
+            styleReset: 'স্টাইল আগের মতো হয়েছে: থিম অনুযায়ী দেখাবে।',
+            selectParent: 'যার ভেতরে আছে সেটি বাছুন',
+            saveToLibrary: 'আমার লাইব্রেরিতে রাখুন',
+            remove: 'মুছুন',
+        },
         add: {
             elements: 'এলিমেন্ট',
             sections: 'সেকশন',

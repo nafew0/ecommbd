@@ -26,6 +26,8 @@ interface NavigatorProps {
     onToggle(uid: string): void;
     onSelect(nodeUid: string): void;
     onChange(document: LayoutDocument): void;
+    /** Right-click on a row (redesign R5): the item's menu at the pointer. */
+    onContext?(nodeUid: string, x: number, y: number): void;
 }
 
 type Zone = 'before' | 'after' | 'inside';
@@ -175,6 +177,11 @@ export function Navigator(props: NavigatorProps) {
                                 aria-current={isSelected ? 'true' : undefined}
                                 onClick={() => onSelect(node.uid)}
                                 onDoubleClick={() => setRenaming(node.uid)}
+                                onContextMenu={event => {
+                                    if (!props.onContext) return;
+                                    event.preventDefault();
+                                    props.onContext(node.uid, event.clientX, event.clientY);
+                                }}
                                 title={t.renameHint}
                                 className="flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded text-left text-sm focus-visible:outline-2 focus-visible:outline-accent"
                             >

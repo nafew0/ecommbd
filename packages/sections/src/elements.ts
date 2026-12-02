@@ -56,6 +56,9 @@ export const COLUMN_TEMPLATES = {
     '2-1': [2, 1],
     '1-2': [1, 2],
     '1-2-1': [1, 2, 1],
+    // Dragging the line between two columns (redesign R5) also gives three quarters and a quarter.
+    '3-1': [3, 1],
+    '1-3': [1, 3],
 } as const;
 export type ColumnTemplate = keyof typeof COLUMN_TEMPLATES;
 
@@ -101,6 +104,8 @@ export const container = defineElement({
                 { value: '2-1', label: label('Wide + narrow', 'চওড়া + সরু') },
                 { value: '1-2', label: label('Narrow + wide', 'সরু + চওড়া') },
                 { value: '1-2-1', label: label('Three, wide middle', 'তিনটি, মাঝেরটা চওড়া') },
+                { value: '3-1', label: label('Wide + very narrow', 'অনেক চওড়া + সরু') },
+                { value: '1-3', label: label('Very narrow + wide', 'সরু + অনেক চওড়া') },
             ],
             '1-1',
             whenGrid,
