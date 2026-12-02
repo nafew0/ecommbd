@@ -74,14 +74,29 @@ export function SectionList(props: SectionListProps) {
     const full = document.sections.length >= LAYOUT_LIMITS.sections;
     const [search, setSearch] = useState('');
     const query = search.trim().toLowerCase();
-    /** Free sections and containers folded shut in the Navigator. */
+    /** Containers folded shut in the Navigator, and sections folded shut while selected. */
     const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-    const toggle = (uid: string) =>
-        setCollapsed(current => {
-            const next = new Set(current);
-            if (!next.delete(uid)) next.add(uid);
-            return next;
-        });
+    /**
+     * Sections start folded (redesign R1): a page's first section alone can be 25 rows. A section
+     * opens when the merchant opens it, or on its own while it is selected.
+     */
+    const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+    const sectionOpen = (uid: string) => opened.has(uid) || (selected === uid && !collapsed.has(uid));
+    const flip = (set: ReadonlySet<string>, uid: string, on: boolean) => {
+        const next = new Set(set);
+        if (on) next.add(uid);
+        else next.delete(uid);
+        return next;
+    };
+    const toggle = (uid: string) => {
+        if (document.sections.some(section => section.uid === uid)) {
+            const open = sectionOpen(uid);
+            setOpened(current => flip(current, uid, !open));
+            setCollapsed(current => flip(current, uid, open));
+            return;
+        }
+        setCollapsed(current => flip(current, uid, !current.has(uid)));
+    };
     const trees = document.sections.filter(section => section.children?.length);
     const foldable = trees.flatMap(section => [
         section.uid,
@@ -173,14 +188,20 @@ export function SectionList(props: SectionListProps) {
                         <button
                             type="button"
                             className="underline-offset-2 hover:text-ink hover:underline"
-                            onClick={() => setCollapsed(new Set())}
+                            onClick={() => {
+                                setCollapsed(new Set());
+                                setOpened(new Set(trees.map(section => section.uid)));
+                            }}
                         >
                             {d.tree.expandAll}
                         </button>
                         <button
                             type="button"
                             className="underline-offset-2 hover:text-ink hover:underline"
-                            onClick={() => setCollapsed(new Set(foldable))}
+                            onClick={() => {
+                                setCollapsed(new Set(foldable));
+                                setOpened(new Set());
+                            }}
                         >
                             {d.tree.collapseAll}
                         </button>
@@ -191,7 +212,7 @@ export function SectionList(props: SectionListProps) {
                 {document.sections.map((section, index) => {
                     if (!matches(section)) return null;
                     const layers = !!section.children?.length;
-                    const layersOpen = layers && (!!query || !collapsed.has(section.uid));
+                    const layersOpen = layers && (!!query || sectionOpen(section.uid));
                     const label = sectionLabel(section, language);
                     const sectionWarnings = warnings.filter(item => item.sectionId === section.uid);
                     const error = sectionWarnings.some(item => ERRORS.includes(item.code));

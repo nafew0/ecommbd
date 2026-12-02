@@ -214,6 +214,8 @@ R4 and R7 can run beside R3 or R5 if two people work on the builder, as long as 
 
 **Done when:** B1, B2 and B5 are fixed and tested; the editor opens in computer view on a computer with layers closed; B4's real-mouse result is written here.
 
+**B4 result (2026-12-03).** Our automated mice (Claude in Chrome, Playwright) cannot carry the browser's own drag from the admin into the page's frame, in our editor or in Elementor's, and the merchant reports it fails by hand. The built-in drag also depends on the frame's address: locally the admin and the page are two origins. R5 therefore uses pointer events (option B): the drag is followed by the admin over the frame, and the frame only answers "where would this land". That works the same with a mouse, a trackpad, touch, both addresses, and in tests.
+
 ---
 
 ### R2 · One-panel editor shell
@@ -452,7 +454,7 @@ The editor-only script must not reach shoppers: it loads only in the editor's fr
 
 | Session | Status | Notes |
 |---|---|---|
-| R1 | Not started | |
+| R1 | Done 2026-12-03 | Hidden pages preview (B1), selection (B2), "Design this page" (B5), computer view by default, sections folded, no empty right panel, toolbar keeps its size |
 | R2 | Not started | |
 | R3 | Not started | |
 | R4 | Not started | |

@@ -20,6 +20,8 @@ export const sectionsShopApiExtensions = gql`
         "editor (the page editor's frame) or share (a link sent to someone)"
         mode: String!
         expiresAt: DateTime!
+        "For a page's layout: the page, even while it is hidden from shoppers"
+        page: BdPage
     }
 
     extend type Query {

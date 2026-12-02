@@ -1665,6 +1665,8 @@ body[data-preview='editor'] [data-section].preview-selected::before {
     font:
         500 12px/1 system-ui,
         sans-serif;
+    scale: var(--canvas-ui, 1);
+    transform-origin: top left;
 }
 
 /*
@@ -1709,9 +1711,20 @@ body[data-preview='editor'] [data-node] {
     white-space: nowrap;
 }
 
+/*
+ * The editor shows the page scaled down; --canvas-ui (set by preview.ts from the editor's zoom) scales
+ * the tags and tools back up, so they keep one size on screen and the move handle stays easy to grab.
+ */
+.canvas-tag,
+.canvas-tools,
+.canvas-add button {
+    scale: var(--canvas-ui, 1);
+}
+
 .canvas-tag {
     left: -3px;
     padding: 0 8px;
+    transform-origin: bottom left;
 }
 
 .canvas-hover .canvas-tag {
@@ -1721,6 +1734,7 @@ body[data-preview='editor'] [data-node] {
 .canvas-tools {
     right: -3px;
     pointer-events: auto;
+    transform-origin: bottom right;
 }
 
 /* At the very top of the page there is no room above: they sit inside the outline. */
@@ -1729,10 +1743,18 @@ body[data-preview='editor'] [data-node] {
     bottom: auto;
 }
 
+.canvas-inside .canvas-tag {
+    transform-origin: top left;
+}
+
+.canvas-inside .canvas-tools {
+    transform-origin: top right;
+}
+
 .canvas-tools button {
     display: grid;
     place-items: center;
-    width: 26px;
+    width: 28px;
     height: 24px;
     padding: 0;
     border: 0;

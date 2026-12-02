@@ -82,6 +82,14 @@ function loaded(layout: LayoutResult): LoadedLayout {
     };
 }
 
+/** The preview token's lookup, shared by the layouts one page shows (and the page itself). */
+export function previewLookup(Astro: AstroGlobal, token: string) {
+    Astro.locals.previewLookup ??= shopQuery(LAYOUT_PREVIEW, { token }, Astro.locals.lang).then(
+        result => result.bdLayoutPreview,
+    );
+    return Astro.locals.previewLookup;
+}
+
 /**
  * The sections for this page: a draft when the URL has a valid `?preview=` token for this page
  * (the page is then never cached or indexed), else the published layout, else null (the home page
@@ -99,10 +107,7 @@ export async function loadLayout(
         Astro.response.headers.set('x-robots-tag', 'noindex');
         // One page shows several layouts (its own, the header's, the footer's): the token is
         // looked up once, and is for whichever of them it names.
-        Astro.locals.previewLookup ??= shopQuery(LAYOUT_PREVIEW, { token }, lang).then(
-            result => result.bdLayoutPreview,
-        );
-        const found = await Astro.locals.previewLookup;
+        const found = await previewLookup(Astro, token);
         const layout = found?.layout;
         if (found && layout) {
             // A wrong page for this token (a page's draft opened on another page) shows live.

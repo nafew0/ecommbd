@@ -4,7 +4,15 @@ import type { PolicyKey } from '@ecommbd/shared/store-settings';
 import Missing from '../components/Missing.astro';
 import RichText from '../components/RichText.astro';
 import Layout from '../layouts/Layout.astro';
-import { loadLayout, loadSectionData, type LoadedLayout, pageStyle, setCacheTags, visibleSections } from '../lib/sections';
+import {
+    loadLayout,
+    loadSectionData,
+    type LoadedLayout,
+    pageStyle,
+    previewLookup,
+    setCacheTags,
+    visibleSections,
+} from '../lib/sections';
 import Sections from '../sections/Sections.astro';
 import { shopQuery } from '../lib/core';
 import type { Lang } from '../lib/i18n';
@@ -37,7 +45,14 @@ if (policy) {
     const path = `/${POLICY_SLUGS[policy]}/`;
     if (text) shown = { title: policyLabel(policy, lang), body: text, seoTitle: '', seoDescription: '', path, paths: { bn: path, en: path } };
 } else {
-    const { bdPage } = await shopQuery(PAGE, { slug }, lang);
+    // The page editor's frame (and a shared preview) shows a page's draft before the page is shown to
+    // shoppers (redesign R1): a valid token for this page's layout finds it even while it is hidden.
+    const token = Astro.url.searchParams.get('preview');
+    const previewed = token ? (await previewLookup(Astro, token))?.page : null;
+    const bdPage =
+        previewed?.translations.some(translation => translation.slug.normalize('NFD').toLowerCase() === slug)
+            ? previewed
+            : (await shopQuery(PAGE, { slug }, lang)).bdPage;
     if (bdPage) {
         const pick = (language: Lang) => bdPage.translations.find(translation => translation.languageCode === language);
         const translation = pick(lang) ?? bdPage.translations[0]!;

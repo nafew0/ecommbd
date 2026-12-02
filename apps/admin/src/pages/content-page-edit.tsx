@@ -1,7 +1,8 @@
 import { CONTENT_LIMITS } from '@ecommbd/shared/content';
+import { Palette } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Field } from '../components/form/field';
 import { RichTextEditor } from '../components/form/rich-text-editor';
 import { Input, Textarea } from '../components/ui/input';
@@ -11,6 +12,7 @@ import { Page } from '../components/ui/layout';
 import { Card, CardBody, CardHeader, PageHeader, PageSkeleton } from '../components/ui/misc';
 import { Switch } from '../components/ui/switch';
 import { adminApi } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useConfirm } from '../lib/confirm';
 import { errorMap } from '../lib/form';
 import { useDraft } from '../lib/use-draft';
@@ -57,6 +59,7 @@ export function ContentPageEditPage() {
     const confirm = useConfirm();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { can } = useAuth();
     const query = useQuery({
         queryKey: ['contentPage', id],
         enabled: !isNew,
@@ -122,6 +125,17 @@ export function ContentPageEditPage() {
                 back={{ to: '/store/pages', label: c.back }}
                 title={isNew ? c.newPage : c.editPage}
                 description={c.languageHint}
+                actions={
+                    !isNew && can('EditStorefront') ? (
+                        <Link
+                            to={`/store/design/page/${id}`}
+                            className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-10"
+                        >
+                            <Palette className="size-4" aria-hidden />
+                            {c.designPage}
+                        </Link>
+                    ) : undefined
+                }
                 menu={
                     isNew
                         ? undefined
@@ -193,7 +207,12 @@ export function ContentPageEditPage() {
                                         />
                                     )}
                                 </Field>
-                                <Field label={c.body} error={error(language, 'body')} optional>
+                                <Field
+                                    label={c.body}
+                                    hint={isNew ? c.designAfterSave : c.bodyHint}
+                                    error={error(language, 'body')}
+                                    optional
+                                >
                                     {control => (
                                         <RichTextEditor
                                             {...control}

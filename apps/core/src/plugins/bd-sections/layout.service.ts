@@ -595,10 +595,17 @@ export class LayoutService {
         if (!claims) return null;
         const layout = await this.findOne(ctx, claims.layoutId);
         if (!layout) return null;
+        // A page's draft can be designed before the page is shown to shoppers: the token is the check.
+        const page =
+            layout.type === 'page' && layout.pageId
+                ? await this.connection.getRepository(ctx, BdPage).findOne({ where: { id: layout.pageId } })
+                : null;
+        if (layout.type === 'page' && !page) return null;
         return {
             layout: await this.shopView(ctx, layout, layout.draft, layout.draftRevision),
             mode: claims.mode,
             expiresAt: new Date(claims.expires * 1000),
+            page,
         };
     }
 

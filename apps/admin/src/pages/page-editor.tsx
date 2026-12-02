@@ -150,6 +150,20 @@ export function PageEditorPage() {
 
 const RENEW_PREVIEW_MS = 12 * 60_000;
 
+/** The screen size the merchant last chose, kept in this browser (redesign R1). */
+const DEVICE_KEY = 'ecommbd.editor.device';
+
+/** The last size chosen, else one that suits this screen: a computer opens in computer view. */
+function initialDevice(): Device {
+    try {
+        const saved = window.localStorage.getItem(DEVICE_KEY);
+        if (saved === 'phone' || saved === 'tablet' || saved === 'desktop') return saved;
+    } catch {
+        // Storage can be blocked; fall through to the screen's own size.
+    }
+    return window.innerWidth >= 1280 ? 'desktop' : window.innerWidth >= 1024 ? 'tablet' : 'phone';
+}
+
 /** The editor's tour, in this order: each step after the welcome points at its `data-tour` part. */
 const EDITOR_TOUR = [
     'welcome',
@@ -171,7 +185,16 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
     const editor = useLayoutEditor(initial);
     const { layout, document } = editor;
     const [language, setLanguage] = useState<'bn' | 'en'>(ui);
-    const [device, setDevice] = useState<Device>('phone');
+    const [device, setDevice] = useState<Device>(initialDevice);
+    /** A size the merchant picks is remembered; the checklist's switch to phone is not. */
+    const chooseDevice = useCallback((next: Device) => {
+        setDevice(next);
+        try {
+            window.localStorage.setItem(DEVICE_KEY, next);
+        } catch {
+            // Not remembered; nothing else changes.
+        }
+    }, []);
     const [selected, setSelected] = useState<string | null>(null);
     // The node chosen inside the selected free section (phase 58): on the canvas, in the Navigator
     // or in the settings panel, it's the same one everywhere.
@@ -658,7 +681,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                                 aria-checked={device === item.key}
                                 aria-label={item.label}
                                 title={item.label}
-                                onClick={() => setDevice(item.key)}
+                                onClick={() => chooseDevice(item.key)}
                                 className={cn(
                                     'flex size-8 items-center justify-center rounded',
                                     device === item.key
@@ -788,7 +811,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                                     onChange={editor.change}
                                     landing={landing}
                                     device={device === 'desktop' ? 'base' : device}
-                                    onDevice={next => setDevice(next === 'base' ? 'desktop' : next)}
+                                    onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
                                     node={selectedNode}
                                     onNode={uid => setSelectedNode(uid)}
                                     addInside={addInside}
@@ -949,7 +972,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                     data-tour="editorSettings"
                     className={cn(
                         'hidden w-[360px] shrink-0 flex-col border-l border-line bg-surface',
-                        !expanded && 'lg:flex',
+                        !expanded && (selectedSection || (pageSettings && salesPage.data)) && 'lg:flex',
                     )}
                 >
                     {selectedSection && definition && wide ? (
@@ -971,7 +994,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                                     onChange={editor.change}
                                     landing={landing}
                                     device={device === 'desktop' ? 'base' : device}
-                                    onDevice={next => setDevice(next === 'base' ? 'desktop' : next)}
+                                    onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
                                     node={selectedNode}
                                     onNode={uid => setSelectedNode(uid)}
                                     addInside={addInside}

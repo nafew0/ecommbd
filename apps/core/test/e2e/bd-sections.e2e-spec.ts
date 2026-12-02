@@ -100,6 +100,14 @@ const SHOP_PREVIEW = gql`
                 version
                 document
             }
+            page {
+                id
+                translations {
+                    languageCode
+                    title
+                    slug
+                }
+            }
         }
     }
 `;
@@ -543,6 +551,32 @@ describe('page sections (phase 15)', () => {
         const copy = await layoutOf('page', duplicateBdPage.id);
         expect(copy.draft.sections.map(section => section.type)).toEqual(['rich-text', 'faq']);
         expect(copy.publishedVersion).toBe(0);
+        // The copy is hidden: shoppers can't find it, but its preview (the editor's frame) gets the
+        // page, so it can be designed before it is shown (redesign R1).
+        const hiddenPage = await shopClient.query(
+            gql`
+                query ($slug: String!) {
+                    bdPage(slug: $slug) {
+                        id
+                    }
+                }
+            `,
+            { slug: 'size-guide-copy' },
+        );
+        expect(hiddenPage.bdPage).toBeNull();
+        const copyLink = (await adminClient.query(PREVIEW_LINK, { layoutId: copy.id, language: 'en' }))
+            .createBdPreviewLink;
+        const copyPreview = (await shopClient.query(SHOP_PREVIEW, { token: copyLink.token })).bdLayoutPreview;
+        expect(copyPreview.page).toMatchObject({
+            id: duplicateBdPage.id,
+            translations: expect.arrayContaining([
+                expect.objectContaining({
+                    languageCode: 'en',
+                    title: 'About us (copy)',
+                    slug: 'size-guide-copy',
+                }),
+            ]),
+        });
         const again = (
             await adminClient.query(
                 gql`

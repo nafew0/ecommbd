@@ -125,6 +125,10 @@ export const PreviewFrame = forwardRef<PreviewHandle, PreviewFrameProps>(functio
         if (size.width) onFit?.(fitPercent);
         // Only when what "fit" comes to changes (not when the parent passes a new function).
     }, [fitPercent, size.width]);
+    // The page draws its own controls (outline tags, toolbar) at this size, so they stay readable.
+    useEffect(() => {
+        if (ready) post({ type: 'zoom', scale });
+    }, [ready, scale, post]);
     const tallest = device === 'tablet' ? 1024 : 844;
     const frameHeight = handheld ? Math.min((size.height - 32) / scale, tallest) : size.height / scale;
 

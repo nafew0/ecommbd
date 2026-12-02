@@ -1739,6 +1739,9 @@ export const en = {
         slugHint:
             'Made from the title if you leave it empty. Changing it later is fine: the old address keeps working.',
         body: 'Text',
+        bodyHint: 'For pictures, columns and buttons, use Design this page.',
+        designPage: 'Design this page',
+        designAfterSave: 'Save the page first, then design it with pictures, columns and buttons.',
         seo: 'Google search',
         seoTitle: 'Title on Google',
         seoTitleHint: 'About 60 characters. Empty: the page title.',

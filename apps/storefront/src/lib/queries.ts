@@ -499,6 +499,17 @@ export const LAYOUT_PREVIEW = graphql(
                 layout {
                     ...LayoutFields
                 }
+                page {
+                    id
+                    translations {
+                        languageCode
+                        title
+                        slug
+                        body
+                        seoTitle
+                        seoDescription
+                    }
+                }
             }
         }
     `,

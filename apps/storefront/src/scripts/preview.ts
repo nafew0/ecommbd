@@ -234,6 +234,7 @@ window.addEventListener('message', event => {
         node?: string;
         url?: string;
         active?: boolean;
+        scale?: number;
     } & ThemeMessage;
     if (data?.source !== 'ecommbd-editor') return;
     if (data.type === 'select') {
@@ -251,6 +252,13 @@ window.addEventListener('message', event => {
     } else if (data.type === 'drag') {
         dragging = data.active === true;
         if (!dragging) dropLine.hidden = true;
+    } else if (data.type === 'zoom' && typeof data.scale === 'number' && data.scale > 0) {
+        // The editor shows this page scaled: the canvas's own controls keep their size on screen.
+        document.documentElement.style.setProperty(
+            '--canvas-ui',
+            String(1 / Math.min(2, Math.max(0.3, data.scale))),
+        );
+        highlight(false);
     } else if (data.type === 'theme') {
         applyTheme(data);
     } else if (data.type === 'token' && typeof data.url === 'string') {

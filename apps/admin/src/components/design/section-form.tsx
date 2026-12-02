@@ -70,7 +70,13 @@ export function SectionForm(props: SectionFormProps) {
     const [tab, setTab] = useState<'content' | 'style' | 'design'>('content');
     // A free section's open node: its settings take the panel over, so the section's tabs step aside.
     const { node: nodeUid, onNode: setNodeUid } = props;
-    const inNode = tab === 'content' && !!nodeUid && !!findNode(section.children ?? [], nodeUid);
+    // Selecting an element always shows that element's settings, whichever section tab was open (R1, B2).
+    const [shownNode, setShownNode] = useState(nodeUid);
+    if (shownNode !== nodeUid) {
+        setShownNode(nodeUid);
+        if (nodeUid && tab !== 'content') setTab('content');
+    }
+    const inNode = !!nodeUid && !!findNode(section.children ?? [], nodeUid);
     const definition = sectionDefinition(section.type);
     if (!definition) return null;
     if (section.type === PAGE_CONTENT) return <LockedBlock layoutType={props.layoutType} />;
@@ -148,7 +154,7 @@ export function SectionForm(props: SectionFormProps) {
                     ))}
                 </ul>
             )}
-            {tab === 'content' ? (
+            {tab === 'content' || inNode ? (
                 <div className="space-y-5 p-4">
                     {definition.tree ? (
                         <NodeTree
