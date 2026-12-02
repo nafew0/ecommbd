@@ -28,9 +28,23 @@ interface MyLibraryProps {
     onAdd(section: SectionData): void;
     onDesign(document: LayoutDocument, name: string): void;
     onClose(): void;
+    /** In the Add panel (redesign R3): one or two cards a row, only sections or only pages, nothing when empty. */
+    compact?: boolean;
+    only?: 'sections' | 'pages';
+    /** Words searched for in the Add panel (replaces its own search box). */
+    search?: string;
 }
 
-export function MyLibrary({ allowed, pages, onAdd, onDesign, onClose }: MyLibraryProps) {
+export function MyLibrary({
+    allowed,
+    pages,
+    onAdd,
+    onDesign,
+    onClose,
+    compact,
+    only,
+    search: outside,
+}: MyLibraryProps) {
     const { messages } = useI18n();
     const d = messages.design;
     const t = d.mine;
@@ -52,10 +66,10 @@ export function MyLibrary({ allowed, pages, onAdd, onDesign, onClose }: MyLibrar
         onError: () => toast.error(messages.errors.generic),
     });
 
-    const all = (saved.data ?? []).filter(item =>
-        item.kind === 'page' ? pages : allowed.has(item.section.type),
-    );
-    const words = search.trim().toLowerCase();
+    const all = (saved.data ?? [])
+        .filter(item => (item.kind === 'page' ? pages : allowed.has(item.section.type)))
+        .filter(item => !only || (only === 'pages') === (item.kind === 'page'));
+    const words = (outside ?? search).trim().toLowerCase();
     const shown = all
         .filter(item => kind === 'all' || item.kind === kind)
         .filter(item => !words || item.name.toLowerCase().includes(words))
@@ -65,7 +79,12 @@ export function MyLibrary({ allowed, pages, onAdd, onDesign, onClose }: MyLibrar
             return sort === 'name' ? a.name.localeCompare(b.name) : b.createdAt.localeCompare(a.createdAt);
         });
     const count = (key: Kind) => (key === 'all' ? all.length : all.filter(item => item.kind === key).length);
-    const kinds: Kind[] = pages ? ['all', 'section', 'global', 'page'] : ['all', 'section', 'global'];
+    const kinds: Kind[] =
+        only === 'pages'
+            ? []
+            : pages && !only
+              ? ['all', 'section', 'global', 'page']
+              : ['all', 'section', 'global'];
 
     const use = (item: SavedSection) => {
         if (item.kind === 'page' && item.document) {
@@ -84,6 +103,7 @@ export function MyLibrary({ allowed, pages, onAdd, onDesign, onClose }: MyLibrar
         if (item.kind !== 'global' || window.confirm(t.deleteLinkedConfirm)) remove.mutate(item.id);
     };
 
+    if (compact && all.length === 0) return null;
     if (saved.data && all.length === 0) {
         return (
             <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-12 text-center">
@@ -96,50 +116,59 @@ export function MyLibrary({ allowed, pages, onAdd, onDesign, onClose }: MyLibrar
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-                <input
-                    type="search"
-                    value={search}
-                    onChange={event => setSearch(event.target.value)}
-                    placeholder={t.search}
-                    aria-label={t.search}
-                    className="h-9 min-w-40 flex-1 rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-accent"
-                />
-                <select
-                    value={sort}
-                    onChange={event => setSort(event.target.value as Sort)}
-                    aria-label={t.sort}
-                    className="h-9 rounded-md border border-line-strong bg-surface px-2 text-sm outline-none focus:border-accent"
-                >
-                    <option value="newest">{t.sortNewest}</option>
-                    <option value="name">{t.sortName}</option>
-                </select>
-            </div>
-            <div role="radiogroup" aria-label={t.kindLabel} className="flex flex-wrap gap-1.5">
-                {kinds.map(key => (
-                    <button
-                        key={key}
-                        type="button"
-                        role="radio"
-                        aria-checked={kind === key}
-                        onClick={() => setKind(key)}
-                        className={cn(
-                            'flex h-8 items-center gap-1.5 rounded px-2.5 text-sm font-medium transition-colors',
-                            kind === key
-                                ? 'bg-ink text-surface'
-                                : 'bg-surface-muted text-ink-muted hover:text-ink',
-                        )}
+            {outside === undefined && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={event => setSearch(event.target.value)}
+                        placeholder={t.search}
+                        aria-label={t.search}
+                        className="h-9 min-w-40 flex-1 rounded-md border border-line-strong bg-surface px-3 text-sm outline-none focus:border-accent"
+                    />
+                    <select
+                        value={sort}
+                        onChange={event => setSort(event.target.value as Sort)}
+                        aria-label={t.sort}
+                        className="h-9 rounded-md border border-line-strong bg-surface px-2 text-sm outline-none focus:border-accent"
                     >
-                        {t.kinds[key]}
-                        <span className="tabular-nums opacity-70">{count(key)}</span>
-                    </button>
-                ))}
-            </div>
+                        <option value="newest">{t.sortNewest}</option>
+                        <option value="name">{t.sortName}</option>
+                    </select>
+                </div>
+            )}
+            {kinds.length > 2 && (
+                <div role="radiogroup" aria-label={t.kindLabel} className="flex flex-wrap gap-1.5">
+                    {kinds.map(key => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="radio"
+                            aria-checked={kind === key}
+                            onClick={() => setKind(key)}
+                            className={cn(
+                                'flex h-8 items-center gap-1.5 rounded px-2.5 text-sm font-medium transition-colors',
+                                kind === key
+                                    ? 'bg-ink text-surface'
+                                    : 'bg-surface-muted text-ink-muted hover:text-ink',
+                            )}
+                        >
+                            {t.kinds[key]}
+                            <span className="tabular-nums opacity-70">{count(key)}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
             {kind === 'global' && <p className="text-sm text-ink-muted">{t.linkedHint}</p>}
             {shown.length === 0 ? (
                 <p className="py-10 text-center text-sm text-ink-muted">{t.nothingFound}</p>
             ) : (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <ul
+                    className={cn(
+                        'grid gap-3',
+                        compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+                    )}
+                >
                     {shown.map((item, index) => (
                         <m.li
                             key={item.id}

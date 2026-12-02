@@ -12,6 +12,7 @@ import {
     landingTemplate,
     LAYOUT_LIMITS,
     type LayoutDocument,
+    type NodeData,
     pick,
     type SectionData,
     sectionDefinition,
@@ -58,21 +59,24 @@ import {
     productsById,
     type SalesPage,
 } from '../components/design/design-api';
+import { type AddTab, AddPanel } from '../components/design/add-panel';
 import {
-    AddSectionDialog,
     ChecklistDialog,
     ConflictDialog,
     HistoryDialog,
     SavePageDialog,
-    type LibraryTab,
     ShortcutsDialog,
     SaveSectionDialog,
     ShareDialog,
 } from '../components/design/dialogs';
 import {
+    type AddTarget,
+    addToPage,
     editingSystemPage,
     insertSection,
     nodeName,
+    PAGE_END,
+    sectionIndexFor,
     sectionLabel,
     updateSection,
 } from '../components/design/document-ops';
@@ -209,9 +213,9 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         setSelected(sectionUid);
         setSelectedNode(sectionUid ? nodeUid : null);
     }, []);
-    /** Where "Add section" on the canvas puts the new one (null: after the selected one). */
-    const [insertAt, setInsertAt] = useState<number | null>(null);
-    const [addInside, setAddInside] = useState<{ uid: string | null; at: number } | null>(null);
+    /** Where the Add panel puts what is clicked (redesign R3): it follows the selection. */
+    const [addTarget, setAddTarget] = useState<AddTarget>(PAGE_END);
+    const [addTab, setAddTab] = useState<AddTab>('elements');
     /** The canvas alone, without the side panels. */
     const [expanded, setExpanded] = useState(false);
     /** Percent, or null to fit the space. */
@@ -237,7 +241,6 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
     /** Computers: the panel folded to a narrow rail (by default on narrow computer screens). */
     const [panelCollapsed, setPanelCollapsed] = useState(() => window.innerWidth < 1150);
     const structure = useStructureWindow();
-    const [library, setLibrary] = useState<null | LibraryTab>(null);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
     const [saving, setSaving] = useState<SectionData | null>(null);
@@ -317,11 +320,9 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         select,
         language,
         post: message => preview.current?.post(message),
-        addSectionAt: index => {
-            setInsertAt(index);
-            setLibrary('ready');
-        },
-        addInside: uid => setAddInside({ uid, at: Date.now() }),
+        addSectionAt: index => openAdd({ kind: 'page', index }, 'sections'),
+        addInside: (sectionUid, nodeUid) =>
+            openAdd({ kind: 'inside', section: sectionUid, parent: nodeUid, index: null }, 'elements'),
         toggleExpanded: () => setExpanded(value => !value),
         toggleStructure: () =>
             wide ? structure.toggle() : setSheet(open => (open === 'structure' ? null : 'structure')),
@@ -427,16 +428,96 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
         if (selected) setPageSettings(false);
     }, [selected]);
 
+    // The Add panel's target follows the selection: after the selected element, inside the
+    // selected box, or below the selected section. "+" on the page aims it somewhere else.
+    const selectionTarget = useMemo((): AddTarget | null => {
+        if (!selectedSection) return null;
+        const tree = selectedSection.children;
+        const found = tree && selectedNode ? findNode(tree, selectedNode) : null;
+        if (tree && found) {
+            if (found.node.type === 'container') {
+                return { kind: 'inside', section: selectedSection.uid, parent: found.node.uid, index: null };
+            }
+            const siblings = found.parent?.children ?? tree;
+            return {
+                kind: 'inside',
+                section: selectedSection.uid,
+                parent: found.parent?.uid ?? null,
+                index: siblings.indexOf(found.node) + 1,
+            };
+        }
+        if (tree) return { kind: 'inside', section: selectedSection.uid, parent: null, index: null };
+        return { kind: 'page', index: document.sections.indexOf(selectedSection) + 1 };
+    }, [document, selectedSection, selectedNode]);
+    const selectionKey = JSON.stringify(selectionTarget);
+    useEffect(() => {
+        if (selectionTarget) setAddTarget(selectionTarget);
+        // Only when the place itself changes.
+    }, [selectionKey]);
+
+    /** Opens the Add panel aimed at a place (the "+" buttons on the page, "Add inside"). */
+    const openAdd = (target: AddTarget, tab: AddTab) => {
+        select(null);
+        setPageSettings(false);
+        setAddTarget(target);
+        setAddTab(tab);
+        setPanelCollapsed(false);
+        setSheet('panel');
+    };
+
+    /** Where the target is, in words, for the line under the Add panel's search box. */
+    const targetText = (() => {
+        const a = d.add;
+        if (addTarget.kind === 'page') {
+            if (addTarget.index === null || addTarget.index >= document.sections.length) return a.end;
+            if (addTarget.index === 0) return a.top;
+            return a.below(sectionLabel(document.sections[addTarget.index - 1]!, ui).name);
+        }
+        const section = document.sections.find(item => item.uid === addTarget.section);
+        if (!section?.children) return a.end;
+        const holder = addTarget.parent ? findNode(section.children, addTarget.parent)?.node : null;
+        const list = holder ? (holder.children ?? []) : section.children;
+        const before = addTarget.index !== null ? list[addTarget.index - 1] : undefined;
+        if (before) return a.after(nodeName(before, ui));
+        return a.inside(holder ? nodeName(holder, ui) : sectionLabel(section, ui).name);
+    })();
+
     const addSection = (section: SectionData) => {
         if (document.sections.length >= LAYOUT_LIMITS.sections) {
             toast.error(d.tooMany(digits(LAYOUT_LIMITS.sections)));
             return;
         }
-        const at =
-            insertAt ??
-            (selectedSection ? document.sections.indexOf(selectedSection) + 1 : document.sections.length);
-        editor.change(insertSection(document, section, at));
+        editor.change(insertSection(document, section, sectionIndexFor(document, addTarget)));
         select(section.uid);
+    };
+
+    /** An element or a layout from the Add panel, at the target (a section is made around it if needed). */
+    const addNode = (node: NodeData) => {
+        const result = addToPage(document, addTarget, node);
+        if (result.refused) {
+            toast.error(
+                result.refused === 'tooManySections'
+                    ? d.tooMany(digits(LAYOUT_LIMITS.sections))
+                    : (d.tree.refused[result.refused] ?? result.refused),
+            );
+            return;
+        }
+        editor.change(result.document);
+        if (!result.section) return;
+        if (node.type === 'container') {
+            // A layout stays in Add: the next element goes into its first column.
+            const first = node.children?.[0];
+            setAddTarget({
+                kind: 'inside',
+                section: result.section,
+                parent: (first ?? node).uid,
+                index: null,
+            });
+            preview.current?.post({ type: 'select', uid: result.section, node: (first ?? node).uid });
+        } else {
+            select(result.section, node.uid);
+            setSheet('panel');
+        }
     };
 
     /**
@@ -626,8 +707,12 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                         onDevice={next => chooseDevice(next === 'base' ? 'desktop' : next)}
                         node={selectedNode}
                         onNode={uid => setSelectedNode(uid)}
-                        addInside={addInside}
-                        onDragNew={canvas.dragNew}
+                        onAddHere={parent =>
+                            openAdd(
+                                { kind: 'inside', section: selectedSection.uid, parent, index: null },
+                                'elements',
+                            )
+                        }
                     />
                 </div>
             </>
@@ -644,12 +729,21 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 </div>
             </>
         ) : (
-            <PageSummary
+            <AddPanel
                 document={document}
-                language={language}
-                onSelect={uid => select(uid)}
-                onAdd={() => setLibrary('ready')}
-                onTemplate={isSystemLayout(layout.type) ? undefined : () => setLibrary('templates')}
+                layoutType={layout.type}
+                targetText={targetText}
+                targetSet={addTarget.kind !== 'page' || addTarget.index !== null}
+                onResetTarget={() => setAddTarget(PAGE_END)}
+                tab={addTab}
+                onTab={setAddTab}
+                // A page has its own part once.
+                exclude={hasPageContent(document) ? [PAGE_CONTENT] : []}
+                onAddNode={addNode}
+                onAddSection={addSection}
+                onDesign={applyDesign}
+                onLandingTemplate={id => void applyLandingTemplate(id)}
+                onDragNew={canvas.dragNew}
             />
         );
     const panel = (
@@ -676,7 +770,7 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
             onSelect={uid => select(uid)}
             onSelectNode={select}
             onChange={editor.change}
-            onAdd={() => setLibrary('ready')}
+            onAdd={() => openAdd(PAGE_END, 'sections')}
             onSaveForReuse={setSaving}
             onRemoved={() => toast.info(d.removed)}
         />
@@ -1076,21 +1170,6 @@ function Editor({ initial, salesPageId }: { initial: AdminLayout; salesPageId?: 
                 </>
             )}
 
-            <AddSectionDialog
-                open={library !== null}
-                initialTab={library ?? 'ready'}
-                key={library ?? 'closed'}
-                onClose={() => {
-                    setLibrary(null);
-                    setInsertAt(null);
-                }}
-                layoutType={layout.type}
-                // A page has its own part once.
-                exclude={hasPageContent(document) ? [PAGE_CONTENT] : []}
-                onAdd={addSection}
-                onDesign={applyDesign}
-                onLandingTemplate={id => void applyLandingTemplate(id)}
-            />
             <SaveSectionDialog
                 section={saving}
                 onClose={() => setSaving(null)}
@@ -1173,66 +1252,6 @@ function PanelHeader({
             <IconButton aria-label={closeLabel} title={closeLabel} onClick={onClose}>
                 <X className="size-4" aria-hidden />
             </IconButton>
-        </div>
-    );
-}
-
-/** Add mode until the Add panel (R3): the page's sections, and the ways to add one. */
-function PageSummary({
-    document,
-    language,
-    onSelect,
-    onAdd,
-    onTemplate,
-}: {
-    document: LayoutDocument;
-    language: 'bn' | 'en';
-    onSelect(uid: string): void;
-    onAdd(): void;
-    onTemplate?(): void;
-}) {
-    const { messages, language: ui } = useI18n();
-    const d = messages.design;
-    return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
-                <h2 className="font-semibold">{d.panel.addTitle}</h2>
-            </div>
-            <div className="space-y-2 p-4">
-                <Button onClick={onAdd} className="w-full justify-center">
-                    <Plus className="size-4" aria-hidden />
-                    {d.addSection}
-                </Button>
-                {onTemplate && (
-                    <Button variant="secondary" onClick={onTemplate} className="w-full justify-center">
-                        {d.useTemplate}
-                    </Button>
-                )}
-            </div>
-            <p className="px-4 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-                {d.panel.onThisPage}
-            </p>
-            <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-                {document.sections.length === 0 && (
-                    <li className="px-2 py-3 text-sm text-ink-muted">{d.panel.noSections}</li>
-                )}
-                {document.sections.map(section => (
-                    <li key={section.uid}>
-                        <button
-                            type="button"
-                            onClick={() => onSelect(section.uid)}
-                            className={cn(
-                                'flex min-h-10 w-full items-center gap-2.5 rounded px-2 text-left text-sm hover:bg-surface-muted',
-                                section.hidden && 'text-ink-faint',
-                            )}
-                        >
-                            <SectionIcon type={section.type} className="size-4 shrink-0 text-ink-muted" />
-                            <span className="truncate">{sectionLabel(section, language).name}</span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
-            <span className="sr-only">{ui}</span>
         </div>
     );
 }

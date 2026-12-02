@@ -31,11 +31,18 @@ interface ElementPickerProps {
     onDragNew?(make: (() => NodeData) | null): void;
     /** A sales page: its own sections (the order form, price packs) are offered as blocks. */
     landing?: boolean;
+    /**
+     * In the Add panel (redesign R3) the list fills the panel and the panel's own search box
+     * filters it; inline (a container's "Add inside") it is a small box with its own search.
+     */
+    variant?: 'inline' | 'panel';
+    /** The panel's search words (panel variant). */
+    search?: string;
 }
 
 type Group = 'all' | ElementCategory | 'blocks';
 
-interface Tile {
+export interface Tile {
     key: string;
     group: Exclude<Group, 'all'>;
     name: string;
@@ -46,14 +53,11 @@ interface Tile {
     make(): NodeData;
 }
 
-export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps) {
+/** Everything the element list offers: layouts, elements and ready-made blocks, with search words. */
+export function useElementTiles(landing?: boolean): Tile[] {
     const { messages: m_, language: ui } = useI18n();
     const t = m_.design.tree;
-    const [group, setGroup] = useState<Group>('all');
-    const [search, setSearch] = useState('');
-    const [hint, setHint] = useState('');
-
-    const tiles = useMemo<Tile[]>(() => {
+    return useMemo<Tile[]>(() => {
         const structures: Tile[] = STRUCTURE_PRESETS.map(preset => {
             const parts =
                 preset.mode === 'grid'
@@ -94,6 +98,29 @@ export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps
             }));
         return [...structures, ...elements, ...blocks];
     }, [landing, t, ui]);
+}
+
+/** How many tiles match the words searched for. */
+export function countTiles(tiles: readonly Tile[], words: string): number {
+    const query = words.trim().toLowerCase();
+    return query ? tiles.filter(tile => tile.words.includes(query)).length : tiles.length;
+}
+
+export function ElementPicker({
+    onPick,
+    onDragNew,
+    landing,
+    variant = 'inline',
+    search: outside,
+}: ElementPickerProps) {
+    const { messages: m_ } = useI18n();
+    const t = m_.design.tree;
+    const [group, setGroup] = useState<Group>('all');
+    const [own, setOwn] = useState('');
+    const [hint, setHint] = useState('');
+    const tiles = useElementTiles(landing);
+    const panel = variant === 'panel';
+    const search = panel ? (outside ?? '') : own;
 
     const words = search.trim().toLowerCase();
     const shown = tiles.filter(tile =>
@@ -115,17 +142,24 @@ export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps
     });
 
     return (
-        <div className="mt-1 mb-2 overflow-hidden rounded-md border border-line-strong bg-surface">
-            <div className="space-y-2 border-b border-line p-2.5">
-                <input
-                    type="search"
-                    value={search}
-                    autoFocus
-                    onChange={event => setSearch(event.target.value)}
-                    placeholder={t.searchElements}
-                    aria-label={t.searchElements}
-                    className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none placeholder:text-ink-faint focus:border-accent"
-                />
+        <div
+            className={cn(
+                'overflow-hidden bg-surface',
+                panel ? 'flex min-h-0 flex-1 flex-col' : 'mt-1 mb-2 rounded-md border border-line-strong',
+            )}
+        >
+            <div className={cn('space-y-2 border-b border-line', panel ? 'px-3 py-2' : 'p-2.5')}>
+                {!panel && (
+                    <input
+                        type="search"
+                        value={search}
+                        autoFocus
+                        onChange={event => setOwn(event.target.value)}
+                        placeholder={t.searchElements}
+                        aria-label={t.searchElements}
+                        className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm outline-none placeholder:text-ink-faint focus:border-accent"
+                    />
+                )}
                 {!words && (
                     <div
                         className="-mx-2.5 flex gap-1 overflow-x-auto px-2.5 pb-0.5"
@@ -152,7 +186,12 @@ export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps
                     </div>
                 )}
             </div>
-            <div className="max-h-[52vh] space-y-3 overflow-y-auto p-2.5">
+            <div
+                className={cn(
+                    'space-y-3 overflow-y-auto',
+                    panel ? 'min-h-0 flex-1 p-3' : 'max-h-[52vh] p-2.5',
+                )}
+            >
                 {sections.length === 0 && (
                     <p className="py-6 text-center text-sm text-ink-muted">{t.noElementsFound}</p>
                 )}
@@ -164,7 +203,11 @@ export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps
                         <ul
                             className={cn(
                                 'grid gap-1.5',
-                                section.key === 'layout' ? 'grid-cols-5' : 'grid-cols-3',
+                                section.key === 'layout'
+                                    ? panel
+                                        ? 'grid-cols-3'
+                                        : 'grid-cols-5'
+                                    : 'grid-cols-3',
                             )}
                         >
                             {section.tiles.map((tile, index) => (
@@ -176,21 +219,25 @@ export function ElementPicker({ onPick, onDragNew, landing }: ElementPickerProps
                                 >
                                     <button
                                         type="button"
-                                        title={section.key === 'layout' ? tile.name : undefined}
-                                        aria-label={section.key === 'layout' ? tile.name : undefined}
+                                        title={section.key === 'layout' && !panel ? tile.name : undefined}
+                                        aria-label={
+                                            section.key === 'layout' && !panel ? tile.name : undefined
+                                        }
                                         onClick={() => onPick(tile.make())}
                                         onMouseEnter={() => setHint(`${tile.name}: ${tile.description}`)}
                                         onFocus={() => setHint(`${tile.name}: ${tile.description}`)}
                                         {...drag(tile.make)}
                                         className={cn(
                                             'group flex w-full rounded border border-line text-ink transition-[border-color,transform] duration-150 hover:-translate-y-px hover:border-ink focus-visible:outline-2 focus-visible:outline-accent active:translate-y-0',
-                                            section.key === 'layout'
+                                            section.key === 'layout' && !panel
                                                 ? 'p-1.5'
-                                                : 'min-h-[68px] flex-col items-center justify-center gap-1.5 px-1 py-2 text-center text-xs leading-tight font-medium',
+                                                : section.key === 'layout'
+                                                  ? 'flex-col gap-1 p-1.5 text-center text-[11px] leading-tight font-medium'
+                                                  : 'min-h-[68px] flex-col items-center justify-center gap-1.5 px-1 py-2 text-center text-xs leading-tight font-medium',
                                         )}
                                     >
                                         {tile.icon}
-                                        {section.key !== 'layout' && tile.name}
+                                        {(section.key !== 'layout' || panel) && tile.name}
                                     </button>
                                 </m.li>
                             ))}

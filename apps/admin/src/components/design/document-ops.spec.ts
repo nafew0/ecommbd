@@ -11,6 +11,9 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import {
     addBlock,
+    addToPage,
+    PAGE_END,
+    sectionIndexFor,
     anchorsOf,
     duplicateNode,
     duplicateSection,
@@ -195,6 +198,50 @@ describe('changes to a free section’s tree', () => {
         // An element can't hold other nodes, and a ready-made section has no tree.
         expect(insertNode(document, section.uid, badge.uid, createNode('divider')).document).toBe(document);
         expect(insertNode(document, document.sections[1]!.uid, null, badge).document).toBe(document);
+    });
+
+    it('adds to the page: a section is made around an element added between sections (R3)', () => {
+        const { document, section } = free();
+        const heading = createNode('heading');
+        const atEnd = addToPage(document, PAGE_END, heading);
+        expect(atEnd.refused).toBeUndefined();
+        expect(atEnd.document.sections.map(item => item.type)).toEqual(['custom', 'hero', 'custom']);
+        const made = atEnd.document.sections[2]!;
+        expect(atEnd.section).toBe(made.uid);
+        expect(made.children!.map(node => node.uid)).toEqual([heading.uid]);
+        // Between two sections, at the top, and a layout as the section's own boxes.
+        const layout = createStructure(STRUCTURE_PRESETS.find(preset => preset.key === 'grid-2')!);
+        const top = addToPage(document, { kind: 'page', index: 0 }, layout);
+        expect(top.document.sections[0]!.children).toEqual([layout]);
+        // Inside a column: it goes into the tree, no new section.
+        const right = tree(document)[0]!.children![1]!;
+        const inside = addToPage(
+            document,
+            { kind: 'inside', section: section.uid, parent: right.uid, index: 1 },
+            createNode('badge'),
+        );
+        expect(inside.document.sections).toHaveLength(2);
+        expect(inside.section).toBe(section.uid);
+        expect(findNode(tree(inside.document), right.uid)!.node.children![1]!.type).toBe('badge');
+        // A target that is gone: the end of the page.
+        const gone = addToPage(
+            document,
+            { kind: 'inside', section: section.uid, parent: 'missing0', index: null },
+            createNode('badge'),
+        );
+        expect(gone.document.sections).toHaveLength(3);
+        // A ready-made section has no tree: what's added goes into a new section after it.
+        const ready = document.sections[1]!;
+        expect(
+            sectionIndexFor(document, { kind: 'inside', section: ready.uid, parent: null, index: null }),
+        ).toBe(2);
+        expect(
+            addToPage(document, { kind: 'inside', section: ready.uid, parent: null, index: null }, heading)
+                .document.sections,
+        ).toHaveLength(3);
+        // The limits still hold.
+        const full = { sections: Array.from({ length: LAYOUT_LIMITS.sections }, () => createSection('faq')) };
+        expect(addToPage(full, PAGE_END, heading).refused).toBe('tooManySections');
     });
 
     it('refuses containers nested deeper than three, and more than 400 nodes', () => {

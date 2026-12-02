@@ -38,8 +38,8 @@ interface CanvasOptions {
     post(message: PreviewMessage): void;
     /** Opens the section library, to add at this place in the page. */
     addSectionAt(index: number): void;
-    /** Opens the picker of a container (null: the section's own) in the settings panel. */
-    addInside(nodeUid: string | null): void;
+    /** Opens the Add panel aimed inside a container (null: the section's top). */
+    addInside(sectionUid: string, nodeUid: string | null): void;
     toggleExpanded(): void;
     /** Opens or closes the Structure window (redesign R2). */
     toggleStructure(): void;
@@ -228,10 +228,7 @@ export function useCanvas(o: CanvasOptions) {
                 return true;
             }
             case 'add-inside':
-                if (target) {
-                    o.select(target.uid, nodeUid);
-                    o.addInside(nodeUid);
-                }
+                if (target) o.addInside(target.uid, nodeUid);
                 return true;
             case 'key':
                 runKey(String(message.key), message.command === true, message.shift === true);

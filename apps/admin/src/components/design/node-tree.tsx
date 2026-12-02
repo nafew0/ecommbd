@@ -6,15 +6,12 @@ import {
     nodeSnippet,
     type SectionData,
 } from '@ecommbd/sections';
-import { useEffect, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { useI18n } from '../../lib/i18n';
-import { AnimatePresence, expand, m, rise } from '../../lib/motion';
-import { useToast } from '../../lib/toast';
+import { m, rise } from '../../lib/motion';
 import type { LayoutWarning } from './design-api';
-import { insertNode, moveNode, nodeName } from './document-ops';
+import { moveNode, nodeName } from './document-ops';
 import { ElementIcon } from './element-icon';
-import { ElementPicker } from './element-picker';
 import type { Language } from './field-controls';
 import { IconButton } from './icon-button';
 import { NodeSettings } from './node-settings';
@@ -23,8 +20,8 @@ import { NodeSettings } from './node-settings';
  * A free section in the settings panel (roadmap phases 56 and 58). With nothing chosen it offers
  * what can be added to the section. With a node chosen (on the canvas, in the Navigator, or from
  * a container's own list here) it shows that node's settings (node-settings.tsx), with the way
- * back along the top. "Add inside" under a container opens the picker right there, so it's
- * always clear where the new element goes.
+ * back along the top. "Add inside" under a container aims the Add panel there (redesign R3), so
+ * it's always clear where the new element goes.
  */
 
 interface NodeTreeProps {
@@ -36,10 +33,8 @@ interface NodeTreeProps {
     /** The node whose settings are open (null: the list). */
     selected: string | null;
     onSelect(uid: string | null): void;
-    /** "Add inside" pressed on the canvas: open this container's picker (null: the section's own). */
-    addInside?: { uid: string | null; at: number } | null;
-    /** An element or layout picked up from the list, to drop on the canvas (null: let go). */
-    onDragNew?(make: (() => NodeData) | null): void;
+    /** Opens the Add panel aimed inside this container (null: the section's top), redesign R3. */
+    onAddHere(parentUid: string | null): void;
     /** A sales page: its own sections are offered as blocks. */
     landing?: boolean;
     /** The screen size being styled: the same one the preview shows. */
@@ -53,66 +48,22 @@ export function NodeTree(props: NodeTreeProps) {
     const { messages: m_, language: ui } = useI18n();
     const d = m_.design;
     const t = d.tree;
-    const toast = useToast();
-    /** Where the picker is open: a container's uid, or `root` for the section itself. */
-    const [adding, setAdding] = useState<string | null>(null);
     const nodes = section.children ?? [];
     const current = selected ? findNode(nodes, selected) : null;
-    // The canvas asked for something new inside a container: its picker opens here.
-    const request = props.addInside;
-    useEffect(() => {
-        if (request) setAdding(request.uid ?? 'root');
-    }, [request]);
-
-    const add = (parent: string | null, node: NodeData) => {
-        const result = insertNode(document, section.uid, parent, node);
-        if (result.refused) {
-            toast.error(t.refused[result.refused] ?? result.refused);
-            return;
-        }
-        onChange(result.document);
-        setAdding(null);
-        // A new element opens straight away; a new layout stays in the list to be filled.
-        if (node.type !== 'container') setSelected(node.uid);
-    };
 
     const issueOf = (node: NodeData) =>
         warnings.find(item => item.sectionId === section.uid && item.blockId === node.uid);
 
-    const picker = (parent: string | null) => (
-        <AnimatePresence initial={false}>
-            {adding === (parent ?? 'root') && (
-                <m.div {...expand} className="overflow-hidden">
-                    <ElementPicker
-                        onPick={node => add(parent, node)}
-                        onDragNew={props.onDragNew}
-                        landing={props.landing}
-                    />
-                </m.div>
-            )}
-        </AnimatePresence>
+    const addButton = (parent: string | null, label: string) => (
+        <button
+            type="button"
+            onClick={() => props.onAddHere(parent)}
+            className="flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        >
+            <ElementIcon name="plus" className="size-4" />
+            {label}
+        </button>
     );
-
-    const addButton = (parent: string | null, label: string) => {
-        const key = parent ?? 'root';
-        return (
-            <button
-                type="button"
-                aria-expanded={adding === key}
-                onClick={() => setAdding(adding === key ? null : key)}
-                className={cn(
-                    'flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent',
-                    adding === key && 'bg-surface-muted text-ink',
-                )}
-            >
-                <ElementIcon
-                    name="plus"
-                    className={cn('size-4 transition-transform duration-200', adding === key && 'rotate-45')}
-                />
-                {label}
-            </button>
-        );
-    };
 
     const rows = (list: readonly NodeData[], depth: number) =>
         list.map((node, index) => {
@@ -128,10 +79,7 @@ export function NodeTree(props: NodeTreeProps) {
                     >
                         <button
                             type="button"
-                            onClick={() => {
-                                setSelected(node.uid);
-                                setAdding(null);
-                            }}
+                            onClick={() => setSelected(node.uid)}
                             className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-accent"
                         >
                             <ElementIcon
@@ -163,10 +111,7 @@ export function NodeTree(props: NodeTreeProps) {
                     {node.children && (
                         <ul className="ml-4 border-l border-line pl-1.5">
                             {rows(node.children, depth + 1)}
-                            <li>
-                                {addButton(node.uid, t.addInside)}
-                                {picker(node.uid)}
-                            </li>
+                            <li>{addButton(node.uid, t.addInside)}</li>
                         </ul>
                     )}
                 </li>
@@ -208,10 +153,7 @@ export function NodeTree(props: NodeTreeProps) {
                                 </h4>
                                 <ul>
                                     {rows(node.children, 0)}
-                                    <li>
-                                        {addButton(node.uid, t.addInside)}
-                                        {picker(node.uid)}
-                                    </li>
+                                    <li>{addButton(node.uid, t.addInside)}</li>
                                 </ul>
                             </section>
                         )
@@ -229,7 +171,6 @@ export function NodeTree(props: NodeTreeProps) {
                 {nodes.length === 0 ? t.empty : t.pickHint}
             </p>
             {addButton(null, t.add)}
-            {picker(null)}
         </div>
     );
 }

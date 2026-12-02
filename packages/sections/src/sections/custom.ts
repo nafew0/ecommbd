@@ -15,10 +15,11 @@ const label = (en: string, bn: string) => ({ bn, en });
 export const customSection = defineSection({
     type: 'custom',
     version: 2,
-    name: label('Free section', 'নিজের মতো সেকশন'),
+    // Shown as plain "Section" (redesign R3): the merchant builds in it without choosing it first.
+    name: label('Section', 'সেকশন'),
     description: label(
-        'Build your own: rows, columns and grids of headings, text, images, buttons, lists, video and more, each styled as you like',
-        'নিজের মতো বানান: সারি, কলাম আর গ্রিডে শিরোনাম, লেখা, ছবি, বাটন, তালিকা, ভিডিও আর আরও অনেক কিছু, যেভাবে খুশি সাজিয়ে',
+        'Columns and boxes of headings, text, images, buttons, lists, video and more, each styled as you like',
+        'কলাম আর বক্সে শিরোনাম, লেখা, ছবি, বাটন, তালিকা, ভিডিও আর আরও অনেক কিছু, যেভাবে খুশি সাজিয়ে',
     ),
     category: 'layout',
     icon: 'custom',

@@ -7,6 +7,7 @@ import {
     type SystemLayout,
     copySection,
     createBlock,
+    createSection,
     type Device,
     eachNode,
     elementDefinition,
@@ -285,6 +286,60 @@ export function insertNode(
             children: place(item.children ?? []),
         })),
     };
+}
+
+/**
+ * Where the Add panel puts what is clicked (redesign R3): between sections (`index` null: the end
+ * of the page), or inside a section's tree, in the container `parent` (null: the section's top),
+ * at `index` (null: the end).
+ */
+export type AddTarget =
+    | { kind: 'page'; index: number | null }
+    | { kind: 'inside'; section: string; parent: string | null; index: number | null };
+
+export const PAGE_END: AddTarget = { kind: 'page', index: null };
+
+/**
+ * Adds an element or a layout to the page at the target. Inside a section it goes into the tree;
+ * between sections, a new section is made around it, so the merchant never has to pick "a section
+ * to build in" first. A target that is gone (deleted meanwhile) falls back to the end of the page.
+ * Returns the section it went into.
+ */
+export function addToPage(
+    document: LayoutDocument,
+    target: AddTarget,
+    node: NodeData,
+): { document: LayoutDocument; section: string | null; refused?: NodeRefusal | 'tooManySections' } {
+    if (target.kind === 'inside') {
+        const section = document.sections.find(item => item.uid === target.section);
+        const parentThere =
+            !target.parent || (section?.children && findNode(section.children, target.parent)?.node.children);
+        if (section?.children && parentThere) {
+            const result = insertNode(document, section.uid, target.parent, node, target.index ?? undefined);
+            return { ...result, section: section.uid };
+        }
+    }
+    if (document.sections.length >= LAYOUT_LIMITS.sections) {
+        return { document, section: null, refused: 'tooManySections' };
+    }
+    if (nodeDepth([node]) > NODE_LIMITS.depth) return { document, section: null, refused: 'tooDeep' };
+    if (pageNodes(document) + nodeCount([node]) > NODE_LIMITS.nodes) {
+        return { document, section: null, refused: 'tooManyNodes' };
+    }
+    const section: SectionData = { ...createSection('custom'), children: [node] };
+    const index = target.kind === 'page' && target.index !== null ? target.index : document.sections.length;
+    return { document: insertSection(document, section, index), section: section.uid };
+}
+
+/** Where a whole section goes for a target: between sections, or after the section it points into. */
+export function sectionIndexFor(document: LayoutDocument, target: AddTarget): number {
+    if (target.kind === 'page') {
+        return target.index === null
+            ? document.sections.length
+            : Math.min(Math.max(target.index, 0), document.sections.length);
+    }
+    const at = document.sections.findIndex(section => section.uid === target.section);
+    return at < 0 ? document.sections.length : at + 1;
 }
 
 /** A copy right below the original, with new IDs. */

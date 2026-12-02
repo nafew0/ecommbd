@@ -9,7 +9,6 @@ import {
     SYSTEM_PAGES,
     type Device as StyleDevice,
     type LayoutDocument,
-    type NodeData,
     opensToElements,
     readDesign,
     type SectionData,
@@ -51,10 +50,8 @@ interface SectionFormProps {
     /** The node chosen inside a free section (on the canvas, in the Navigator or here). */
     node: string | null;
     onNode(uid: string | null): void;
-    /** "Add inside" pressed on the canvas: the container whose picker should open. */
-    addInside?: { uid: string | null; at: number } | null;
-    /** An element or layout picked up from the list, to drop on the canvas. */
-    onDragNew?(make: (() => NodeData) | null): void;
+    /** Opens the Add panel aimed inside this section (a container, or null: its top). */
+    onAddHere(parentUid: string | null): void;
     /** The screen size being styled in a free section: the same one the preview shows. */
     device: StyleDevice;
     onDevice(device: StyleDevice): void;
@@ -168,8 +165,7 @@ export function SectionForm(props: SectionFormProps) {
                             selected={nodeUid}
                             onSelect={setNodeUid}
                             landing={landing}
-                            addInside={props.addInside}
-                            onDragNew={props.onDragNew}
+                            onAddHere={props.onAddHere}
                         />
                     ) : (
                         <>
