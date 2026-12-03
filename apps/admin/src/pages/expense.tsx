@@ -210,7 +210,7 @@ export function ExpensePage() {
                                     />
                                 )}
                             </Field>
-                            <MoreFields summary={a.receipt} label={m.nav.more}>
+                            <MoreFields summary={a.receipt} label={m.common.more}>
                                 <Field label={a.receipt} optional>
                                     {control => (
                                         <ImageUpload

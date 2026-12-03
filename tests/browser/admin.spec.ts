@@ -100,6 +100,46 @@ test.describe('merchant admin', () => {
         expect(await sidewaysScroll()).toBe(false);
     });
 
+    test('the menu stays put: every screen in a fixed order, the current page on its card', async ({
+        page,
+    }, testInfo) => {
+        const isPhone = testInfo.project.name === 'phone';
+        const screens = ['Stock', 'Purchases', 'Suppliers', 'Branches', 'Stock transfers'];
+        await signIn(page, 'en');
+        await page.goto('/admin/products/purchases');
+        await openMenuIfPhone(page, isPhone, 'en');
+        const menu = page.getByRole('navigation', { name: 'Menu' });
+        const group = menu.locator('[data-tour="inventory"]');
+        // The group holding the page is open, with all its screens: nothing hides under "More".
+        await expect(group.getByRole('button', { name: /^Stock and purchases/ })).toHaveAttribute(
+            'aria-expanded',
+            'true',
+        );
+        await expect(group.getByRole('link')).toHaveText(screens);
+        await expect(menu.getByRole('button', { name: /^(More|Less)$/ })).toHaveCount(0);
+        await expect(group.getByRole('link', { name: 'Purchases' })).toHaveAttribute('aria-current', 'page');
+        const card = group.locator('[data-menu-card]');
+        const offset = async (name: string) => {
+            const [box, link] = await Promise.all([
+                card.boundingBox(),
+                group.getByRole('link', { name, exact: true }).boundingBox(),
+            ]);
+            return Math.round((box?.y ?? 0) - (link?.y ?? 0));
+        };
+        await expect.poll(() => offset('Purchases')).toBe(0);
+        const before = await group.getByRole('link', { name: 'Stock transfers' }).boundingBox();
+
+        await group.getByRole('link', { name: 'Suppliers' }).click();
+        await expect(page).toHaveURL(/\/admin\/products\/suppliers$/);
+        await openMenuIfPhone(page, isPhone, 'en');
+        // Same screens, same places; the card has slid to the new page.
+        await expect(group.getByRole('link')).toHaveText(screens);
+        await expect(group.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('aria-current', 'page');
+        await expect.poll(() => offset('Suppliers')).toBe(0);
+        if (!isPhone)
+            expect(await group.getByRole('link', { name: 'Stock transfers' }).boundingBox()).toEqual(before);
+    });
+
     test('edits store settings: Bangla digits, district → thana, saved and normalized', async ({
         page,
     }, testInfo) => {

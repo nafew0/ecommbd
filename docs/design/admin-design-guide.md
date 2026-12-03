@@ -99,7 +99,7 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 │   Confirm  3 │  └───────────────────────────────┘ └────────────────┘ │
 │   Incomplete │                                                       │
 │   Payments 1 │                                                       │
-│   More     ▸ │                                                       │
+│   …          │                                                       │
 │ Products     │                                                       │
 │ Customers    │                                                       │
 │ Sales pages  │                                                       │
@@ -124,25 +124,27 @@ Line height stays 1.6 for Bangla. Numbers in tables use `tabular-nums`.
 
 - 240 px, same colour as the page, with a 1 px `border-line` on its right. The collapse-to-icons button is removed: it saved little and made a second layout to maintain.
 - **About 10 top-level items**, each with an 18 px icon and a label.
-- **One group open at a time.** Clicking a group opens it and goes to its first screen. The group holding the current page is always open.
-- **Active item:** `bg-surface` with a 1 px `border-line` and `font-semibold`. No teal block.
-- **Counts:** a screen that is a to-do list shows a small count when it is above zero (`count` on its link in `menu.ts`): Confirm orders, Incomplete orders, Verify payments and Unmapped addresses. They come from the shell's one request (`layout/use-shell.ts`), which asks only for what the role may read. A "More" item with a count above zero is shown outside "More".
-- **"More" inside a group:** a last row that opens the less-used screens in place. It remembers open or closed in `localStorage`.
+- **It stays put.** Every screen has a fixed place, the same every day: nothing hides under a "More" row, and nothing moves up or down by itself. Daily work comes first in each group. A screen the role can't open is left out, so the order is the same for everyone with the same role. (Before December 2026 the less-used screens sat under "More", which made the rows below jump; merchants found it hard to remember.)
+- **One group open at a time.** Clicking a group opens it and goes to its first screen. The group holding the current page is open. A second click closes it; a closed group that holds the current page shows as active itself.
+- **Active item:** a white card (`bg-surface`, 1 px `border-line`, a 1 px soft shadow) with `font-semibold text-ink`. No teal block. Inside an open group, a thin line (`line-strong`) joins the screens to the group's icon, and an ink bend leads from it into the current page.
+- **Counts:** a screen that is a to-do list shows a small count when it is above zero (`count` on its link in `menu.ts`): Confirm orders, Incomplete orders, Verify payments and Unmapped addresses. They come from the shell's one request (`layout/use-shell.ts`), which asks only for what the role may read. A closed group shows the sum of its counts.
+- **Reordering by the merchant:** not offered. A fixed order is what makes the menu easy to remember, and it keeps the tour, help texts and support calls ("Orders, then Returned parcels") true for every shop and every staff member.
 
 **The main menu:**
 
-| Top-level | Always shown | Under "More" |
-|---|---|---|
-| Home | (one link) | |
-| Reports | (one link, phase 30; needs `ReadReports`) | |
-| Orders | All orders · Confirm orders · My tasks · Incomplete orders · Verify payments | Payment reviews · Orders by campaign · Unmapped addresses · WooCommerce orders · Staff report |
-| Products | All products · Categories · Stock | Brands · Purchases · Suppliers · (Reviews, when phase 26 ships) |
-| Customers | Customer list · Block list | |
-| Sales pages | (one link) | |
-| Marketing | Meta tracking · TikTok and Google (phase 31) · Coupons · Quantity offers | Product feeds (phase 31; needs `ManageTracking`) · Custom scripts |
-| *divider* | | |
-| Online store | opens the store area (3.3) | |
-| Settings | opens the settings area (3.3) | |
+| Top-level | Screens, in order |
+|---|---|
+| Home | (one link) |
+| Reports | (one link, phase 30; needs `ReadReports`) |
+| Orders | All orders · Confirm orders · My tasks · Incomplete orders · Verify payments · Returned parcels · Unmapped addresses · Payment reviews · Draft orders · Orders by campaign · Staff report · WooCommerce orders |
+| Products | All products · Categories · Brands · Reviews · Variation kinds · Media library · Bulk edit · Import and export |
+| Stock and purchases | Stock · Purchases · Suppliers · Branches · Stock transfers (addresses stay under `/products`) |
+| Customers | All customers · Messages · Block list |
+| Accounts | Accounts · Profit and loss · Expenses · Transactions · COD reconciliation |
+| Marketing | Meta tracking · TikTok and Google · Coupons · Quantity offers · Product feeds · Custom scripts |
+| *divider* | |
+| Online store | opens the store area (3.3) |
+| Settings | opens the settings area (3.3) |
 
 "Phone order" leaves the menu and becomes the **"Create order"** main button on the orders list. Its URL `/orders/phone` does not change.
 
@@ -163,15 +165,15 @@ These two have many screens. Each becomes its own **area**: the sidebar is repla
 
 **Online store area:** Theme · Home page · Product page · Menus · Pages · Search. (Theme and the page designs already open as full-screen editors; that stays.)
 
-**How to build it:** in `layout/menu.ts`, give each group an `area: 'main' | 'store' | 'settings'` and each link an optional `more: true`. The area is read from the URL: paths under `/settings` are the settings area, paths under `/store` the store area, everything else main. `visibleMenu` keeps filtering by `ready` and permission exactly as now. Update `menu.spec.ts`.
+**How to build it:** in `layout/menu.ts`, give each group an `area: 'main' | 'store' | 'settings'`. The area is read from the URL: paths under `/settings` are the settings area, paths under `/store` the store area, everything else main. `visibleMenu` keeps filtering by `ready` and permission exactly as now. Update `menu.spec.ts`.
 
 ### 3.4 Search
 
 - Opens with Ctrl K / ⌘ K or the top bar button. A `Dialog` near the top of the screen with one input and a result list. Arrow keys move, Enter opens, Escape closes.
-- It searches **screens** (every menu link, in both languages, including ones under "More") and a short list of **actions** ("Create order", "Add product", "Add sales page") at once, in the browser.
+- It searches **screens** (every menu link, in both languages) and a short list of **actions** ("Create order", "Add product", "Add sales page") at once, in the browser.
 - From two letters on, it also asks the server for **orders** (by number, phone or name), **products** and **customers**, five of each, and lists them first.
 - It only lists what the person's role may open; the server checks each kind's permission again.
-- Why it's in 63a: hiding things under "More" is only safe when search can find them.
+- Why it's in 63a: a merchant who doesn't know where a screen is can still type its name.
 
 ### 3.5 On phones (below `lg`)
 
@@ -196,10 +198,11 @@ Keep it at seven steps or fewer. A tour for one screen (the page editor has its 
 
 The admin uses **Motion** (the `motion` package, Framer Motion's successor) in its light form: `LazyMotion` with the `domAnimation` features and the small `m` components.
 
-- **Import only from `lib/motion.tsx`:** `m`, `AnimatePresence`, and the presets `rise` (fade in and rise 6 px), `expand` (open by height), `EASE` and `GLIDE`. `LazyMotion` runs in `strict` mode, so importing the full `motion` component fails at once.
+- **Import only from `lib/motion.tsx`:** `m`, `AnimatePresence`, and the presets `rise` (fade in and rise 6 px), `expand` (open by height), `EASE`, `GLIDE` and `SLIDE`, and `useReducedMotion` (to make a height change instant as well). `LazyMotion` runs in `strict` mode, so importing the full `motion` component fails at once.
 - **What moves, and why:**
   - a page fades in and rises 6 px when it opens
-  - a menu group, a "More" row, a collapsed card and the list filters open by height, so the merchant sees where the new content came from
+  - a menu group, a collapsed card and the list filters open by height, so the merchant sees where the new content came from; a menu group's line draws downwards as it opens
+  - the menu's active card (and its bend) slides from the old page to the new one within a group or area (`SLIDE`, 240 ms). It is placed by measuring the row, not with `layout`
   - the sidebar slides sideways when entering or leaving Settings and Online store
   - menus fade and scale from their button; the save bar slides up from the bottom
   - the tour's spotlight and card glide between steps

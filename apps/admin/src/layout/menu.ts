@@ -9,6 +9,7 @@ import {
     ShoppingBag,
     Users,
     Wallet,
+    Warehouse,
 } from 'lucide-react';
 import type { Messages } from '../messages/en';
 
@@ -18,8 +19,6 @@ type NavKey = keyof Messages['nav'];
 export type Area = 'main' | 'store' | 'settings';
 
 interface LinkOptions {
-    /** Used less than weekly: sits under the group's "More" row. Search still finds it. */
-    more?: boolean;
     /** The heading it sits under in the Settings area. */
     section?: NavKey;
     /** A to-do screen: shows this count from the order stats when it is above zero. */
@@ -55,11 +54,11 @@ const link = (
     options: LinkOptions = {},
 ): MenuLink => ({ label, to, phase, ready, permission, ...options });
 
-const more = { more: true };
-
 /**
  * The merchant admin's whole menu (docs/design/admin-design-guide.md, section 3). Each item
- * appears when the phase that builds it ships. "Phone order" is not here: it is the "Create order"
+ * appears when the phase that builds it ships. The order is fixed: nothing hides behind "More" or
+ * moves, so a merchant finds a screen in the same place every day. Daily work comes first in each
+ * group. "Phone order" is not here: it is the "Create order"
  * button on the order list, and an action in search (`ACTIONS`).
  */
 export const MENU: MenuGroup[] = [
@@ -80,16 +79,16 @@ export const MENU: MenuGroup[] = [
             link('verifyPayments', '/orders/payments', '08', true, 'VerifyPayment', {
                 count: 'paymentsToVerify',
             }),
-            link('paymentReviews', '/orders/payment-reviews', '18', true, 'ReadOrder', more),
-            link('ordersByCampaign', '/orders/campaigns', '16', true, 'ReadOrder', more),
+            // Returned parcels: daily work for a COD shop.
+            link('returnedParcels', '/orders/returns', '25', true, 'UpdateOrder'),
             link('unmappedAddresses', '/orders/unmapped-addresses', '19', true, 'BookCourier', {
-                more: true,
                 count: 'unmappedAddresses',
             }),
-            link('returnedParcels', '/orders/returns', '25', true, 'UpdateOrder'),
-            link('draftOrders', '/orders/drafts', '26', true, 'CreateManualOrder', more),
-            link('wooOrders', '/orders/woocommerce', '21', true, 'ReadOrder', more),
-            link('staffReport', '/orders/staff-report', '24', true, 'ReadStaffReport', more),
+            link('paymentReviews', '/orders/payment-reviews', '18', true, 'ReadOrder'),
+            link('draftOrders', '/orders/drafts', '26', true, 'CreateManualOrder'),
+            link('ordersByCampaign', '/orders/campaigns', '16', true, 'ReadOrder'),
+            link('staffReport', '/orders/staff-report', '24', true, 'ReadStaffReport'),
+            link('wooOrders', '/orders/woocommerce', '21', true, 'ReadOrder'),
         ],
     },
     {
@@ -98,18 +97,25 @@ export const MENU: MenuGroup[] = [
         children: [
             link('allProducts', '/products', '05', true, 'ReadProduct'),
             link('categories', '/products/categories', '05', true, 'ReadCatalog'),
-            link('stock', '/products/stock', '05', true, 'ReadProduct'),
+            link('brands', '/products/brands', '55', true, 'ReadCatalog'),
             link('reviews', '/products/reviews', '26', true, 'ManageContent'),
-            link('bulkEdit', '/products/bulk', '26', true, 'UpdateProduct', more),
-            link('variationKinds', '/products/variation-kinds', '29', true, 'ReadProduct', more),
-            // Every uploaded picture (phase 29): mostly reached through the picker, so under "More".
-            link('mediaLibrary', '/products/media', '29', true, 'ReadAsset', more),
-            link('importExport', '/products/import', '26', true, 'ReadProduct', more),
-            link('brands', '/products/brands', '55', true, 'ReadCatalog', more),
-            link('purchases', '/products/purchases', '52', true, 'ReadPurchase', more),
-            link('suppliers', '/products/suppliers', '52', true, 'ReadPurchase', more),
-            link('branches', '/products/branches', '54', true, 'ReadBranch', more),
-            link('transfers', '/products/transfers', '54', true, 'ReadBranch', more),
+            link('variationKinds', '/products/variation-kinds', '29', true, 'ReadProduct'),
+            // Every uploaded picture (phase 29): mostly reached through the picker.
+            link('mediaLibrary', '/products/media', '29', true, 'ReadAsset'),
+            link('bulkEdit', '/products/bulk', '26', true, 'UpdateProduct'),
+            link('importExport', '/products/import', '26', true, 'ReadProduct'),
+        ],
+    },
+    {
+        // Goods coming in and moving between branches. The addresses stay under /products.
+        label: 'inventory',
+        icon: Warehouse,
+        children: [
+            link('stock', '/products/stock', '05', true, 'ReadProduct'),
+            link('purchases', '/products/purchases', '52', true, 'ReadPurchase'),
+            link('suppliers', '/products/suppliers', '52', true, 'ReadPurchase'),
+            link('branches', '/products/branches', '54', true, 'ReadBranch'),
+            link('transfers', '/products/transfers', '54', true, 'ReadBranch'),
         ],
     },
     {
@@ -127,8 +133,8 @@ export const MENU: MenuGroup[] = [
         children: [
             link('accountList', '/accounts', '53', true, 'ManageAccounts'),
             link('profitAndLoss', '/accounts/profit', '53', true, 'ManageAccounts'),
-            link('expenses', '/accounts/expenses', '53', true, 'ManageAccounts', more),
-            link('transactions', '/accounts/transactions', '53', true, 'ManageAccounts', more),
+            link('expenses', '/accounts/expenses', '53', true, 'ManageAccounts'),
+            link('transactions', '/accounts/transactions', '53', true, 'ManageAccounts'),
             link('reconciliation', '/accounts/reconciliation', '25', true, 'ReadFinance'),
         ],
     },
@@ -141,8 +147,8 @@ export const MENU: MenuGroup[] = [
             link('coupons', '/marketing/coupons', '26', true, 'ReadPromotion'),
             link('quantityOffers', '/marketing/quantity-offers', '26', true, 'ReadPromotion'),
             // The feed links carry a secret: only staff who manage tracking see them.
-            link('productFeeds', '/marketing/feeds', '31', true, 'ManageTracking', more),
-            link('customScripts', '/marketing/scripts', '26', true, 'ManageTracking', more),
+            link('productFeeds', '/marketing/feeds', '31', true, 'ManageTracking'),
+            link('customScripts', '/marketing/scripts', '26', true, 'ManageTracking'),
         ],
     },
     {
@@ -176,10 +182,9 @@ export const MENU: MenuGroup[] = [
             link('activityLog', '/settings/activity', '24', true, 'ReadActivityLog', { section: 'secStore' }),
             link('productSettings', '/settings/products', '55', true, 'ReadCatalog', { section: 'secStore' }),
             link('orderSettings', '/settings/orders', '04', true, 'ReadSettings', { section: 'secOrders' }),
-            link('cost', '/settings/cost', '51', true, 'ReadCost', { section: 'secOrders', more: true }),
+            link('cost', '/settings/cost', '51', true, 'ReadCost', { section: 'secOrders' }),
             link('purchaseSettings', '/settings/purchases', '52', true, 'ReadPurchase', {
                 section: 'secOrders',
-                more: true,
             }),
             link('fraud', '/settings/fraud', '11', true, 'ReadSettings', { section: 'secOrders' }),
             link('invoice', '/settings/invoice', '06', true, 'ReadSettings', { section: 'secOrders' }),
@@ -187,7 +192,6 @@ export const MENU: MenuGroup[] = [
             link('delivery', '/settings/delivery', '07', true, 'ReadSettings', { section: 'secDelivery' }),
             link('branchSettings', '/settings/branches', '54', true, 'ReadBranch', {
                 section: 'secDelivery',
-                more: true,
             }),
             link('couriers', '/settings/couriers', '19', true, 'ReadSettings', { section: 'secDelivery' }),
             link('payments', '/settings/payments', '08', true, 'ReadSettings', { section: 'secPayments' }),
@@ -196,11 +200,9 @@ export const MENU: MenuGroup[] = [
             }),
             link('accountSettings', '/settings/accounts', '53', true, 'ManageAccounts', {
                 section: 'secMoney',
-                more: true,
             }),
             link('reconciliationSettings', '/settings/reconciliation', '25', true, 'ReadFinance', {
                 section: 'secMoney',
-                more: true,
             }),
             link('sms', '/settings/sms', '10', true, 'ReadSettings', { section: 'secMessages' }),
             link('migration', '/settings/woocommerce', '21', true, 'RunMigration', {
@@ -227,10 +229,22 @@ export const ACTIONS: Array<{
  * server checks every request either way.
  */
 export function permissionFor(pathname: string): string | undefined {
-    const links = MENU.flatMap(group => (group.link ? [group.link] : (group.children ?? [])));
-    return links
-        .filter(item => item.to !== '/' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
-        .sort((a, b) => b.to.length - a.to.length)[0]?.permission;
+    return closestLink(MENU, pathname)?.permission;
+}
+
+const linksOf = (group: MenuGroup) => (group.link ? [group.link] : (group.children ?? []));
+
+/**
+ * The link that marks the current page, across every group. The closest wins: /products/stock is
+ * "Stock" (Stock and purchases), not "All products" (/products). Home only marks the home page.
+ */
+export function closestLink(menu: readonly MenuGroup[], pathname: string): MenuLink | undefined {
+    return menu
+        .flatMap(linksOf)
+        .filter(item =>
+            item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
+        )
+        .sort((a, b) => b.to.length - a.to.length)[0];
 }
 
 /** Which sidebar a path shows. The full-screen editors under /store have no sidebar at all. */
@@ -247,12 +261,7 @@ export function areaOf(pathname: string): Area {
  * only "WooCommerce orders", while an order's own page (/orders/123) still marks "All orders".
  */
 export function activeLink(group: MenuGroup, pathname: string): MenuLink | undefined {
-    const within = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
-    if (group.link)
-        return (group.link.to === '/' ? pathname === '/' : within(group.link.to)) ? group.link : undefined;
-    return (group.children ?? [])
-        .filter(item => within(item.to))
-        .sort((a, b) => b.to.length - a.to.length)[0];
+    return closestLink([group], pathname);
 }
 
 /** The menu this person sees: built screens their role may open. Empty groups disappear. */

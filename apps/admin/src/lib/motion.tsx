@@ -1,4 +1,4 @@
-import { AnimatePresence, domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { AnimatePresence, domAnimation, LazyMotion, MotionConfig, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import type { ReactNode } from 'react';
 
@@ -24,6 +24,9 @@ export const EASE = { duration: 0.18, ease: [0.2, 0, 0, 1] } as const;
 /** For things that travel (the tour's spotlight, the drawer). */
 export const GLIDE = { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 } as const;
 
+/** For a marker that moves to a new place in the same list (the menu's active item). */
+export const SLIDE = { duration: 0.24, ease: [0.2, 0, 0, 1] } as const;
+
 /** Fade in and rise 6 px: pages, cards, menus. */
 export const rise = {
     initial: { opacity: 0, y: 6 },
@@ -38,4 +41,8 @@ export const expand = {
     exit: { height: 0, opacity: 0 },
 } as const;
 
-export { AnimatePresence, m };
+/**
+ * True when the person asks for reduced motion. `MotionConfig` already stops movement (transforms);
+ * use this to also make size changes (height) instant.
+ */
+export { AnimatePresence, m, useReducedMotion };
