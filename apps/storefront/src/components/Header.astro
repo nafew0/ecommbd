@@ -119,6 +119,10 @@ const query = Astro.url.pathname.endsWith('/search/') ? (Astro.url.searchParams.
             <a class="lang-switch" href={Astro.props.switchHref} hreflang={otherLang(lang)} lang={otherLang(lang)} title={s.switchToLabel}
                 >{s.switchTo}</a
             >
+            <a class="icon-button account-link" href={href('/account/')}>
+                <Icon name="person" size={24} />
+                <span class="visually-hidden">{s.account.title}</span>
+            </a>
             <a
                 class="icon-button cart-link"
                 href={href('/cart/')}

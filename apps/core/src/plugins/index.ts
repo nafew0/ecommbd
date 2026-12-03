@@ -53,6 +53,8 @@ import { type AddressAiOptions, BdAddressCheckPlugin } from './bd-address-check'
 import { BdMediaPlugin } from './bd-media';
 // Phase 30: reports (its store-defaults step runs after the others).
 import { BdReportsPlugin } from './bd-reports';
+// Phase 32: shopper accounts (after bd-staff-auth, whose shop sign-in strategy it adds to).
+import { type AccountRateLimits, BdCustomerAccountsPlugin } from './bd-customer-accounts';
 
 /** The built merchant admin (`npm run build -w @ecommbd/admin`), from `src/plugins` or `dist/plugins`. */
 export const ADMIN_APP_DIR = path.join(__dirname, '../../../admin/dist');
@@ -142,6 +144,10 @@ export interface CustomPluginOptions {
     staffLoginLimits?: Partial<LoginLimits>;
     /** ADDRESS_AI_*: the AI fallback of the address clean-up (off without a key; tests use a mock). */
     addressAi?: AddressAiOptions;
+    /** Limits for shopper sign-in codes and data downloads (tests set their own). */
+    accountRateLimits?: Partial<AccountRateLimits>;
+    /** Sign-in codes a store sends a day (tests set a low one). */
+    accountCodesPerStorePerDay?: number;
 }
 
 /**
@@ -289,6 +295,13 @@ export function customPlugins(options: CustomPluginOptions): NonNullable<Vendure
             limits: options.staffLoginLimits,
         }),
         BdActivityLogPlugin,
+        BdCustomerAccountsPlugin.init({
+            redis: options.cacheRedis,
+            redisKeyPrefix: options.redisKeyPrefix,
+            secret: options.previewSecret,
+            rateLimits: options.accountRateLimits,
+            codesPerStorePerDay: options.accountCodesPerStorePerDay,
+        }),
         // After every plugin whose tables it reads (orders, couriers, returns, payouts, SMS, speed,
         // incomplete checkouts, WooCommerce, sales pages) and the activity log it writes to.
         BdReportsPlugin,

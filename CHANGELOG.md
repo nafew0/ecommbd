@@ -6,6 +6,16 @@ All notable changes to Ecomm BD. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- **Customer accounts (phase 32).**
+  - **Shoppers sign in with their mobile number:** a 6-digit code by SMS, no password needed. The person icon in your store's header opens the account. Every order a customer ever placed with that number, as a guest too, is in their account, with its status and the courier's tracking link. Orders imported from your old WooCommerce store are there as well.
+  - **Old WordPress passwords keep working:** customers migrated from WooCommerce can sign in with their phone or email and their old password. Customers can also set a new password, or replace a forgotten one after signing in with a code.
+  - **Saved addresses:** customers save addresses with the district and thana picker. Checkout fills in a saved address only after the customer signs in, and offers to save the new one.
+  - **Profile:** name and email, password, change the mobile number (a code to the old number and to the new one), log out, and log out everywhere.
+  - **Recycled numbers:** when a number hasn't been used in your store for a year and someone signs in with it, earlier orders are hidden until they type one of those order numbers (it is in the order's SMS). You can show them from the customer's page if the customer calls.
+  - **"Download my data" and "Delete my account":** deleting (confirmed by an SMS code) removes the customer's name, numbers, email, addresses and notes everywhere; orders keep their items, amounts and payments for your accounts. You can do both for a customer from their page. Every request is listed under **Customers → Privacy requests**.
+  - **Safety:** limits on codes per number, per network address and per store per day (against SMS costs), 5 wrong codes per code, wrong passwords slowed down and locked, and no answer ever says whether a number has an account.
+  - Not yet: tried with a real SMS on a real phone; social login and wishlists (later); the page builder's header has no account element yet (your store's own header has the link).
+  - For servers: one migration (`customer-accounts`: two tables, two customer columns); new environment setting `ACCOUNT_CODES_PER_IP_PER_HOUR` (default 30); a nightly worker task removes old sign-in codes; no new permission (privacy requests use `ReadCustomer`, a staff download `ExportData`, a staff delete `DeleteCustomer`).
 - **Marketing integrations and product feeds (phase 31).**
   - **TikTok (Marketing → TikTok and Google):** add your Pixel code and Events API token. Visits, product views, add to cart, checkout and purchases go to TikTok from our server, so ad blockers don't lose them; with TikTok's own script on as well, TikTok counts each event once.
   - **Google Analytics 4:** add your Measurement ID and API secret. Each order is sent as one purchase from our server, never twice. The browser tag is optional and loads only after the page is ready.

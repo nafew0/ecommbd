@@ -6,6 +6,7 @@ import { useParams } from 'react-router';
 import { BLOCK, UNBLOCK, UnblockDialog } from '../components/block-dialogs';
 import { Field } from '../components/form/field';
 import { Button } from '../components/ui/button';
+import { CustomerAccountCard } from '../components/customer-account-card';
 import { LegacyOrders } from '../components/legacy-orders';
 import { Textarea } from '../components/ui/input';
 import { CollapsibleCard } from '../components/ui/disclosure';
@@ -333,6 +334,7 @@ export function CustomerDetailPage() {
                                 </dl>
                             </CardBody>
                         </Card>
+                        <CustomerAccountCard key={`account-${id}`} customerId={id} />
                         {f.phone && (
                             <Card>
                                 <CardHeader title={m.blockList.customerCard} />

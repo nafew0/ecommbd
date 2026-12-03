@@ -12,12 +12,14 @@ import {
 import { Injectable } from '@nestjs/common';
 import {
     ActiveOrderService,
+    Customer,
     type ID,
     Order,
     OrderService,
     RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
+import { IsNull } from 'typeorm';
 import { BdAddressError, type BdAddressErrorCode, normalizeAddressInput } from '../bd-core';
 import { CheckoutRateLimiter } from './checkout-rate-limiter';
 import { CheckoutSettingsService } from './checkout-settings.service';
@@ -99,7 +101,7 @@ export class CheckoutService {
         input: SetCustomerForOrderByPhoneInput,
     ): CheckoutResult {
         if (ctx.activeUserId) {
-            return new BdCheckoutError('ALREADY_LOGGED_IN');
+            return this.setSignedInContact(ctx, input);
         }
         const order = await this.activeOrder(ctx);
         if (!order) {
@@ -161,6 +163,80 @@ export class CheckoutService {
                 },
                 customFields: {
                     contactEmail,
+                    locale: ctx.languageCode === 'en' ? 'en' : 'bn',
+                },
+            });
+        });
+        return this.reload(ctx, order.id);
+    }
+
+    /**
+     * A signed-in shopper (phase 32): the order stays on their account's customer (Vendure put it
+     * there), and the name and phone typed are who the parcel goes to. Their phone was proven by
+     * the sign-in, so there is no time-on-form check; an account migrated without a number must
+     * add one first (the order needs it).
+     */
+    private async setSignedInContact(
+        ctx: RequestContext,
+        input: SetCustomerForOrderByPhoneInput,
+    ): CheckoutResult {
+        const order = await this.activeOrder(ctx);
+        if (!order) {
+            return new BdCheckoutError('NO_ACTIVE_ORDER');
+        }
+        const limited = await this.limit(
+            `customer:session:${this.sessionKey(ctx)}`,
+            this.rateLimiter.rules.customerPerSession,
+        );
+        if (limited) {
+            return limited;
+        }
+        if (input.website) {
+            return new BdCheckoutError('TRY_AGAIN');
+        }
+        const customer = await this.connection
+            .getRepository(ctx, Customer)
+            .findOne({ where: { user: { id: ctx.activeUserId }, deletedAt: IsNull() } });
+        if (!customer) {
+            return new BdCheckoutError('NO_ACTIVE_ORDER');
+        }
+        if (!(customer.customFields as { phone?: string | null }).phone) {
+            return new BdCheckoutError('ACCOUNT_NEEDS_PHONE', 'phone');
+        }
+        const settings = await this.settings.get(ctx);
+        const name = parseCheckoutName(input.name);
+        if (!name.ok) {
+            return new BdCheckoutError(name.code, 'name');
+        }
+        const phone = parseCheckoutPhone(input.phone, {
+            allowInternational: settings.allowInternationalPhones,
+        });
+        if (!phone.ok) {
+            return new BdCheckoutError(phone.code, 'phone');
+        }
+        const alternatePhone = parseAlternatePhone(input.alternatePhone, phone.e164);
+        if (alternatePhone === false) {
+            return new BdCheckoutError('INVALID_ALTERNATE_PHONE', 'alternatePhone');
+        }
+        const email = parseCheckoutEmail(input.email);
+        if (!email.ok) {
+            return new BdCheckoutError(email.code, 'email');
+        }
+        await this.connection.withTransaction(ctx, async txCtx => {
+            if (String(order.customerId ?? '') !== String(customer.id)) {
+                await this.orderService.addCustomerToOrder(txCtx, order.id, customer);
+            }
+            const current = order.shippingAddress ?? {};
+            const customFields = (current.customFields ?? {}) as Record<string, unknown>;
+            await this.updateOrder(txCtx, order.id, {
+                shippingAddress: {
+                    ...current,
+                    fullName: name.name,
+                    phoneNumber: phone.e164,
+                    customFields: { ...customFields, alternatePhone: alternatePhone ?? null },
+                },
+                customFields: {
+                    contactEmail: email.email && email.email !== customer.emailAddress ? email.email : null,
                     locale: ctx.languageCode === 'en' ? 'en' : 'bn',
                 },
             });

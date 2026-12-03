@@ -1,0 +1,207 @@
+---
+import { parseBdMobile } from '@ecommbd/shared/phone';
+import AccountShell from '../../components/account/AccountShell.astro';
+import OrderList from '../../components/account/OrderList.astro';
+import {
+    ACCOUNT_ORDERS,
+    LOGIN_WITH_CODE,
+    LOGIN_WITH_PASSWORD,
+    LOGOUT,
+    REQUEST_LOGIN_CODE,
+    VERIFY_HISTORY,
+} from '../../lib/account-queries';
+import { field, keepSession, loadAccount, postedForm, safeNext, seeOther, showPhone, whatsappLink } from '../../lib/account';
+import { type ResultOf, shopQuery } from '../../lib/core';
+import { canonicalRedirect, pageContext, privatePage } from '../../lib/page';
+
+/**
+ * The account (roadmap phase 32). A guest signs in here: a code sent to their phone, or a
+ * password (migrated WordPress passwords too). A signed-in shopper sees their latest orders, the
+ * recycled-number check when earlier orders are hidden, and links to the other account pages.
+ */
+const redirect = canonicalRedirect(Astro, '/account/');
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, settings, s, href, format } = pageContext(Astro);
+const a = s.account;
+const page = await loadAccount(Astro);
+const next = safeNext(Astro.url.searchParams.get('next'), href('/account/'));
+const banglaDigits = lang === 'bn' && settings.locale.banglaDigits;
+
+/** The sign-in step: the phone form, the code form, or the password form. */
+let step: 'phone' | 'code' | 'password' = Astro.url.searchParams.get('with') === 'password' ? 'password' : 'phone';
+let phone = '';
+let username = '';
+let error: string | null = null;
+let whatsapp: string | null = null;
+let notice: string | null = Astro.url.searchParams.get('done') === 'out' ? a.signedOut : Astro.url.searchParams.get('done') === 'deleted' ? a.deleted : null;
+let historyError: string | null = null;
+
+const form = await postedForm(Astro, page);
+if (Astro.request.method === 'POST' && !form) {
+    error = s.sessionExpired;
+} else if (form) {
+    const action = field(form, 'action', 20);
+    if (action === 'logout') {
+        await shopQuery(LOGOUT, {}, lang, page.shopper);
+        return seeOther(page, `${href('/account/')}?done=out`);
+    }
+    if (action === 'sendCode') {
+        phone = field(form, 'phone', 40);
+        const result = (await shopQuery(REQUEST_LOGIN_CODE, { phone }, lang, page.shopper)).requestBdLoginCode;
+        if (result.success || result.errorCode === 'COOLDOWN') {
+            step = 'code';
+            if (result.errorCode === 'COOLDOWN') error = result.message;
+        } else {
+            error = result.message;
+            whatsapp = whatsappLink(result.whatsapp);
+        }
+    } else if (action === 'verifyCode') {
+        phone = field(form, 'phone', 40);
+        step = 'code';
+        const result = (await shopQuery(LOGIN_WITH_CODE, { phone, code: field(form, 'code', 12) }, lang, page.shopper)).authenticate;
+        if (result.__typename === 'CurrentUser') return seeOther(page, safeNext(field(form, 'next', 200), href('/account/')));
+        const code = result.__typename === 'InvalidCredentialsError' ? result.authenticationError : null;
+        error = (code && a.codeErrors[code]) ?? a.codeErrors.WRONG_CODE!;
+        if (code === 'INVALID_PHONE') step = 'phone';
+    } else if (action === 'password') {
+        step = 'password';
+        username = field(form, 'username', 254);
+        const result = (
+            await shopQuery(LOGIN_WITH_PASSWORD, { username, password: String(form.get('password') ?? '').slice(0, 4096) }, lang, page.shopper)
+        ).login;
+        if (result.__typename === 'CurrentUser') return seeOther(page, safeNext(field(form, 'next', 200), href('/account/')));
+        const code = result.__typename === 'InvalidCredentialsError' ? result.authenticationError : null;
+        error = code === 'TOO_MANY_ATTEMPTS' || code === 'ACCOUNT_LOCKED' ? a.tooManyLogins : a.wrongLogin;
+    } else if (action === 'verifyHistory' && page.account) {
+        const result = (await shopQuery(VERIFY_HISTORY, { orderNumber: field(form, 'orderNumber', 40) }, lang, page.shopper)).verifyBdAccountHistory;
+        if (result.success) return seeOther(page, `${href('/account/')}?done=history`);
+        historyError = result.errorCode === 'TOO_MANY_ATTEMPTS' ? a.historyContactStore : result.message;
+    }
+}
+if (Astro.url.searchParams.get('done') === 'history') notice = a.historyShown;
+
+const account = page.account;
+let orders: ResultOf<typeof ACCOUNT_ORDERS>['bdAccountOrders'] = null;
+if (account) orders = (await shopQuery(ACCOUNT_ORDERS, { skip: 0, take: 5 }, lang, page.shopper)).bdAccountOrders;
+keepSession(Astro, page);
+const parsedPhone = parseBdMobile(phone);
+const shownPhone = parsedPhone.ok ? showPhone(parsedPhone.phone.e164) : phone;
+---
+
+{
+    account ? (
+        <AccountShell title={a.title} current="overview" csrf={page.csrf}>
+            <p class="account-hello">{a.hello(account.name)}{account.phone && <span class="muted"> · {showPhone(account.phone)}</span>}</p>
+            {notice && <p class="form-alert" role="status">{notice}</p>}
+            {account.needsPhone && (
+                <p class="account-notice">
+                    {a.addPhonePrompt} <a href={`${href('/account/profile/')}#phone`}>{a.addPhoneLink}</a>
+                </p>
+            )}
+            {account.historyHidden && (
+                <section class="account-section" aria-labelledby="history-title">
+                    <h2 id="history-title">{a.historyHiddenTitle}</h2>
+                    <p>{a.historyHiddenText(account.hiddenOrderCount, format.number(account.hiddenOrderCount))}</p>
+                    {historyError && <p class="field-error" role="alert">{historyError}</p>}
+                    <form method="post" action={href('/account/')} class="account-form account-inline-form">
+                        <input type="hidden" name="csrf" value={page.csrf} />
+                        <div class="field">
+                            <label for="orderNumber">{a.orderNumberLabel}</label>
+                            <input id="orderNumber" name="orderNumber" required maxlength="40" autocomplete="off" />
+                        </div>
+                        <button class="button button-secondary" type="submit" name="action" value="verifyHistory">{a.showOrders}</button>
+                    </form>
+                </section>
+            )}
+            <section class="account-section" aria-labelledby="recent-title">
+                <h2 id="recent-title">{a.recentOrders}</h2>
+                {orders && orders.items.length ? (
+                    <>
+                        <OrderList orders={orders.items} banglaDigits={banglaDigits} />
+                        {orders.totalItems > orders.items.length && (
+                            <p>
+                                <a class="text-link" href={href('/account/orders/')}>{a.seeAllOrders}</a>
+                            </p>
+                        )}
+                    </>
+                ) : (
+                    <p class="muted">
+                        {a.noOrders} <a href={href('/')}>{a.startShopping}</a>
+                    </p>
+                )}
+            </section>
+        </AccountShell>
+    ) : (
+        <AccountShell title={a.signInTitle}>
+            {notice && <p class="form-alert" role="status">{notice}</p>}
+            <div class="account-signin">
+                {step !== 'password' && <p>{a.signInIntro}</p>}
+                {error && (
+                    <p class="form-alert" role="alert">
+                        {error}
+                        {whatsapp && (
+                            <>
+                                {' '}
+                                <a href={whatsapp} rel="noopener noreferrer">{a.whatsappHelp}</a>
+                            </>
+                        )}
+                    </p>
+                )}
+                {step === 'phone' && (
+                    <form method="post" action={`${href('/account/')}${Astro.url.search}`} class="account-form">
+                        <input type="hidden" name="csrf" value={page.csrf} />
+                        <input type="hidden" name="next" value={next} />
+                        <div class="field">
+                            <label for="phone">{a.phoneLabel}</label>
+                            <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value={phone} required maxlength="20" placeholder="01XXXXXXXXX" />
+                        </div>
+                        <button class="button" type="submit" name="action" value="sendCode">{a.sendCode}</button>
+                    </form>
+                )}
+                {step === 'code' && (
+                    <>
+                        <p>{a.codeSentTo(shownPhone)}</p>
+                        <form method="post" action={`${href('/account/')}${Astro.url.search}`} class="account-form">
+                            <input type="hidden" name="csrf" value={page.csrf} />
+                            <input type="hidden" name="next" value={next} />
+                            <input type="hidden" name="phone" value={phone} />
+                            <div class="field">
+                                <label for="code">{a.codeLabel}</label>
+                                <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9০-৯]*" maxlength="6" required autofocus />
+                            </div>
+                            <button class="button" type="submit" name="action" value="verifyCode">{a.signInButton}</button>
+                            <button class="text-link" type="submit" name="action" value="sendCode" formnovalidate>{a.newCode}</button>
+                        </form>
+                        <p>
+                            <a class="text-link" href={`${href('/account/')}${Astro.url.search}`}>{a.otherNumber}</a>
+                        </p>
+                    </>
+                )}
+                {step === 'password' && (
+                    <form method="post" action={`${href('/account/')}${Astro.url.search}`} class="account-form">
+                        <input type="hidden" name="csrf" value={page.csrf} />
+                        <input type="hidden" name="next" value={next} />
+                        <div class="field">
+                            <label for="username">{a.usernameLabel}</label>
+                            <input id="username" name="username" autocomplete="username" value={username} required maxlength="254" />
+                        </div>
+                        <div class="field">
+                            <label for="password">{a.passwordLabel}</label>
+                            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="4096" />
+                        </div>
+                        <button class="button" type="submit" name="action" value="password">{a.signInButton}</button>
+                    </form>
+                )}
+                <p>
+                    {step === 'password' ? (
+                        <a class="text-link" href={`${href('/account/')}${next !== href('/account/') ? `?next=${encodeURIComponent(next)}` : ''}`}>{a.withCode}</a>
+                    ) : (
+                        <a class="text-link" href={`${href('/account/')}?with=password${next !== href('/account/') ? `&next=${encodeURIComponent(next)}` : ''}`}>{a.withPassword}</a>
+                    )}
+                </p>
+                <p class="field-hint">{a.oneAccountPerPhone}</p>
+            </div>
+        </AccountShell>
+    )
+}

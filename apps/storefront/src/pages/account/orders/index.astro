@@ -1,0 +1,43 @@
+---
+import AccountShell from '../../../components/account/AccountShell.astro';
+import OrderList from '../../../components/account/OrderList.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { ACCOUNT_ORDERS } from '../../../lib/account-queries';
+import { keepSession, loadAccount, signInFirst } from '../../../lib/account';
+import { shopQuery } from '../../../lib/core';
+import { canonicalRedirect, pageContext, privatePage } from '../../../lib/page';
+
+/** All of the shopper's orders, live and imported from the old store (phase 32), 20 a page. */
+const redirect = canonicalRedirect(Astro, '/account/orders/');
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, settings, s, href, format } = pageContext(Astro);
+const page = await loadAccount(Astro);
+if (!page.account) return signInFirst(Astro, page);
+const PER_PAGE = 20;
+const current = Math.max(1, Math.min(Number(Astro.url.searchParams.get('page')) || 1, 500));
+const orders = (await shopQuery(ACCOUNT_ORDERS, { skip: (current - 1) * PER_PAGE, take: PER_PAGE }, lang, page.shopper))
+    .bdAccountOrders;
+keepSession(Astro, page);
+const pages = Math.max(1, Math.ceil((orders?.totalItems ?? 0) / PER_PAGE));
+---
+
+<AccountShell title={s.account.ordersTitle} current="orders" csrf={page.csrf}>
+    {
+        page.account.historyHidden && (
+            <p class="account-notice">
+                {s.account.historyHiddenTitle}. <a href={href('/account/')}>{s.account.showOrders}</a>
+            </p>
+        )
+    }
+    {
+        orders?.items.length ? (
+            <OrderList orders={orders.items} banglaDigits={lang === 'bn' && settings.locale.banglaDigits} />
+        ) : (
+            <p class="muted">
+                {s.account.noOrders} <a href={href('/')}>{s.account.startShopping}</a>
+            </p>
+        )
+    }
+    <Pagination page={current} pages={pages} hrefFor={n => (n === 1 ? href('/account/orders/') : `${href('/account/orders/')}?page=${n}`)} s={s} format={format} />
+</AccountShell>

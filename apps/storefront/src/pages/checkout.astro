@@ -4,6 +4,7 @@ import ContactFields from '../components/checkout/ContactFields.astro';
 import DeliveryChoice from '../components/checkout/DeliveryChoice.astro';
 import OtpStep from '../components/checkout/OtpStep.astro';
 import PaymentChoice from '../components/checkout/PaymentChoice.astro';
+import SavedAddresses from '../components/checkout/SavedAddresses.astro';
 import CheckoutSummary from '../components/CheckoutSummary.astro';
 import Layout from '../layouts/Layout.astro';
 import { activeOrder, applyCartCookies, shopperContext } from '../lib/cart';
@@ -20,6 +21,7 @@ import {
     removeCoupon,
     saveProgress,
 } from '../lib/checkout';
+import { ACCOUNT, ADDRESSES, CREATE_ADDRESS } from '../lib/account-queries';
 import { CHECKOUT_SETTINGS, DISTRICTS, THANAS } from '../lib/checkout-queries';
 import { shopQuery } from '../lib/core';
 import { csrfToken, formStamp, isSameSite, verifyCsrf } from '../lib/csrf';
@@ -65,6 +67,37 @@ const placedAlready = async () => {
 // The merchant's sections around the checkout form (phase 60). The form itself is never theirs.
 const area = await loadArea(Astro, 'checkout');
 
+// A signed-in shopper's account and saved addresses (phase 32). A guest gets neither: nothing
+// fills the form from a customer record before the shopper has signed in (phase 03's rule).
+const account = shopper.session.exists ? (await shopQuery(ACCOUNT, {}, lang, shopper)).bdAccount : null;
+const savedAddresses = account ? ((await shopQuery(ADDRESSES, {}, lang, shopper)).activeCustomer?.addresses ?? []) : [];
+let chosenAddressId: string | null = null;
+/** The checkout's address after "place", saved to the account when the shopper ticked the box. */
+const saveToAccount = async (form: FormData, placed: CheckoutValues) => {
+    if (!account || form.get('saveAddress') !== 'on') return;
+    await shopQuery(
+        CREATE_ADDRESS,
+        {
+            input: {
+                fullName: placed.name,
+                phoneNumber: placed.phone || '',
+                streetLine1: placed.streetLine1,
+                countryCode: 'BD',
+                defaultShippingAddress: savedAddresses.length === 0,
+                defaultBillingAddress: savedAddresses.length === 0,
+                customFields: {
+                    districtId: placed.districtId,
+                    thanaId: placed.thanaId,
+                    area: placed.area || null,
+                    landmark: placed.landmark || null,
+                },
+            },
+        },
+        lang,
+        shopper,
+    ).catch(() => undefined);
+};
+
 let values: CheckoutValues;
 let errors: CheckoutErrors = {};
 let notice: string | null = null;
@@ -98,6 +131,7 @@ if (Astro.request.method === 'POST') {
         await removeCoupon(shopper);
     } else if (action === 'place') {
         const outcome = await placeOnce(shopper, form, s);
+        if (outcome.kind === 'placed' || outcome.kind === 'pay') await saveToAccount(form, values);
         if (outcome.kind === 'placed') return go(thankYou(outcome.code, outcome.again), placedCookies(outcome.code));
         // Placed, waiting for an online payment (phase 18): on to the gateway through the pay page.
         if (outcome.kind === 'pay') return go(href(`/checkout/pay/?to=${outcome.token}`), placedCookies(outcome.code));
@@ -118,6 +152,27 @@ if (Astro.request.method === 'POST') {
     // The back button after ordering, or a second tab: the order, not an empty checkout.
     if (!order?.lines.length) return placedAlready();
     values = initialValues(order);
+    if (account) {
+        // "Use this address", else the default one while nothing is typed yet.
+        const asked = Astro.url.searchParams.get('address');
+        const pick =
+            savedAddresses.find(address => address.id === asked) ??
+            (values.streetLine1 ? undefined : (savedAddresses.find(address => address.defaultShippingAddress) ?? savedAddresses[0]));
+        const local = (phone: string | null | undefined) => (phone?.startsWith('+880') ? `0${phone.slice(4)}` : (phone ?? ''));
+        if (pick) {
+            chosenAddressId = pick.id;
+            values.name = pick.fullName || account.name || values.name;
+            values.phone = local(pick.phoneNumber) || local(account.phone) || values.phone;
+            values.districtId = pick.customFields?.districtId ?? '';
+            values.thanaId = pick.customFields?.thanaId ?? '';
+            values.area = pick.customFields?.area ?? '';
+            values.streetLine1 = pick.streetLine1 ?? '';
+            values.landmark = pick.customFields?.landmark ?? '';
+        } else {
+            values.name ||= account.name;
+            values.phone ||= local(account.phone);
+        }
+    }
 }
 
 const [{ order, shipping, options }, { bdCheckoutSettings: settings }, { bdDistricts: districts }] = await Promise.all([
@@ -180,7 +235,16 @@ const metaEvents = Astro.request.method === 'GET' ? [initiateCheckoutEvent(order
             <div class="checkout-main">
                 <ContactFields values={values} errors={errors} settings={settings} />
 
+                <SavedAddresses signedIn={!!account} addresses={savedAddresses} districts={districts} chosenId={chosenAddressId} />
+
                 <AddressFields values={values} errors={errors} settings={settings} districts={districts} thanas={thanas} />
+                {
+                    account && (
+                        <label class="account-check">
+                            <input type="checkbox" name="saveAddress" checked={savedAddresses.length === 0} /> {s.account.saveToAccount}
+                        </label>
+                    )
+                }
 
                 <DeliveryChoice values={values} shipping={shipping} chosenShipping={chosenShipping} free={free} deliveryKnown={deliveryKnown} />
 

@@ -1,4 +1,5 @@
 import { couponsEn } from './coupons';
+import { customerAccountsEn } from './customer-accounts';
 import { couriers2En } from './couriers2';
 import { merchandisingEn } from './merchandising';
 import { migrationEn } from './migration';
@@ -28,6 +29,7 @@ export const en = {
     orderConfirmation: orderConfirmationEn,
     media: mediaEn,
     reports: reportsEn,
+    customerAccounts: customerAccountsEn,
     marketingTracking: marketingTrackingEn,
     appName: 'Store admin',
     common: {
@@ -116,6 +118,7 @@ export const en = {
         customerList: 'All customers',
         blockList: 'Block list',
         contactMessages: 'Messages',
+        privacyRequests: 'Privacy requests',
         salesPages: 'Sales pages',
         landingPages: 'Sales pages',
         storeOverview: 'Overview',

@@ -26,7 +26,7 @@ const LANG_PREFIX = /^\/(?:bn|en)(?=\/|$)/i;
  * Pages that are never tracked at all, not even PageView: their address is a secret (tracking and
  * payment links) or they show only the shopper's own data.
  */
-const PRIVATE_PATHS = [/^\/t\//, /^\/track\/?$/, /^\/checkout\/pay\/?$/, /^\/account\/?$/, /^\/bd-pay\//];
+const PRIVATE_PATHS = [/^\/t\//, /^\/track\/?$/, /^\/checkout\/pay\/?$/, /^\/account(\/|$)/, /^\/bd-pay\//];
 
 /** Path segments that are secrets, replaced before an address is sent or stored. */
 const SECRET_SEGMENTS: ReadonlyArray<[RegExp, string]> = [

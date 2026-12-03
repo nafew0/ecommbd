@@ -19,6 +19,8 @@ export const CHECKOUT_ERROR_CODES = [
     'NO_ACTIVE_ORDER',
     'ALREADY_LOGGED_IN',
     'TRY_AGAIN',
+    // Phase 32: a signed-in account migrated without a mobile number.
+    'ACCOUNT_NEEDS_PHONE',
 ] as const;
 
 export type CheckoutErrorCode = (typeof CHECKOUT_ERROR_CODES)[number];

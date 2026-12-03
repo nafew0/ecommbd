@@ -557,6 +557,13 @@ const router = createBrowserRouter(
                                 })),
                         },
                         {
+                            path: 'customers/privacy',
+                            lazy: () =>
+                                import('./pages/privacy-requests').then(module => ({
+                                    Component: module.PrivacyRequestsPage,
+                                })),
+                        },
+                        {
                             path: 'customers/blocked',
                             lazy: () =>
                                 import('./pages/block-list').then(module => ({

@@ -1,0 +1,37 @@
+---
+import { formatDhaka } from '@ecommbd/shared/time';
+import type { ACCOUNT_ORDERS } from '../../lib/account-queries';
+import type { ResultOf } from '../../lib/core';
+import { pageContext } from '../../lib/page';
+
+/** The shopper's orders as a list (phase 32): number, date, status, items and total. */
+type Orders = NonNullable<ResultOf<typeof ACCOUNT_ORDERS>['bdAccountOrders']>['items'];
+interface Props {
+    orders: Orders;
+    banglaDigits: boolean;
+}
+
+const { orders, banglaDigits } = Astro.props;
+const { s, href, format } = pageContext(Astro);
+const a = s.account;
+---
+
+<ul class="account-orders">
+    {
+        orders.map(order => (
+            <li>
+                <a href={href(`/account/orders/${encodeURIComponent(order.ref.toLowerCase())}/`)}>
+                    <span class="account-order-number">{a.orderNumber(order.orderNumber)}</span>
+                    <span class="account-order-status">{s.statusLabels[order.status] ?? order.status}</span>
+                    <span class="muted">
+                        {order.placedAt ? formatDhaka(new Date(order.placedAt), { banglaDigits }) : ''}
+                        {order.itemCount > 0 && <> · {a.items(order.itemCount, format.number(order.itemCount))}</>}
+                        {order.imported && <> · {a.imported}</>}
+                    </span>
+                    {order.firstItem && <span class="account-order-item">{order.firstItem}</span>}
+                    <span class="account-order-total">{format.price(order.total)}</span>
+                </a>
+            </li>
+        ))
+    }
+</ul>

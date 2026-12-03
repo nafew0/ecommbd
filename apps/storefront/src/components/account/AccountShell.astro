@@ -1,0 +1,49 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { pageContext } from '../../lib/page';
+
+/** The account pages' frame (phase 32): title, the section links and a log-out button. */
+interface Props {
+    title: string;
+    current?: 'overview' | 'orders' | 'addresses' | 'profile';
+    /** The session's CSRF token, for the log-out form. Without it (a guest) no links show. */
+    csrf?: string;
+}
+
+const { title, current, csrf } = Astro.props;
+const { s, href } = pageContext(Astro);
+const links = [
+    { key: 'overview', path: '/account/', label: s.account.overview },
+    { key: 'orders', path: '/account/orders/', label: s.account.orders },
+    { key: 'addresses', path: '/account/addresses/', label: s.account.addresses },
+    { key: 'profile', path: '/account/profile/', label: s.account.profile },
+] as const;
+---
+
+<Layout title={title} noindex>
+    <section class="account-page">
+        <h1>{title}</h1>
+        {
+            csrf && (
+                <nav class="account-nav" aria-label={s.account.nav}>
+                    <ul>
+                        {links.map(link => (
+                            <li>
+                                <a href={href(link.path)} aria-current={link.key === current ? 'page' : undefined}>
+                                    {link.label}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                    <form method="post" action={href('/account/')}>
+                        <input type="hidden" name="csrf" value={csrf} />
+                        <button class="text-link" type="submit" name="action" value="logout">
+                            {s.account.logout}
+                        </button>
+                    </form>
+                </nav>
+            )
+        }
+        <slot />
+    </section>
+</Layout>

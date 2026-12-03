@@ -1,0 +1,150 @@
+---
+import { formatDhaka } from '@ecommbd/shared/time';
+import AccountShell from '../../../components/account/AccountShell.astro';
+import { ACCOUNT_ORDER } from '../../../lib/account-queries';
+import { keepSession, loadAccount, showPhone, signInFirst } from '../../../lib/account';
+import { shopQuery } from '../../../lib/core';
+import { canonicalRedirect, pageContext, privatePage } from '../../../lib/page';
+
+/**
+ * One of the shopper's orders (phase 32): progress, courier link, items with prices, delivery
+ * address and payment. Imported orders show what the old store recorded.
+ */
+// Paths are lower case on the storefront (the middleware folds them); order codes are upper case.
+const param = String(Astro.params.ref ?? '').toLowerCase();
+const ref = param.startsWith('old-') ? param : param.toUpperCase();
+const redirect = canonicalRedirect(Astro, `/account/orders/${encodeURIComponent(param)}/`);
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, settings, s, href, format } = pageContext(Astro);
+const a = s.account;
+const page = await loadAccount(Astro);
+if (!page.account) return signInFirst(Astro, page);
+const order = /^[\w-]{1,60}$/.test(ref)
+    ? (await shopQuery(ACCOUNT_ORDER, { ref }, lang, page.shopper)).bdAccountOrder
+    : null;
+keepSession(Astro, page);
+if (!order) Astro.response.status = 404;
+const banglaDigits = lang === 'bn' && settings.locale.banglaDigits;
+const date = (iso: string, withTime = false) => formatDhaka(new Date(iso), { banglaDigits, withTime });
+const ended = order?.status === 'cancelled' || order?.status === 'returned';
+const payment = order?.payment
+    .split(', ')
+    .filter(Boolean)
+    .map(method => a.paymentNames[method] ?? method)
+    .join(', ');
+const place = order ? [order.address.area, order.address.thana, order.address.district].filter(Boolean).join(', ') : '';
+---
+
+<AccountShell title={order ? a.orderTitle(order.orderNumber) : a.ordersTitle} current="orders" csrf={page.csrf}>
+    {
+        !order ? (
+            <p>{a.orderNotFound}</p>
+        ) : (
+            <article class="account-order">
+                <p class="muted">
+                    {order.placedAt && a.placedOn(date(order.placedAt))}
+                    {order.imported && <> · {a.imported}</>}
+                </p>
+                <p class="account-order-status">{s.statusLabels[order.status] ?? order.status}</p>
+                {order.timeline.length > 0 && (
+                    <ol class:list={['timeline', { 'is-ended': ended }]}>
+                        {order.timeline.map((step, index) => (
+                            <li class:list={{ 'is-current': index === order.timeline.length - 1 }} aria-current={index === order.timeline.length - 1 ? 'step' : undefined}>
+                                <span class="timeline-status">{s.statusLabels[step.status] ?? step.status}</span>
+                                <span class="muted">{date(step.at, true)}</span>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+                {order.trackingUrl && (
+                    <p>
+                        <a class="button button-secondary" href={order.trackingUrl} rel="noopener noreferrer">
+                            {s.courierLink}
+                        </a>
+                    </p>
+                )}
+                <h2>{s.itemsHeading}</h2>
+                <ul class="account-lines">
+                    {order.lines.map(line => (
+                        <li>
+                            <span>
+                                {line.name} <span class="muted">× {format.number(line.quantity)}</span>
+                            </span>
+                            <span>{format.price(line.total)}</span>
+                        </li>
+                    ))}
+                </ul>
+                <dl class="summary-totals">
+                    <div>
+                        <dt>{a.subTotal}</dt>
+                        <dd>{format.price(order.subTotal)}</dd>
+                    </div>
+                    <div>
+                        <dt>{a.delivery}</dt>
+                        <dd>{format.price(order.delivery)}</dd>
+                    </div>
+                    {order.discount > 0 && (
+                        <div>
+                            <dt>{a.discount}</dt>
+                            <dd>−{format.price(order.discount)}</dd>
+                        </div>
+                    )}
+                    <div class="summary-total">
+                        <dt>{a.total}</dt>
+                        <dd>{format.price(order.total)}</dd>
+                    </div>
+                    {order.codDue > 0 && (
+                        <div>
+                            <dt>{a.codDue}</dt>
+                            <dd>{format.price(order.codDue)}</dd>
+                        </div>
+                    )}
+                </dl>
+                <div class="account-order-meta">
+                    <section>
+                        <h2>{a.deliveredTo}</h2>
+                        <p>
+                            {order.address.name}
+                            {order.address.phone && (
+                                <>
+                                    <br />
+                                    {showPhone(order.address.phone)}
+                                </>
+                            )}
+                            <br />
+                            {order.address.street}
+                            {order.address.landmark && (
+                                <>
+                                    <br />
+                                    {order.address.landmark}
+                                </>
+                            )}
+                            {place && (
+                                <>
+                                    <br />
+                                    {place}
+                                </>
+                            )}
+                        </p>
+                    </section>
+                    {payment && (
+                        <section>
+                            <h2>{a.payment}</h2>
+                            <p>{payment}</p>
+                        </section>
+                    )}
+                    {order.note && (
+                        <section>
+                            <h2>{a.note}</h2>
+                            <p>{order.note}</p>
+                        </section>
+                    )}
+                </div>
+            </article>
+        )
+    }
+    <p>
+        <a class="text-link" href={href('/account/orders/')}>{a.backToOrders}</a>
+    </p>
+</AccountShell>

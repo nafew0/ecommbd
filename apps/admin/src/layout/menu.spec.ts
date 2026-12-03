@@ -58,6 +58,8 @@ describe('menu', () => {
             '/customers',
             '/customers/messages',
             '/customers/blocked',
+            // Phase 32: customers' data downloads and deletions.
+            '/customers/privacy',
         ]);
         expect(menu[6]!.children!.map(child => child.to)).toEqual([
             '/accounts',

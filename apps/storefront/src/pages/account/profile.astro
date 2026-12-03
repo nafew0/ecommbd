@@ -1,0 +1,311 @@
+---
+import AccountShell from '../../components/account/AccountShell.astro';
+import {
+    ACCOUNT_DATA,
+    ADD_PHONE,
+    CHANGE_PHONE,
+    DELETE_ACCOUNT,
+    LOGOUT_EVERYWHERE,
+    REQUEST_ACCOUNT_CODE,
+    SET_PASSWORD,
+    UPDATE_PROFILE,
+} from '../../lib/account-queries';
+import { field, keepSession, loadAccount, postedForm, seeOther, showPhone, signInFirst, whatsappLink } from '../../lib/account';
+import { shopQuery } from '../../lib/core';
+import { canonicalRedirect, pageContext, privatePage } from '../../lib/page';
+
+/**
+ * Profile (phase 32): name and email, password, the mobile number (add, or change with a code to
+ * the old number and one to the new), log out everywhere, "Download my data" and "Delete my
+ * account" (confirmed by a code). Each form posts here; the answer says what happened.
+ */
+const redirect = canonicalRedirect(Astro, '/account/profile/');
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, s, href } = pageContext(Astro);
+const a = s.account;
+const page = await loadAccount(Astro);
+if (!page.account) return signInFirst(Astro, page);
+const account = page.account;
+const here = href('/account/profile/');
+
+type Part = 'profile' | 'password' | 'phone' | 'data' | 'delete';
+const messages: Partial<Record<Part, { text: string; ok: boolean; whatsapp?: string | null }>> = {};
+let name = account.name;
+let email = account.email ?? '';
+let newPhone = '';
+let phoneStep: 'start' | 'codes' = 'start';
+let deleteStep: 'start' | 'code' = 'start';
+const done = Astro.url.searchParams.get('done');
+if (done === 'profile') messages.profile = { text: a.profileSaved, ok: true };
+if (done === 'password') messages.password = { text: a.passwordSaved, ok: true };
+if (done === 'phone') messages.phone = { text: account.needsPhone ? a.phoneAdded : a.phoneChanged, ok: true };
+
+const form = await postedForm(Astro, page);
+if (Astro.request.method === 'POST' && !form) {
+    messages.profile = { text: s.sessionExpired, ok: false };
+} else if (form) {
+    const action = field(form, 'action', 20);
+    if (action === 'profile') {
+        name = field(form, 'name', 100);
+        email = field(form, 'email', 254);
+        const result = (await shopQuery(UPDATE_PROFILE, { name, email: email || null }, lang, page.shopper)).updateBdAccountProfile;
+        if (result.success) return seeOther(page, `${here}?done=profile`);
+        messages.profile = { text: result.errorCode === 'PHONE_TAKEN' ? a.emailTaken : a.profileInvalid, ok: false };
+    } else if (action === 'password') {
+        const result = (
+            await shopQuery(
+                SET_PASSWORD,
+                {
+                    password: String(form.get('password') ?? '').slice(0, 4096),
+                    currentPassword: String(form.get('currentPassword') ?? '').slice(0, 4096) || null,
+                },
+                lang,
+                page.shopper,
+            )
+        ).setBdAccountPassword;
+        if (result.success) return seeOther(page, `${here}?done=password`);
+        messages.password = { text: result.message ?? '', ok: false };
+    } else if (action === 'phoneCodes') {
+        newPhone = field(form, 'phone', 40);
+        if (account.needsPhone) {
+            const sent = (await shopQuery(REQUEST_ACCOUNT_CODE, { purpose: 'ADD_PHONE', phone: newPhone }, lang, page.shopper)).requestBdAccountCode;
+            phoneStep = sent.success ? 'codes' : 'start';
+            messages.phone = sent.success ? { text: a.codeSent, ok: true } : { text: sent.message ?? '', ok: false, whatsapp: whatsappLink(sent.whatsapp) };
+        } else {
+            const old = (await shopQuery(REQUEST_ACCOUNT_CODE, { purpose: 'PHONE_OLD', phone: null }, lang, page.shopper)).requestBdAccountCode;
+            const fresh = old.success
+                ? (await shopQuery(REQUEST_ACCOUNT_CODE, { purpose: 'PHONE_NEW', phone: newPhone }, lang, page.shopper)).requestBdAccountCode
+                : old;
+            phoneStep = fresh.success ? 'codes' : 'start';
+            messages.phone = fresh.success ? { text: a.codesSent, ok: true } : { text: fresh.message ?? '', ok: false, whatsapp: whatsappLink(fresh.whatsapp) };
+        }
+    } else if (action === 'phone') {
+        newPhone = field(form, 'phone', 40);
+        phoneStep = 'codes';
+        const result = account.needsPhone
+            ? (await shopQuery(ADD_PHONE, { phone: newPhone, code: field(form, 'newCode', 12) }, lang, page.shopper)).addBdAccountPhone
+            : (
+                  await shopQuery(
+                      CHANGE_PHONE,
+                      { phone: newPhone, oldCode: field(form, 'oldCode', 12), newCode: field(form, 'newCode', 12) },
+                      lang,
+                      page.shopper,
+                  )
+              ).changeBdAccountPhone;
+        if (result.success) return seeOther(page, `${here}?done=phone`);
+        messages.phone = { text: result.message ?? '', ok: false };
+    } else if (action === 'logoutAll') {
+        await shopQuery(LOGOUT_EVERYWHERE, {}, lang, page.shopper);
+        return seeOther(page, `${href('/account/')}?done=out`);
+    } else if (action === 'download') {
+        const { bdAccountData: data } = await shopQuery(ACCOUNT_DATA, {}, lang, page.shopper);
+        if (data) {
+            const headers = new Headers({
+                'content-type': 'application/json; charset=utf-8',
+                'content-disposition': 'attachment; filename="my-data.json"',
+                'cache-control': 'no-store',
+                'x-robots-tag': 'noindex',
+            });
+            page.shopper.session.apply(headers);
+            return new Response(JSON.stringify(data, null, 2), { status: 200, headers });
+        }
+        messages.data = { text: a.downloadLimited, ok: false };
+    } else if (action === 'deleteCode') {
+        if (account.phone) {
+            const sent = (await shopQuery(REQUEST_ACCOUNT_CODE, { purpose: 'DELETE', phone: null }, lang, page.shopper)).requestBdAccountCode;
+            deleteStep = sent.success ? 'code' : 'start';
+            messages.delete = sent.success ? { text: a.codeSent, ok: true } : { text: sent.message ?? '', ok: false, whatsapp: whatsappLink(sent.whatsapp) };
+        } else {
+            deleteStep = 'code';
+        }
+    } else if (action === 'delete') {
+        deleteStep = 'code';
+        if (form.get('confirm') !== 'on') {
+            messages.delete = { text: a.deleteNeedsConfirm, ok: false };
+        } else {
+            const result = (
+                await shopQuery(
+                    DELETE_ACCOUNT,
+                    {
+                        code: field(form, 'code', 12) || null,
+                        password: String(form.get('password') ?? '').slice(0, 4096) || null,
+                    },
+                    lang,
+                    page.shopper,
+                )
+            ).deleteBdAccount;
+            if (result.success) return seeOther(page, `${href('/account/')}?done=deleted`);
+            messages.delete = { text: result.message ?? '', ok: false };
+        }
+    }
+}
+keepSession(Astro, page);
+const needsCurrent = account.hasPassword && !account.freshCodeLogin;
+---
+
+<AccountShell title={a.profileTitle} current="profile" csrf={page.csrf}>
+    <section class="account-section" aria-labelledby="profile-title">
+        <h2 id="profile-title">{a.profileTitle}</h2>
+        {messages.profile && <p class:list={[messages.profile.ok ? 'form-alert' : 'field-error']} role={messages.profile.ok ? 'status' : 'alert'}>{messages.profile.text}</p>}
+        <form method="post" action={here} class="account-form">
+            <input type="hidden" name="csrf" value={page.csrf} />
+            <div class="field">
+                <label for="name">{a.nameLabel}</label>
+                <input id="name" name="name" value={name} required maxlength="100" autocomplete="name" />
+            </div>
+            <div class="field">
+                <label for="email">{a.emailLabel}</label>
+                <input id="email" name="email" type="email" value={email} maxlength="254" autocomplete="email" />
+            </div>
+            <button class="button" type="submit" name="action" value="profile">{a.saveProfile}</button>
+        </form>
+    </section>
+
+    <section class="account-section" id="phone" aria-labelledby="phone-title">
+        <h2 id="phone-title">{a.phoneTitle}</h2>
+        {account.phone && <p>{a.yourPhone(showPhone(account.phone))}</p>}
+        <p class="muted">{account.needsPhone ? a.addPhoneIntro : a.changePhoneIntro}</p>
+        {
+            messages.phone && (
+                <p class:list={[messages.phone.ok ? 'form-alert' : 'field-error']} role={messages.phone.ok ? 'status' : 'alert'}>
+                    {messages.phone.text}
+                    {messages.phone.whatsapp && (
+                        <>
+                            {' '}
+                            <a href={messages.phone.whatsapp} rel="noopener noreferrer">{a.whatsappHelp}</a>
+                        </>
+                    )}
+                </p>
+            )
+        }
+        <form method="post" action={`${here}#phone`} class="account-form">
+            <input type="hidden" name="csrf" value={page.csrf} />
+            <div class="field">
+                <label for="new-phone">{account.needsPhone ? a.phoneLabel : a.newPhoneLabel}</label>
+                <input id="new-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value={newPhone} required maxlength="20" />
+            </div>
+            {
+                phoneStep === 'codes' && (
+                    <>
+                        {!account.needsPhone && (
+                            <div class="field">
+                                <label for="old-code">{a.oldCodeLabel}</label>
+                                <input id="old-code" name="oldCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                            </div>
+                        )}
+                        <div class="field">
+                            <label for="new-code">{account.needsPhone ? a.codeLabel : a.newCodeLabel}</label>
+                            <input id="new-code" name="newCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                        </div>
+                    </>
+                )
+            }
+            <div class="account-actions">
+                {
+                    phoneStep === 'codes' ? (
+                        <>
+                            <button class="button" type="submit" name="action" value="phone">
+                                {account.needsPhone ? a.addPhone : a.changePhone}
+                            </button>
+                            <button class="text-link" type="submit" name="action" value="phoneCodes" formnovalidate>{a.newCode}</button>
+                        </>
+                    ) : (
+                        <button class="button button-secondary" type="submit" name="action" value="phoneCodes">{a.sendCodes}</button>
+                    )
+                }
+            </div>
+        </form>
+    </section>
+
+    <section class="account-section" aria-labelledby="password-title">
+        <h2 id="password-title">{a.passwordTitle}</h2>
+        <p class="muted">{a.passwordIntro}</p>
+        {messages.password && <p class:list={[messages.password.ok ? 'form-alert' : 'field-error']} role={messages.password.ok ? 'status' : 'alert'}>{messages.password.text}</p>}
+        <form method="post" action={here} class="account-form">
+            <input type="hidden" name="csrf" value={page.csrf} />
+            <input type="hidden" name="username" value={account.phone ?? account.email ?? ''} autocomplete="username" />
+            {
+                needsCurrent && (
+                    <div class="field">
+                        <label for="current-password">{a.currentPasswordLabel}</label>
+                        <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="4096" />
+                    </div>
+                )
+            }
+            <div class="field">
+                <label for="new-password">{a.newPasswordLabel}</label>
+                <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="password-hint" />
+                <p class="field-hint" id="password-hint">{a.passwordHint}</p>
+            </div>
+            <button class="button button-secondary" type="submit" name="action" value="password">
+                {account.hasPassword ? a.changePassword : a.setPassword}
+            </button>
+        </form>
+    </section>
+
+    <section class="account-section" aria-labelledby="sessions-title">
+        <h2 id="sessions-title">{a.sessionsTitle}</h2>
+        <p class="muted">{a.logoutEverywhereHint}</p>
+        <form method="post" action={here}>
+            <input type="hidden" name="csrf" value={page.csrf} />
+            <button class="button button-secondary" type="submit" name="action" value="logoutAll">{a.logoutEverywhere}</button>
+        </form>
+    </section>
+
+    <section class="account-section" aria-labelledby="data-title">
+        <h2 id="data-title">{a.dataTitle}</h2>
+        <p class="muted">{a.downloadHint}</p>
+        {messages.data && <p class="field-error" role="alert">{messages.data.text}</p>}
+        <form method="post" action={here}>
+            <input type="hidden" name="csrf" value={page.csrf} />
+            <button class="button button-secondary" type="submit" name="action" value="download">{a.downloadData}</button>
+        </form>
+    </section>
+
+    <section class="account-section account-danger" id="delete" aria-labelledby="delete-title">
+        <h2 id="delete-title">{a.deleteTitle}</h2>
+        <p>{a.deleteIntro}</p>
+        {
+            messages.delete && (
+                <p class:list={[messages.delete.ok ? 'form-alert' : 'field-error']} role={messages.delete.ok ? 'status' : 'alert'}>
+                    {messages.delete.text}
+                    {messages.delete.whatsapp && (
+                        <>
+                            {' '}
+                            <a href={messages.delete.whatsapp} rel="noopener noreferrer">{a.whatsappHelp}</a>
+                        </>
+                    )}
+                </p>
+            )
+        }
+        <form method="post" action={`${here}#delete`} class="account-form">
+            <input type="hidden" name="csrf" value={page.csrf} />
+            {
+                deleteStep === 'code' ? (
+                    <>
+                        {account.phone ? (
+                            <div class="field">
+                                <label for="delete-code">{a.deleteCodeLabel}</label>
+                                <input id="delete-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                            </div>
+                        ) : (
+                            <div class="field">
+                                <label for="delete-password">{a.deletePasswordLabel}</label>
+                                <input id="delete-password" name="password" type="password" autocomplete="current-password" required maxlength="4096" />
+                            </div>
+                        )}
+                        <label class="account-check">
+                            <input type="checkbox" name="confirm" required /> {a.deleteConfirm}
+                        </label>
+                        <button class="button button-danger" type="submit" name="action" value="delete">{a.deleteButton}</button>
+                    </>
+                ) : (
+                    <button class="button button-secondary" type="submit" name="action" value="deleteCode">
+                        {account.phone ? a.deleteSendCode : a.deleteButton}
+                    </button>
+                )
+            }
+        </form>
+    </section>
+</AccountShell>

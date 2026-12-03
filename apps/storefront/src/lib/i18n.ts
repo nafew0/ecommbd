@@ -1,5 +1,6 @@
 import { formatTaka } from '@ecommbd/shared/money';
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
+import { ACCOUNT_STRINGS } from './account-strings';
 import type { SortOption } from './filters';
 
 /** Storefront UI strings in Bangla and English (terms from docs/glossary.md). */
@@ -414,6 +415,8 @@ const en = {
     closedCall: (phone: string) => `Call ${phone}`,
     staffPreviewBar: 'The store is closed for maintenance. You see it through the staff preview link.',
     backToTop: 'Back to top',
+    // Phase 32: the account pages.
+    account: ACCOUNT_STRINGS.en,
 };
 
 export type Strings = typeof en;
@@ -812,6 +815,8 @@ const bn: Strings = {
     closedCall: (phone: string) => `কল করুন ${phone}`,
     staffPreviewBar: 'দোকান এখন মেইনটেন্যান্সের জন্য বন্ধ। স্টাফ প্রিভিউ লিংক দিয়ে আপনি দেখছেন।',
     backToTop: 'উপরে যান',
+    // Phase 32: the account pages.
+    account: ACCOUNT_STRINGS.bn,
 };
 
 export const STRINGS: Record<Lang, Strings> = { bn, en };

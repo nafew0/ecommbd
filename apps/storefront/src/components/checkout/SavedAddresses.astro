@@ -1,0 +1,52 @@
+---
+import type { ADDRESSES } from '../../lib/account-queries';
+import type { ResultOf } from '../../lib/core';
+import { pageContext } from '../../lib/page';
+import type { District } from '../../lib/checkout';
+
+/**
+ * Saved addresses at checkout (phase 32), only for a signed-in shopper: each is a link that
+ * fills the form with it. A guest sees a link to sign in instead, never anyone's saved details.
+ */
+type Saved = NonNullable<NonNullable<ResultOf<typeof ADDRESSES>['activeCustomer']>['addresses']>;
+interface Props {
+    signedIn: boolean;
+    addresses: Saved;
+    districts: District[];
+    chosenId: string | null;
+}
+
+const { signedIn, addresses, districts, chosenId } = Astro.props;
+const { lang, s, href } = pageContext(Astro);
+const districtName = (id?: string | null) => {
+    const district = districts.find(item => item.id === id);
+    return district ? (lang === 'bn' ? district.nameBn : district.nameEn) : '';
+};
+---
+
+{
+    signedIn ? (
+        addresses.length > 0 && (
+            <fieldset class="checkout-section saved-addresses">
+                <legend>{s.account.savedAddresses}</legend>
+                <ul>
+                    {addresses.map(address => (
+                        <li>
+                            <a href={`${href('/checkout/')}?address=${encodeURIComponent(address.id)}`} aria-current={address.id === chosenId ? 'true' : undefined}>
+                                <strong>{address.fullName}</strong>
+                                <span class="muted">
+                                    {[address.streetLine1, address.customFields?.area, districtName(address.customFields?.districtId)].filter(Boolean).join(', ')}
+                                </span>
+                                <span class="text-link">{s.account.useAddress}</span>
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </fieldset>
+        )
+    ) : (
+        <p class="checkout-signin">
+            <a class="text-link" href={`${href('/account/')}?next=${encodeURIComponent(href('/checkout/'))}`}>{s.account.signInForAddresses}</a>
+        </p>
+    )
+}

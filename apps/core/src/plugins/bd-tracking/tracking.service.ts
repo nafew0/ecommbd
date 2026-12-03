@@ -124,7 +124,8 @@ export class TrackingService {
         });
     }
 
-    private async view(ctx: RequestContext, id: ID): Promise<TrackedOrder | null> {
+    /** What a shopper may see of one placed order (also the account pages, phase 32). */
+    async view(ctx: RequestContext, id: ID): Promise<TrackedOrder | null> {
         const order = await this.orderService.findOne(ctx, id);
         if (!order?.orderPlacedAt) return null;
         const history = await this.historyService.getHistoryForOrder(ctx, order.id, false, {

@@ -13,6 +13,7 @@ export * from './cost';
 export * from './couriers';
 export * from './crypto';
 export * from './custom-scripts';
+export * from './customer-accounts';
 export * from './device-id';
 export * from './env';
 export * from './fraud';

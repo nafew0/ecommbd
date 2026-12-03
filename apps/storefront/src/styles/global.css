@@ -2306,3 +2306,240 @@ html[data-back-to-top='off'] .back-to-top-track {
     padding: 6px 0;
     border-bottom: 1px solid var(--line);
 }
+
+/* Account pages (phase 32): plain sections divided by lines, no boxes. */
+.account-page {
+    max-width: 720px;
+}
+
+.account-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin: 0 0 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.account-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-nav a {
+    display: inline-block;
+    padding: 8px 0;
+    color: var(--text-soft);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+}
+
+.account-nav a[aria-current='page'] {
+    color: var(--text);
+    border-bottom-color: var(--text);
+}
+
+.account-nav .text-link {
+    min-height: 44px;
+    color: var(--text-soft);
+}
+
+.account-hello {
+    font-size: 1.1rem;
+}
+
+.account-section {
+    margin: 32px 0 0;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+}
+
+.account-section h2,
+.account-order h2 {
+    margin: 0 0 8px;
+    font-size: 1.1rem;
+}
+
+.account-notice {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.account-form {
+    display: grid;
+    gap: 4px;
+    max-width: 440px;
+}
+
+.account-form .button {
+    justify-self: start;
+}
+
+.account-inline-form {
+    margin-top: 8px;
+}
+
+.account-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: 8px;
+}
+
+.account-actions .text-link {
+    min-height: 44px;
+}
+
+.account-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.account-check input {
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    flex: none;
+}
+
+.account-signin {
+    max-width: 440px;
+}
+
+.account-orders,
+.account-addresses,
+.account-lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-orders li,
+.account-addresses li {
+    border-bottom: 1px solid var(--line);
+}
+
+.account-orders a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 16px;
+    padding: 14px 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.account-orders a:hover .account-order-number {
+    text-decoration: underline;
+}
+
+.account-order-number {
+    font-weight: 600;
+}
+
+.account-order-status {
+    justify-self: end;
+    font-weight: 500;
+}
+
+.account-order-item {
+    grid-column: 1;
+    overflow-wrap: anywhere;
+}
+
+.account-order-total {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: end;
+    justify-self: end;
+    font-weight: 600;
+}
+
+.account-addresses li {
+    padding: 14px 0;
+}
+
+.account-addresses p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.account-tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.account-lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+
+.account-order-meta {
+    display: grid;
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.account-order-meta p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 750px) {
+    .account-order-meta {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.button-danger {
+    background: var(--sale);
+    border-color: var(--sale);
+    color: #ffffff;
+}
+
+.account-danger h2 {
+    color: var(--sale);
+}
+
+/* Saved addresses at checkout (phase 32) */
+.saved-addresses ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.saved-addresses a {
+    display: grid;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.saved-addresses a[aria-current='true'] {
+    padding-left: 12px;
+    border-left: 2px solid var(--text);
+}
+
+.checkout-signin {
+    margin: 0 0 16px;
+}

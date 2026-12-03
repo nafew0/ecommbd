@@ -127,6 +127,8 @@ Phase 29 (variation matrix and media library) added no permission. Kinds of vari
 
 Phase 30 (reports and analytics) added one permission, **`ReadReports`**: the reports page (sales, products, orders, delivery, campaigns, customers, SMS usage, speed), money figures included, and "Update now". The owner, manager and marketing get it through the new store-defaults step `reports-permission` (marketing already sees sales totals); it is on the list for custom roles. The **finance report** also needs `ReadFinance` (owner, manager), and a **report's CSV export** also needs `ExportData` (owner) and is written to the activity log as `export.report`. The staff report keeps `ReadStaffReport`, and profit and loss `ManageAccounts`. Order staff and packers see no reports.
 
+Phase 32 (customer accounts) added no permission. The customer page's **Online account** card and **Customers → Privacy requests** need `ReadCustomer`; **Show earlier orders** (the recycled-number rule) needs `UpdateCustomer`; **Download customer data** needs `ExportData` (the owner) and is recorded as `customer.dataExported`; **Delete customer data** needs Vendure's `DeleteCustomer` (the owner and the manager) and is recorded as `customer.anonymized`.
+
 ## Rules that hold for everyone
 
 - **The last owner stays.** The only active holder of the Owner role can't be demoted or deactivated. A deactivated owner doesn't count as another owner.

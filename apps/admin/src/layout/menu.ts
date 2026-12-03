@@ -125,6 +125,7 @@ export const MENU: MenuGroup[] = [
             link('customerList', '/customers', '03', true, 'ReadCustomer'),
             link('contactMessages', '/customers/messages', '61', true, 'ReadCustomer'),
             link('blockList', '/customers/blocked', '11', true, 'ReadCustomer'),
+            link('privacyRequests', '/customers/privacy', '32', true, 'ReadCustomer'),
         ],
     },
     {

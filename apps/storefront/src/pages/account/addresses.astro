@@ -1,0 +1,246 @@
+---
+import { parseBdMobile } from '@ecommbd/shared/phone';
+import AccountShell from '../../components/account/AccountShell.astro';
+import { ADDRESSES, CREATE_ADDRESS, DELETE_ADDRESS, UPDATE_ADDRESS } from '../../lib/account-queries';
+import { field, keepSession, loadAccount, postedForm, seeOther, showPhone, signInFirst } from '../../lib/account';
+import { DISTRICTS, THANAS } from '../../lib/checkout-queries';
+import { CoreQueryError, shopQuery } from '../../lib/core';
+import { canonicalRedirect, pageContext, privatePage } from '../../lib/page';
+
+/**
+ * Saved addresses (phase 32) with the district and thana picker. Checkout offers them only to the
+ * signed-in shopper. Plain forms: "Show thanas" re-renders the form with the district's thanas.
+ */
+const redirect = canonicalRedirect(Astro, '/account/addresses/');
+if (redirect) return redirect;
+privatePage(Astro);
+const { lang, s, href } = pageContext(Astro);
+const a = s.account;
+const page = await loadAccount(Astro);
+if (!page.account) return signInFirst(Astro, page);
+const here = href('/account/addresses/');
+
+const empty = { id: '', fullName: page.account.name, phone: '', districtId: '', thanaId: '', area: '', streetLine1: '', landmark: '', isDefault: false };
+let values = { ...empty };
+let editing = false;
+let error: string | null = null;
+const done = Astro.url.searchParams.get('done');
+const notice = done === 'saved' ? a.addressSaved : done === 'removed' ? a.addressRemoved : null;
+
+const { activeCustomer } = await shopQuery(ADDRESSES, {}, lang, page.shopper);
+const addresses = activeCustomer?.addresses ?? [];
+const editId = Astro.url.searchParams.get('edit');
+const editingAddress = editId ? addresses.find(address => address.id === editId) : undefined;
+if (editingAddress) {
+    editing = true;
+    values = {
+        id: editingAddress.id,
+        fullName: editingAddress.fullName ?? '',
+        phone: editingAddress.phoneNumber ? showPhone(editingAddress.phoneNumber) : '',
+        districtId: editingAddress.customFields?.districtId ?? '',
+        thanaId: editingAddress.customFields?.thanaId ?? '',
+        area: editingAddress.customFields?.area ?? '',
+        streetLine1: editingAddress.streetLine1 ?? '',
+        landmark: editingAddress.customFields?.landmark ?? '',
+        isDefault: !!editingAddress.defaultShippingAddress,
+    };
+}
+
+const form = await postedForm(Astro, page);
+if (Astro.request.method === 'POST' && !form) {
+    error = s.sessionExpired;
+} else if (form) {
+    const action = field(form, 'action', 20);
+    const id = field(form, 'id', 40);
+    const own = addresses.some(address => address.id === id);
+    if (action === 'delete' && own) {
+        await shopQuery(DELETE_ADDRESS, { id }, lang, page.shopper);
+        return seeOther(page, `${here}?done=removed`);
+    }
+    if (action === 'default' && own) {
+        await shopQuery(UPDATE_ADDRESS, { input: { id, defaultShippingAddress: true, defaultBillingAddress: true } }, lang, page.shopper);
+        return seeOther(page, `${here}?done=saved`);
+    }
+    if (action === 'save' || action === 'refresh') {
+        values = {
+            id: own ? id : '',
+            fullName: field(form, 'fullName', 100),
+            phone: field(form, 'phone', 20),
+            districtId: field(form, 'districtId', 20),
+            thanaId: field(form, 'thanaId', 20),
+            area: field(form, 'area', 100),
+            streetLine1: field(form, 'streetLine1', 300),
+            landmark: field(form, 'landmark', 150),
+            isDefault: form.get('isDefault') === 'on',
+        };
+        editing = !!values.id;
+        if (action === 'save') {
+            const phone = values.phone ? parseBdMobile(values.phone) : null;
+            if (!values.fullName || !values.districtId || !values.thanaId || !values.streetLine1 || (phone && !phone.ok)) {
+                error = a.addressInvalid;
+            } else {
+                const input = {
+                    fullName: values.fullName,
+                    phoneNumber: phone?.ok ? phone.phone.e164 : '',
+                    streetLine1: values.streetLine1,
+                    defaultShippingAddress: values.isDefault || addresses.length === 0,
+                    defaultBillingAddress: values.isDefault || addresses.length === 0,
+                    customFields: {
+                        districtId: values.districtId,
+                        thanaId: values.thanaId,
+                        area: values.area || null,
+                        landmark: values.landmark || null,
+                    },
+                };
+                try {
+                    if (values.id) await shopQuery(UPDATE_ADDRESS, { input: { id: values.id, ...input } }, lang, page.shopper);
+                    else await shopQuery(CREATE_ADDRESS, { input: { ...input, countryCode: 'BD' } }, lang, page.shopper);
+                    return seeOther(page, `${here}?done=saved`);
+                } catch (problem) {
+                    if (!(problem instanceof CoreQueryError)) throw problem;
+                    // The core's own words only for the address checks (thana, district); never a raw error.
+                    error = problem.code === 'USER_INPUT_ERROR' ? problem.message : a.addressInvalid;
+                }
+            }
+        }
+    }
+}
+
+const [{ bdDistricts: districts }, thanas] = await Promise.all([
+    shopQuery(DISTRICTS, { lang }, lang),
+    values.districtId ? shopQuery(THANAS, { districtId: values.districtId, lang }, lang).then(result => result.bdThanas) : Promise.resolve([]),
+]);
+// A thana from another district (the district changed): choose again.
+if (values.thanaId && values.thanaId !== 'other' && !thanas.some(thana => thana.id === values.thanaId)) values.thanaId = '';
+// The saved addresses' thana names, one query per district they use.
+const savedDistricts = [...new Set(addresses.map(address => address.customFields?.districtId).filter((id): id is string => !!id))];
+const savedThanas = new Map(
+    (await Promise.all(savedDistricts.map(id => shopQuery(THANAS, { districtId: id, lang }, lang).then(result => result.bdThanas)))).flat().map(thana => [thana.id, thana]),
+);
+keepSession(Astro, page);
+const both = (bn: string, en: string) => (lang === 'bn' ? `${bn} · ${en}` : `${en} · ${bn}`);
+const named = (unit: { nameBn: string; nameEn: string } | undefined) => (unit ? (lang === 'bn' ? unit.nameBn : unit.nameEn) : null);
+const placeOf = (districtId?: string | null, thanaId?: string | null, area?: string | null) =>
+    [area, thanaId ? named(savedThanas.get(thanaId)) : null, districtId ? named(districts.find(district => district.id === districtId)) : null]
+        .filter(Boolean)
+        .join(', ');
+const showForm = editing || addresses.length === 0 || Astro.url.searchParams.has('add') || Astro.request.method === 'POST';
+---
+
+<AccountShell title={a.addressesTitle} current="addresses" csrf={page.csrf}>
+    {notice && <p class="form-alert" role="status">{notice}</p>}
+    {addresses.length === 0 && <p class="muted">{a.noAddresses}</p>}
+    {
+        addresses.length > 0 && (
+            <ul class="account-addresses">
+                {addresses.map(address => (
+                    <li>
+                        <p>
+                            <strong>{address.fullName}</strong>
+                            {address.defaultShippingAddress && <span class="account-tag">{a.defaultAddress}</span>}
+                            {address.phoneNumber && (
+                                <>
+                                    <br />
+                                    {showPhone(address.phoneNumber)}
+                                </>
+                            )}
+                            <br />
+                            {address.streetLine1}
+                            {address.customFields?.landmark && (
+                                <>
+                                    <br />
+                                    {address.customFields.landmark}
+                                </>
+                            )}
+                            <br />
+                            {placeOf(address.customFields?.districtId, address.customFields?.thanaId, address.customFields?.area)}
+                        </p>
+                        <form method="post" action={here} class="account-actions">
+                            <input type="hidden" name="csrf" value={page.csrf} />
+                            <input type="hidden" name="id" value={address.id} />
+                            <a class="text-link" href={`${here}?edit=${encodeURIComponent(address.id)}`}>{a.edit}</a>
+                            {!address.defaultShippingAddress && (
+                                <button class="text-link" type="submit" name="action" value="default">{a.makeDefault}</button>
+                            )}
+                            <button class="text-link" type="submit" name="action" value="delete">{a.remove}</button>
+                        </form>
+                    </li>
+                ))}
+            </ul>
+        )
+    }
+    {
+        showForm ? (
+            <section class="account-section" aria-labelledby="address-form-title">
+                <h2 id="address-form-title">{editing ? a.editAddress : a.addAddress}</h2>
+                {error && <p class="form-alert" role="alert">{error}</p>}
+                <form method="post" action={here} class="account-form">
+                    <input type="hidden" name="csrf" value={page.csrf} />
+                    <input type="hidden" name="id" value={values.id} />
+                    <div class="field">
+                        <label for="fullName">{a.nameLabel}</label>
+                        <input id="fullName" name="fullName" value={values.fullName} required maxlength="100" autocomplete="name" />
+                    </div>
+                    <div class="field">
+                        <label for="address-phone">{s.phoneLabel}</label>
+                        <input id="address-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value={values.phone} maxlength="20" />
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="districtId">{s.districtLabel}</label>
+                            <select id="districtId" name="districtId" required autocomplete="address-level1">
+                                <option value="">{s.choose}</option>
+                                {districts.map(district => (
+                                    <option value={district.id} selected={district.id === values.districtId}>
+                                        {both(district.nameBn, district.nameEn)}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="thanaId">{s.thanaLabel}</label>
+                            <select id="thanaId" name="thanaId" required disabled={!values.districtId} autocomplete="address-level2">
+                                <option value="">{s.choose}</option>
+                                {thanas.map(thana => (
+                                    <option value={thana.id} selected={thana.id === values.thanaId}>
+                                        {both(thana.nameBn, thana.nameEn)}
+                                    </option>
+                                ))}
+                                {values.districtId && <option value="other" selected={values.thanaId === 'other'}>{s.thanaOther}</option>}
+                            </select>
+                        </div>
+                    </div>
+                    <button class="text-link" type="submit" name="action" value="refresh" formnovalidate>
+                        {s.showThanas}
+                    </button>
+                    <div class="field">
+                        <label for="area">{s.areaLabel}</label>
+                        <input id="area" name="area" value={values.area} maxlength="100" />
+                    </div>
+                    <div class="field">
+                        <label for="streetLine1">{s.streetLabel}</label>
+                        <textarea id="streetLine1" name="streetLine1" rows="2" required maxlength="300" autocomplete="street-address">{values.streetLine1}</textarea>
+                        <p class="field-hint">{s.streetHint}</p>
+                    </div>
+                    <div class="field">
+                        <label for="landmark">{s.landmarkLabel}</label>
+                        <input id="landmark" name="landmark" value={values.landmark} maxlength="150" />
+                    </div>
+                    {addresses.length > 0 && (
+                        <label class="account-check">
+                            <input type="checkbox" name="isDefault" checked={values.isDefault} /> {a.makeDefault}
+                        </label>
+                    )}
+                    <div class="account-actions">
+                        <button class="button" type="submit" name="action" value="save">{a.saveAddress}</button>
+                        {addresses.length > 0 && <a class="text-link" href={here}>{a.cancel}</a>}
+                    </div>
+                </form>
+            </section>
+        ) : (
+            <p>
+                <a class="button button-secondary" href={`${here}?add=1`}>{a.addAddress}</a>
+            </p>
+        )
+    }
+</AccountShell>

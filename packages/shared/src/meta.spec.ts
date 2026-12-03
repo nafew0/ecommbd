@@ -153,7 +153,15 @@ describe('the page address Meta sees', () => {
     });
 
     it('knows the pages that are never tracked', () => {
-        for (const path of ['/t/abc/', '/en/t/abc/', '/track/', '/checkout/pay/', '/account/', '/bd-pay/x'])
+        for (const path of [
+            '/t/abc/',
+            '/en/t/abc/',
+            '/track/',
+            '/checkout/pay/',
+            '/account/',
+            '/account/orders/x/',
+            '/bd-pay/x',
+        ])
             expect(isPrivateMetaPath(path)).toBe(true);
         for (const path of ['/', '/en', '/product/x/', '/checkout/', '/checkout/thank-you/', '/s/offer/'])
             expect(isPrivateMetaPath(path)).toBe(false);

@@ -1,4 +1,5 @@
 import { asciiToBanglaDigits } from '@ecommbd/shared/text';
+import { customerAccountsBn } from './customer-accounts';
 import type { Messages } from './en';
 import { couponsBn } from './coupons';
 import { couriers2Bn } from './couriers2';
@@ -31,6 +32,7 @@ export const bn: Messages = {
     orderConfirmation: orderConfirmationBn,
     media: mediaBn,
     reports: reportsBn,
+    customerAccounts: customerAccountsBn,
     marketingTracking: marketingTrackingBn,
     appName: 'স্টোর অ্যাডমিন',
     common: {
@@ -119,6 +121,7 @@ export const bn: Messages = {
         customerList: 'সব কাস্টমার',
         blockList: 'ব্লক তালিকা',
         contactMessages: 'বার্তা',
+        privacyRequests: 'প্রাইভেসি অনুরোধ',
         salesPages: 'সেলস পেজ',
         landingPages: 'সেলস পেজ',
         storeOverview: 'এক নজরে',
